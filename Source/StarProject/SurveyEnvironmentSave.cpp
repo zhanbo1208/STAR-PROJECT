@@ -62,6 +62,7 @@ bool UPlanetEnvironmentSubsystem::Restore(const FSurveyEnvironmentSave& In)
     if (!In.Valid() || !Clock.Restore(In.CompletedSteps, In.PendingSeconds, In.Rate)) return false;
     for (int32 Index = 0; Index < In.Bodies.Num(); ++Index)
         Globes[Index].Unpack(In.Bodies[Index].Columns);
+    UpdateMeanAerosol();
     UpdateMeridianSky();
     return true;
 }
