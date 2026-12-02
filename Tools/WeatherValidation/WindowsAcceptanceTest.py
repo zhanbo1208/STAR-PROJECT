@@ -1,9 +1,11 @@
-"""Host regression for the six packaged restart log checks."""
+"""Host regression for packaged restart and city-route acceptance evidence."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from WindowsAcceptance import RESTART_CASES, check_restarts
+from WindowsAcceptance import EXPRESS_TEST, RESTART_CASES, check_express_route, check_restarts, check_suite, run_game_tests
 
 
 RUN = "0539eda1627b"
@@ -58,6 +60,60 @@ class RestartEvidenceTest(unittest.TestCase):
                 self.write_log("Port", "Write", text)
                 with self.assertRaises(RuntimeError):
                     check_restarts(self.directory, RUN)
+
+
+class ExpressEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="Star acceptance ")
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.report = self.directory / "index.json"
+        self.csv = self.directory / "frametimes.csv"
+        self.rows = ["0,01-Ride,5", "1,01-Ride,6", "2,07-LiftMenu,7", "3,08-LiftArrival,8",
+                     "4,GlassBridge,9", "5,14-Dispatch,10", "6,15-Journal,11"]
+        self.report.write_text(json.dumps({"tests": [{"fullTestPath": EXPRESS_TEST, "state": "Success"}]}))
+
+    def write_rows(self, rows):
+        self.csv.write_text("time,section,frame\n" + "\n".join(rows), encoding="utf-8-sig")
+
+    def test_paired_report_and_complete_route(self):
+        self.write_rows(self.rows)
+        self.assertEqual(check_suite(self.directory, {EXPRESS_TEST})["passed"], 1)
+        result = check_express_route(self.csv)
+        self.assertEqual((result["samples"], result["duration_seconds"]), (7, 6.))
+        self.assertEqual(result["milestones"][-1], "15-Journal")
+
+    def test_unphased_express_success_has_no_motion_evidence(self):
+        self.assertEqual(check_suite(self.directory, {EXPRESS_TEST})["passed"], 1)
+        with self.assertRaises(FileNotFoundError):
+            check_express_route(self.csv)
+
+    def test_partial_route_or_invalid_time(self):
+        for rows in (self.rows[:-1], self.rows[1:3] + self.rows[4:], self.rows[:-1] + ["nan,15-Journal,11"],
+                     self.rows[:-1] + ["4.5,15-Journal,9"]):
+            with self.subTest(rows=rows):
+                self.write_rows(rows)
+                with self.assertRaises(RuntimeError):
+                    check_express_route(self.csv)
+
+    def test_metrics_do_not_override_failed_game_assertion(self):
+        self.write_rows(self.rows)
+        check_express_route(self.csv)
+        self.report.write_text(json.dumps({"tests": [{"fullTestPath": EXPRESS_TEST, "state": "Fail"}]}))
+        with self.assertRaisesRegex(RuntimeError, "Unsuccessful tests"):
+            check_suite(self.directory, {EXPRESS_TEST})
+
+    def test_dedicated_process_arguments_preserve_paths_with_spaces(self):
+        route = self.directory / "express-route"
+        with patch("WindowsAcceptance.run_logged") as run:
+            run_game_tests("C:/Game Build/StarProject.exe", self.directory, "express", EXPRESS_TEST,
+                           RUN + "Express", 20, f'-RouteAudit="{route}" -SurfaceMetricsOnly')
+        command, capture, minutes = run.call_args[0]
+        self.assertIn(f'-ExecCmds="Automation RunTests {EXPRESS_TEST}"', command)
+        self.assertIn(f'-RouteAudit="{route}" -SurfaceMetricsOnly', command)
+        self.assertIn(f'-ReportExportPath="{self.directory / "express-report"}"', command)
+        self.assertIn(f"-SurveyTestProfile={RUN}Express", command)
+        self.assertEqual((capture, minutes), (self.directory / "express-process.log", 20))
 
 
 if __name__ == "__main__":

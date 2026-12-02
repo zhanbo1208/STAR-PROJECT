@@ -1,8 +1,10 @@
-"""Build the root Windows Development candidate and verify its packaged suite and six restart processes."""
+"""Build the root Windows Development candidate and verify its suite, express route and journal restarts."""
 import argparse
+import csv
 from datetime import datetime
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -15,6 +17,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 RESTART_CASES = {(site, phase) for site in ("Port", "Field", "Orbit") for phase in ("Write", "Read")}
+EXPRESS_TEST = "StarProject.Settlement.ExpressToExchange"
 
 
 def expected_tests():
@@ -27,15 +30,38 @@ def expected_tests():
     return names
 
 
-def check_suite(report_dir):
+def check_suite(report_dir, required_tests):
     report = json.loads((report_dir / "index.json").read_text(encoding="utf-8-sig"))
     results = [case for case in report["tests"] if case["fullTestPath"].startswith("StarProject.")]
-    missing = sorted(expected_tests() - {case["fullTestPath"] for case in results})
+    missing = sorted(required_tests - {case["fullTestPath"] for case in results})
     failed = {case["fullTestPath"]: case["state"] for case in results
               if case["state"] != "Success" or case.get("errors", 0)}
     if missing or failed or report.get("failed", 0):
         raise RuntimeError(f"Missing tests {missing}. Unsuccessful tests {failed}. See {report_dir}.")
     return {"passed": len(results), "warnings": sum(test.get("warnings", 0) for test in results)}
+
+
+def check_express_route(csv_path):
+    required = ["01-Ride", "07-LiftMenu", "08-LiftArrival", "GlassBridge", "14-Dispatch", "15-Journal"]
+    visited = []
+    samples = 0
+    first_frame = None
+    previous_frame, previous_time = -1, -1.
+    with csv_path.open(encoding="utf-8-sig", newline="") as csv_file:
+        for row in csv.DictReader(csv_file):
+            seconds, frame = float(row["time"]), int(row["frame"])
+            if not math.isfinite(seconds) or seconds < 0. or seconds < previous_time or frame < 0 or frame < previous_frame:
+                raise RuntimeError(f"Invalid express route time or frame at sample {samples + 1}")
+            if first_frame is None:
+                first_frame = frame
+            previous_time, previous_frame = seconds, frame
+            samples += 1
+            section = row["section"]
+            if section in required and (not visited or section != visited[-1]):
+                visited.append(section)
+    if visited != required or previous_time <= 0. or first_frame == previous_frame:
+        raise RuntimeError(f"Incomplete express journey in {csv_path}: {visited}")
+    return {"samples": samples, "duration_seconds": previous_time, "milestones": visited}
 
 
 def check_restarts(log_dir, run_id):
@@ -71,6 +97,16 @@ def run_logged(command, log_path, minutes):
     if code:
         raise RuntimeError(f"Process exited {code}. See {log_path}.")
     return round(time.monotonic() - begin, 2)
+
+
+def run_game_tests(game, dest, label, test_filter, profile, minutes, extra_options=""):
+    report = dest / f"{label}-report"
+    # UE reparses the raw Win32 command line; quote values containing spaces after '='.
+    command = (f'"{game}" -unattended -nosound -windowed -RenderOffscreen '
+               f'-SurveyTestProfile={profile} -ExecCmds="Automation RunTests {test_filter}" '
+               f'-TestExit="Automation Test Queue Empty" -ReportExportPath="{report}" '
+               f'-abslog="{dest / (label + ".log")}" {extra_options}')
+    return run_logged(command, dest / f"{label}-process.log", minutes)
 
 
 def build_candidate(engine, powershell, dest, summary):
@@ -124,18 +160,19 @@ def main():
             for piece in iter(lambda: stream.read(1 << 20), b""):
                 digest.update(piece)
         summary["runtime_exe_sha256"] = digest.hexdigest()
-        report = dest / "suite-report"
-        # UE reads the raw Win32 command line. Keep quoted values after '=' so
-        # FParse reads command strings and paths containing spaces correctly.
-        command = (f'"{game}" -unattended -nosound -windowed -RenderOffscreen '
-                   f'-SurveyTestProfile={run_id} -ExecCmds="Automation RunTests StarProject." '
-                   f'-TestExit="Automation Test Queue Empty" -ReportExportPath="{report}" '
-                   f'-abslog="{dest / "suite.log"}"')
         try:
-            summary["suite_seconds"] = run_logged(command, dest / "suite-process.log", args.suite_minutes)
-            summary["suite"] = check_suite(report)
+            summary["suite_seconds"] = run_game_tests(game, dest, "suite", "StarProject.", run_id, args.suite_minutes)
+            summary["suite"] = check_suite(dest / "suite-report", expected_tests())
         except Exception as exc:
             summary["failures"]["suite"] = str(exc)
+        try:
+            route = dest / "express-route"
+            summary["express_seconds"] = run_game_tests(game, dest, "express", EXPRESS_TEST, run_id + "Express",
+                                                        20, f'-RouteAudit="{route}" -SurfaceMetricsOnly')
+            summary["express"] = check_suite(dest / "express-report", {EXPRESS_TEST})
+            summary["express"].update(check_express_route(route / "frametimes.csv"))
+        except Exception as exc:
+            summary["failures"]["express"] = str(exc)
         restart = dest / "restart"
         try:
             summary["restart_seconds"] = run_logged([*ps, ROOT / "Tools/TestCheckpointRestart.ps1", "-Game", game,
