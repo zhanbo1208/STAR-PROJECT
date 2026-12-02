@@ -38,22 +38,24 @@ def check_suite(report_dir):
     return {"passed": len(results), "warnings": sum(test.get("warnings", 0) for test in results)}
 
 
-def check_restarts(log_dir):
-    found = set()
-    for log in log_dir.glob("Restart-*.log"):
-        match = re.fullmatch(r"Restart-(\w+)-(Port|Field|Orbit)-(Write|Read)\.log", log.name)
-        if not match:
-            continue
-        # The in-engine Save and quit operation ends the Write process; its
-        # successful ProcessRestart assertion is flushed before that exit.
+def check_restarts(log_dir, run_id):
+    evidence = {}
+    for site, phase in sorted(RESTART_CASES):
+        log = log_dir / f"Restart-{run_id}-{site}-{phase}.log"
         data = log.read_bytes()
         encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
-        if "Result={Success} Name={ProcessRestart}" not in data.decode(encoding, errors="replace"):
-            raise RuntimeError(f"Missing successful restart in {log}")
-        found.add(match.group(2, 3))
-    if found != RESTART_CASES:
-        raise RuntimeError(f"Missing restart processes: {sorted(RESTART_CASES - found)}")
-    return {"processes_passed": len(found)}
+        log_text = data.decode(encoding, errors="replace")
+        # An unphased ProcessRestart returns Success during the ordinary suite.
+        # Only the selected branch emits this marker after its journal checks.
+        marker = f"SurveyRestartExercised Site={site} Phase={phase} Profile={run_id}{site}"
+        markers = re.findall(r"LogTemp: Display: (SurveyRestartExercised [^\r\n]+)", log_text)
+        if markers != [marker]:
+            raise RuntimeError(f"Expected one matching journal phase marker in {log}")
+        results = re.findall(r"Result=\{([^}]+)\} Name=\{ProcessRestart\}", log_text)
+        if results != ["Success"]:
+            raise RuntimeError(f"Unexpected ProcessRestart results {results} in {log}")
+        evidence[f"{site}-{phase}"] = log.name
+    return {"processes_passed": len(evidence), "logs": evidence}
 
 
 def run_logged(command, log_path, minutes):
@@ -137,8 +139,9 @@ def main():
         restart = dest / "restart"
         try:
             summary["restart_seconds"] = run_logged([*ps, ROOT / "Tools/TestCheckpointRestart.ps1", "-Game", game,
-                                                      "-LogDirectory", restart], dest / "restart-process.log", 12)
-            summary["restart"] = check_restarts(restart)
+                                                      "-LogDirectory", restart, "-RunId", run_id],
+                                                     dest / "restart-process.log", 12)
+            summary["restart"] = check_restarts(restart, run_id)
         except Exception as exc:
             summary["failures"]["restart"] = str(exc)
         summary["result"] = "failed" if summary["failures"] else "passed"

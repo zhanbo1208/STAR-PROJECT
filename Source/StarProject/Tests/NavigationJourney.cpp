@@ -134,6 +134,8 @@ bool FCheckpointRestart::RunTest(const FString&)
     FString Phase,Site,Profile;
     if(!FParse::Value(FCommandLine::Get(),TEXT("SurveyCheckpointPhase="),Phase)) {AddInfo(TEXT("Cross-process case requires a phase and isolated profile"));return true;}
     if(!FParse::Value(FCommandLine::Get(),TEXT("SurveyCheckpointCase="),Site) || !FParse::Value(FCommandLine::Get(),TEXT("SurveyTestProfile="),Profile)) return false;
+    if (!TestTrue(TEXT("Recognized restart phase"), Phase == TEXT("Write") || Phase == TEXT("Read")) ||
+        !TestTrue(TEXT("Recognized restart site"), Site == TEXT("Port") || Site == TEXT("Field") || Site == TEXT("Orbit"))) return false;
     auto* W=GEngine->GameViewport->GetWorld();auto* PC=W->GetFirstPlayerController();
     auto* P=CastChecked<ASurveyPawn>(PC->GetPawn());
     const bool Orbit=Site==TEXT("Orbit"),Airport=Site==TEXT("Port");
@@ -161,7 +163,8 @@ bool FCheckpointRestart::RunTest(const FString&)
             TestTrue(TEXT("Edit journal immediately before exit"),P->RenameSelected(Name+TEXT(" final")));
             // Quit through the same action exposed in the navigation book, after the test report is flushed.
             FTimerHandle QuitTimer;
-            P->GetWorld()->GetTimerManager().SetTimer(QuitTimer,[P]{P->SaveAndQuit();},1.f,false);});
+            P->GetWorld()->GetTimerManager().SetTimer(QuitTimer,[P]{P->SaveAndQuit();},1.f,false);
+            UE_LOG(LogTemp, Display, TEXT("SurveyRestartExercised Site=%s Phase=%s Profile=%s"), *Site, *Phase, *Profile);});
     }else{
         auto* Environment = W->GetSubsystem<UPlanetEnvironmentSubsystem>();
         if (!TestNotNull(TEXT("Restored world has an environment"), Environment)) return false;
@@ -204,6 +207,7 @@ bool FCheckpointRestart::RunTest(const FString&)
             TestTrue(TEXT("Recover previous valid generation"),P->ContinueCheckpoint());
             TestEqual(TEXT("Recovered waypoint"),P->TargetLabel(P->Destination),Name+TEXT(" final"));
         }
+        UE_LOG(LogTemp, Display, TEXT("SurveyRestartExercised Site=%s Phase=%s Profile=%s"), *Site, *Phase, *Profile);
     }
     return true;
 }
