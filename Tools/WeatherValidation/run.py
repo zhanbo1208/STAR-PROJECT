@@ -1,6 +1,7 @@
 """Build the production atmosphere and weather sources and run repeatable CPU experiments."""
 import argparse
 import csv
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -86,6 +87,20 @@ def main():
                 HERE / f"{probe}.cpp", expedition / "RedbankDust.cpp",
                 expedition / "SurveyWeather.cpp", expedition / "SurveyAtmosphereModel.cpp", "-o", binary)
             (dest / report).write_text(run(binary))
+        with (dest / "redbank_replay.csv").open("w", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(("case", "checkpoint_s", "final_s", "final_inventory_kg", "final_state_sha256"))
+            for case in ("gain", "loss"):
+                prefix = Path(temp) / case
+                for mode in ("write", "resume"):
+                    run(Path(temp) / "RedbankExchange", mode, case, prefix)
+                reference = prefix.with_suffix(".write").read_bytes()
+                if prefix.with_suffix(".resume").read_bytes() != reference:
+                    raise ValueError(f"Redbank {case} restart diverged from continuous run")
+                mass = sum(map(float, reference.splitlines()[-26:]))
+                if (case == "gain" and mass <= 320.) or (case == "loss" and mass >= 320.):
+                    raise ValueError(f"Unexpected mine inventory for {case}")
+                writer.writerow((case, 555, 1080, f"{mass:.9f}", hashlib.sha256(reference).hexdigest()))
         with (dest / "initial_sensitivity.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow("body peak_air_K rms_air_K rms_wind_m_s max_degrees_above_0p01K".split())

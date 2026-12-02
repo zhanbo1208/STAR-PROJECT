@@ -92,16 +92,29 @@ void FRedbankDust::Pack(TArray<double>& Out) const
 {
     Out.Add(LoadKg); Out.Add(SettledKg); Out.Append(AirKg,Bands);
 }
-bool FRedbankDust::ValidData(TConstArrayView<double> Values)
+namespace
 {
-    if (Values.Num()!=PackedCount) return false;
+bool MatchesInventory(TConstArrayView<double> Values,double ExpectedKg)
+{
+    if (Values.Num()!=FRedbankDust::PackedCount || !FMath::IsFinite(ExpectedKg) || ExpectedKg<0.) return false;
     double Sum=0.;
     for (double V:Values) {if (!FMath::IsFinite(V) || V<0.) return false; Sum+=V;}
-    return FMath::Abs(Sum-320.)<.001;
+    return FMath::Abs(Sum-ExpectedKg)<.001;
+}
+}
+bool FRedbankDust::ValidData(TConstArrayView<double> Values)
+{
+    return MatchesInventory(Values,320.);
 }
 bool FRedbankDust::Unpack(TConstArrayView<double> Values)
 {
-    if (!ValidData(Values)) return false;
+    return UnpackOpen(Values,{});
+}
+bool FRedbankDust::UnpackOpen(TConstArrayView<double> Values,const FBoundaryExchange& Cumulative)
+{
+    if (!FMath::IsFinite(Cumulative.ImportedKg) || Cumulative.ImportedKg<0. ||
+        !FMath::IsFinite(Cumulative.ExportedKg) || Cumulative.ExportedKg<0. ||
+        !MatchesInventory(Values,320.+(Cumulative.ImportedKg-Cumulative.ExportedKg))) return false;
     LoadKg=Values[0]; SettledKg=Values[1];
     FMemory::Memcpy(AirKg,Values.GetData()+2,sizeof(AirKg)); return true;
 }

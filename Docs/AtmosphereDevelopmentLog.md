@@ -210,3 +210,30 @@ were still booked to the globe. Open exchange remains confined to the numerical 
 Run `python3 Tools/WeatherValidation/run.py /tmp/star-footprint --rotations 1` and compare
 [redbank_exchange.csv](EnvironmentValidation/redbank_exchange.csv). Variable-inventory
 save/restore and near-surface mixing calibration remain open.
+
+### Open-inventory restart from 11d1777
+
+The Redbank field now accepts an explicitly open inventory when restoring its two
+reservoirs and 24 airborne bands. The expected mass is the original 320 kg plus
+cumulative imports minus cumulative exports; the caller stores both totals alongside
+the parent weather state. Restoration validates finite nonnegative reservoirs and
+flux totals and the existing 1 g mass tolerance before applying any field. The normal
+expedition reader continues to validate the original closed-stock payload.
+
+The 12-ring [host replay](../Tools/WeatherValidation/RedbankExchange.cpp) writes a
+versioned numerical fixture at 555 s after the parent exchange and climate tick.
+It includes the accessible-column fraction, simulated time, both flux totals, every
+Ferrum weather column and the local inventory. The writer continues uninterrupted to
+1080 s. A separate process loads the fixture and advances the remaining 525 s.
+The two final round-trip-precision state files must match byte for byte. Cases cover
+1% accessible column (net loss) and 100% (net gain). Invalid cumulative fluxes, an
+inconsistent ledger and a negative band are rejected without changing the live mine.
+The legacy closed-stock reader rejects each open checkpoint in these two scenarios.
+
+Run `python3 Tools/WeatherValidation/run.py /tmp/star-redbank-replay --rotations 1`.
+The [results](EnvironmentValidation/redbank_replay.csv) include final mine mass and
+the SHA-256 of each continuous final state. Compare hashes on the same numerical
+toolchain. This exercises fresh-process reconstruction with the production solver;
+the fixture is specific to the Ferrum test geometry and tick schedule. Coupled
+Unreal slot serialization, corruption detection for the full record and native
+restart acceptance are still pending.

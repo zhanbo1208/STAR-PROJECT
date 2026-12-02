@@ -24,6 +24,8 @@ namespace SurveyWeather
         void Pack(TArray<double>& Out) const;
         double BandMass(int Index) const { return AirKg[Index]; }
         bool Unpack(TConstArrayView<double> Values);
+        // The coupled checkpoint owns both cumulative fluxes, the parent globe and clock.
+        bool UnpackOpen(TConstArrayView<double> Values,const FBoundaryExchange& Cumulative);
         static bool ValidData(TConstArrayView<double> Values);
         static constexpr int PackedCount=Bands+2;
     private:
