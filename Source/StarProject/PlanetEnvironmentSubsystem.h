@@ -47,6 +47,7 @@ public:
     void BindMeridianSky(ASurveyStar& Star, ASurveyPlanet& Planet);
     bool SetRate(double Rate) { return Clock.SetRate(Rate); }
     double Seconds() const { return Clock.Seconds(); }
+    double Rate() const { return Clock.Rate(); }
     void ResetEnvironment();
     void Capture(FSurveyEnvironmentSave& Out) const;
     bool Restore(const FSurveyEnvironmentSave& In);
