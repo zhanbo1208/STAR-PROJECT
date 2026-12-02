@@ -1,0 +1,69 @@
+# Sampling the planetary environment
+
+The root game's `UPlanetEnvironmentSubsystem` owns the clock, four weather fields and global sky adapter. Query it on the game thread. `Sample` returns a detached value and has no rendering side effects. It returns false and clears the output for an unknown body ID, a non-finite position or the exact body centre. Valid IDs are `ESurveyBodyId::{Meridian,Ferrum,Rime,Cinder}`. Obtain an existing ID from navigation or use the explicit profile mapping `BodyAtProfile`. The permanent IDs differ from atmosphere-array indices.
+
+```cpp
+#include "Engine/World.h"
+#include "PlanetEnvironmentSubsystem.h"
+
+auto* Env = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>();
+FSurveyEnvironmentSample S;
+if (Env && Env->Sample(ESurveyBodyId::Meridian, Env->MeridianLocalCm(WorldPositionCm), S))
+{
+    // Atmosphere instrument or a regional presentation object, game thread.
+    const double TenKmTransmission = S.Optics.GreenTransmission(10.);
+}
+```
+
+For another body, supply its centre-relative, body-fixed position in cm. A world-space position from Meridian cannot be reused on Ferrum. Where a flight state is available, use its existing `FSurveyBodyFrame::ToLocal` conversion first. Meridian's native map uses its placed planet's rigid transform and a unit scale. Root gameplay still places the station above its existing fixed construction datum.
+
+## Sample contract
+
+| Field | Units, range and frame | Sampling and interpretation |
+|---|---|---|
+| `Body`, `RadiusKm`, `LocalCm`, `HeightM` | Stable ID, positive km, centimetre body vector, signed metres | Geometric datum altitude, independent of terrain clearance. Below-datum gas sampling is bounded at −1% radius. |
+| `Seconds`, `WeatherSeconds` | Game-environment seconds from the saved epoch | Sun follows continuous clock phase. Columns reflect the latest completed 15 s step. During catch-up sunlight leads fields by at most one step. Set `Star.Environment.Rate 0` to freeze, `1` for normal speed. |
+| `SunDirection`, `Solar` | Unit body vector pointing toward the star; elevation −90°…90°, azimuth clockwise from north 0°…360°, local solar hour 0…24 | Positive eastern hour angle is after local noon. At a pole, ignore local solar hour and azimuth. At zenith or nadir, ignore azimuth. Use the validity flags. Local solar hours divide each planet's own day into 24 equal parts. |
+| `Equilibrium` | Reference pressure Pa, temperature K, density kg/m³, gravity m/s², scale height m, east/north wind m/s | Analytic equilibrium at latitude and altitude. Preserves the existing dry-column physics and gameplay calibration, including locker and flight logic. |
+| `Weather` | Pressure Pa, air and ground K, density kg/m³, gravity m/s²; wind in m/s as a tangent vector in body axes | Independent per-body evolved fields. Spatial interpolation blends neighbouring column observations. Air follows equilibrium vertical ratios and wind weighting. Ground temperature is a column quantity available from orbit. Gas pressure, density, air temperature and wind fall to zero at the solver's vacuum cutoff; gravity remains available. |
+| `Weather.DustDepth`, `PlanetMeanDustDepth`, `AerosolKgM2` | Local and global mean dimensionless vertical optical depths; suspended mass kg/m², all nonnegative | Column diagnostics, available at every altitude. An area mean is computed once per batch of climate steps. Conversion uses the solver's mineral mass-extinction coefficient. |
+| `Optics` | Local Rayleigh RGB and aerosol extinction /km; gas and dust exponential scale heights km | The established optical atmosphere plus the regional column dust profile. This optical approximation uses a fixed molecular profile and its own finite upper cutoff. `GreenTransmission(d)` returns 0–1 for a local horizontal path of d km. |
+| `GreenExtinctionPerKm`, `VisibilityKm` | Nonnegative /km; positive km or an unset optional | Total molecular and aerosol extinction at 550 nm. The local 2% contrast distance is −ln(0.02)/extinction. Zero extinction yields an unbounded distance. Terrain obstruction and cloud occlusion are outside this instrument. |
+| `RegionalHazeExcessPerM` | Nonnegative local aerosol extinction /m | Positive excess of local dust over the area-mean dust, converted through the same vertical profile. Zero in cleaner regions and above the optical layer. This additional haze channel can darken locally; rendering a clearing requires a regional volume capable of replacing the mean. |
+| `CloudBaseKm`, `CloudTopKm`, `CoverageProxy`, `CloudDensityMultiplier` | Datum km; coverage 0–1, density multiplier 0–4 | Meridian's authored layer spans 3–7 km. With r = local column dust depth / design dust depth, coverage = r/(1+r), multiplier = min(r,4). The proxy describes mineral aerosol appearance. No airborne water inventory or droplet microphysics has been prescribed. The other planets have zero authored cloud-layer values. Layer metadata stays available when sampling from orbit. |
+
+The V instrument uses the snapshot for local wind, thermodynamics and optical range. Its four-body transmission comparison samples the same latitude, longitude and datum height on each body. Thermodynamic readings represent the latest completed solver step. For close-ups a renderer may interpolate its local visual parameters on the game thread. Never feed interpolated appearance back into the solver. After a load, discard visual history and read the restored state.
+
+## Native renderer
+
+`BindMeridianSky` captures the placed star's initial bearing and distance. The subsystem moves the existing photosphere actor around the body, points its directional light back along that axis, and applies the rotational phase to the distant star field. The native Sky Atmosphere uses the same directional light. The fixed distant-source approximation gives the same stellar direction to every cell; the finite-radius mesh retains its original distance and some perspective parallax for off-centre observers. Other bodies use the same epoch stellar bearing with independent rotation periods until orbital ephemerides exist.
+
+`ASurveyPlanet::ApplyMeanAerosol` scales the native Mie coefficients by Meridian's global mean suspended column relative to its design column. The map's authored base optical depth remains an independent visual control. The mean is recomputed after a climate update or restore. Sampling near a particular camera cannot change the planet-wide sky. This is the working renderer integration in the root engineering branch; the cloud shader and artistic strengths remain as authored.
+
+## Claude's PR #10
+
+The contract below matches the fields in [PR #10](https://github.com/zhanbo1208/STAR-PROJECT/pull/10) at `ec79042`. That branch uses one planet-wide material instance and multiple placed local haze sites. Sample each site at its authored surface position, and update that site's local fog extinction using `RegionalHazeExcessPerM`. Its floor is in datum km. Its [0,.002]/m setting is a presentation clamp. Do not broadcast a camera's local excess, coverage or extinction multiplier to the whole planet.
+
+To drive deck motion, sample at the physical middle of the layer above a fixed body-frame anchor. Convert the wind vector to the two components expected by the visual state:
+
+```cpp
+const FVector Up = SiteDirection.GetSafeNormal();
+const FVector East = SurveyWeather::EastAt(Up);
+const FVector North = FVector::CrossProduct(Up, East);
+const FVector DeckCm = Up * ((Surface.RadiusKm + .5 * (Surface.CloudBaseKm + Surface.CloudTopKm)) * 1.e5);
+FSurveyEnvironmentSample Deck;
+if (Env->Sample(Surface.Body, DeckCm, Deck))
+{
+    State.CloudBaseKm = Surface.CloudBaseKm;
+    State.CloudTopKm = Surface.CloudTopKm;
+    State.CloudWindEastNorthMS = FVector2D(Deck.Weather.Wind.Dot(East), Deck.Weather.Wind.Dot(North));
+}
+```
+
+Set `bWindFromAtmosphereModel=false` when supplying this wind. Leave the root adapter in sole control of global Mie scales. In a regional material pass use `CoverageProxy` as coverage and multiply the original extinction by `CloudDensityMultiplier`; save the authored coefficient separately so repeated updates cannot compound it. A body-frame coverage texture would permit these fields to vary across the entire deck.
+
+PR #10 also accumulates displacement and evolution in `Advance(Dt)`. A persistent, spatially varying wind trajectory needs a fixed-step integral and restored phase. Multiplying the latest wind by elapsed time cannot reconstruct that trajectory. Until a visual displacement accumulator is connected to checkpoint restore, the engineering branch supplies the timestamp and velocity, and the horizon-to-ground visual replay remains an explicit integration test. The root branch does not install the material from #9 or #10. A #10 integration build must cook `/Game/Survey/Atmosphere` and verify the cooked material and noise on Windows.
+
+## Engine validation
+
+The UE test `StarProject.Atmosphere.EnvironmentRuntime` covers world ownership, invalid queries, four polar samples, optical range, vacuum, pause, and disk/light agreement with sampled solar direction on the actual map. It restores the prior environment when finished. Local standalone results and the Windows validation status are recorded in [AtmosphereValidation.md](AtmosphereValidation.md).

@@ -2,7 +2,6 @@
 
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
-#include "Misc/LexFromString.h"
 #include "SurveyWorld.h"
 
 namespace
@@ -16,10 +15,9 @@ FAutoConsoleCommandWithWorldAndArgs EnvironmentRateCommand(
     TEXT("Star.Environment.Rate"), TEXT("Set simulated seconds per game second; 0 pauses the environment."),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
     {
-        double Rate = 0.;
         auto* Environment = World ? World->GetSubsystem<UPlanetEnvironmentSubsystem>() : nullptr;
-        if (!Environment || Args.Num() != 1 || !Args[0].IsNumeric() || !LexTryParseString(Rate, *Args[0])
-            || !Environment->SetRate(Rate))
+        if (!Environment || Args.Num() != 1 || !Args[0].IsNumeric()
+            || !Environment->SetRate(FCString::Atod(*Args[0])))
             UE_LOG(LogTemp, Warning, TEXT("Star.Environment.Rate expects a number from 0 to 3600."));
     }));
 }
@@ -98,14 +96,15 @@ void UPlanetEnvironmentSubsystem::UpdateMeridianSky()
 
 void UPlanetEnvironmentSubsystem::UpdateMeanAerosol()
 {
-    if (auto* Planet = MeridianPlanet.Get())
+    for (int32 Body = 0; Body < SurveyAtmosphere::PlanetCount; ++Body)
     {
-        const auto& Globe = Globes[0];
+        const auto& Globe = Globes[Body];
         double SumMass = 0.;
         for (int32 I = 0; I < Globe.CellCount(); ++I) SumMass += Globe.Column(I).AirDust;
-        const double MeanDepth = SumMass / Globe.CellCount() * SurveyWeather::DustOpacityM2PerKg;
-        Planet->ApplyMeanAerosol(MeanDepth / SurveyAtmosphere::GetPlanet(0).DustOpticalDepth);
+        MeanDustDepth[Body] = SumMass / Globe.CellCount() * SurveyWeather::DustOpacityM2PerKg;
     }
+    if (auto* Planet = MeridianPlanet.Get())
+        Planet->ApplyMeanAerosol(MeanDustDepth[0] / SurveyAtmosphere::GetPlanet(0).DustOpticalDepth);
 }
 
 bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& LocalCm, FSurveyEnvironmentSample& Out) const
@@ -133,6 +132,10 @@ bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& Loca
     Out.AerosolKgM2 = Out.Weather.DustDepth / SurveyWeather::DustOpacityM2PerKg;
     Out.Optics = SurveyAtmosphere::SampleOptics(Profile, Out.HeightM, Out.Weather.DustDepth);
     Out.GreenExtinctionPerKm = Out.Optics.GreenExtinctionPerKm();
+    Out.PlanetMeanDustDepth = MeanDustDepth[Index];
+    if (Out.Weather.DustDepth > Out.PlanetMeanDustDepth)
+        Out.RegionalHazeExcessPerM = .001 * Out.Optics.DustExtinction *
+            (1. - Out.PlanetMeanDustDepth / Out.Weather.DustDepth);
     if (Out.GreenExtinctionPerKm > 0.) Out.VisibilityKm = -FMath::Loge(.02) / Out.GreenExtinctionPerKm;
     if (Body == ESurveyBodyId::Meridian)
     {

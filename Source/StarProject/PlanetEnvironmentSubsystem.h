@@ -22,6 +22,7 @@ struct FSurveyEnvironmentSample
     SurveyWeather::FReading Weather;
     SurveyAtmosphere::FOptics Optics{};
     double AerosolKgM2 = 0., GreenExtinctionPerKm = 0.;
+    double PlanetMeanDustDepth = 0., RegionalHazeExcessPerM = 0.;
     // Empty for a transparent path. Assumes uniform local extinction and 2% contrast.
     TOptional<double> VisibilityKm;
     // Regional presentation inputs. Only Meridian has an authored cloud deck.
@@ -50,6 +51,7 @@ public:
 private:
     SurveyEnvironment::FClock Clock;
     SurveyWeather::FGlobe Globes[SurveyAtmosphere::PlanetCount];
+    double MeanDustDepth[SurveyAtmosphere::PlanetCount]{};
     FVector EpochSun = FVector::XAxisVector;
     double StellarDistanceCm = 0.;
     TWeakObjectPtr<ASurveyStar> MeridianStar;
