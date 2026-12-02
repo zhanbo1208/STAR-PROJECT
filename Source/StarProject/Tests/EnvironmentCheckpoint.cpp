@@ -46,6 +46,22 @@ bool FEnvironmentCheckpointCompatibility::RunTest(const FString&)
     for (int32 I = 0; I < SurveyWeather::GlobeCount; ++I)
         TestTrue(TEXT("Tagged save round-trips each packed double"), Loaded->Environment.Bodies[I].Columns == Journal->Environment.Bodies[I].Columns);
     TestEqual(TEXT("Clock, fields and identity survive serialization"), Loaded->Environment.Checksum, Journal->Environment.Checksum);
+    TestTrue(TEXT("Tagged serialization preserves the unit forcing bearing"),
+        Loaded->Environment.EpochSun.Equals(Journal->Environment.EpochSun, 1.e-14));
+
+    for (const int32 Schema : {1, 2})
+    {
+        auto* Prior = DuplicateObject<USurveyJournal>(Journal, GetTransientPackage());
+        Prior->Environment.Schema = Schema;
+        Prior->Environment.EpochSun = FVector::ZeroVector;
+        if (Schema == 1) Prior->Environment.MeridianDeckDriftKm = FVector::ZeroVector;
+        Prior->Environment.Checksum = Prior->Environment.ComputeChecksum();
+        TArray<uint8> OldBytes;
+        if (!TestTrue(TEXT("Encode prior environment schema"), UGameplayStatics::SaveGameToMemory(Prior, OldBytes))) return false;
+        auto* Old = Cast<USurveyJournal>(UGameplayStatics::LoadGameFromMemory(OldBytes));
+        TestTrue(TEXT("Prior snapshot validates with original checksum layout"),
+            Old && Old->Valid() && Old->Environment.Schema == Schema);
+    }
 
     // Test the production selection/migration path without using player slots.
     const FString Prefix = TEXT("SurveyWeatherQA_") + FGuid::NewGuid().ToString();

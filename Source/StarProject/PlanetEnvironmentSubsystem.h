@@ -58,6 +58,8 @@ private:
     FVector MeridianDeckDriftKm = FVector::ZeroVector;
     FVector MeridianDeckWindMS() const;
     FVector EpochSun = FVector::XAxisVector;
+    FVector SceneEpochSun = FVector::XAxisVector;
+    bool bUseSavedEpochSun = false;
     double StellarDistanceCm = 0.;
     TWeakObjectPtr<ASurveyStar> MeridianStar;
     TWeakObjectPtr<ASurveyPlanet> MeridianPlanet;

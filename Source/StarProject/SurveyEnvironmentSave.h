@@ -23,6 +23,8 @@ struct FSurveyEnvironmentSave
     UPROPERTY() double Rate = 1.;
     // Schema 2 persists the authoritative wind integral used by the cloud deck.
     UPROPERTY() FVector MeridianDeckDriftKm = FVector::ZeroVector;
+    // Schema 3 records the fixed stellar forcing direction at simulation time zero.
+    UPROPERTY() FVector EpochSun = FVector::ZeroVector;
     UPROPERTY() TArray<FSurveyEnvironmentBodySave> Bodies;
     UPROPERTY() uint32 Checksum = 0;
     bool Valid() const;

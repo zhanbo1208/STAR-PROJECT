@@ -63,6 +63,10 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
         FVector::DotProduct(Star->Sunlight->GetForwardVector(), -Planet->GetActorQuat().RotateVector(Sample.SunDirection)) > .999999);
     TestTrue(TEXT("Stellar disk follows sampled direction"),
         FVector::DotProduct(Environment->MeridianLocalCm(Star->GetActorLocation()).GetSafeNormal(), Sample.SunDirection) > .999999);
+    const FVector BeforeRebind = Sample.SunDirection;
+    Environment->BindMeridianSky(**Star, **Planet);
+    Environment->Sample(Body, Local, Sample);
+    TestTrue(TEXT("Rebinding a moving star preserves the forcing epoch"), Sample.SunDirection.Equals(BeforeRebind, 1.e-12));
     const auto OriginalDust = Planet->DustOpticalDepth;
     Planet->DustOpticalDepth = 0.f;
     Environment->Sample(Body, Local, Sample);
@@ -75,6 +79,15 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
     Environment->SetRate(0.);
     Environment->Tick(60.f);
     TestEqual(TEXT("Paused environment keeps exact time"), Environment->Seconds(), 15.);
+    FSurveyEnvironmentSave ChangedSun;
+    Environment->Capture(ChangedSun);
+    ChangedSun.EpochSun = FVector::ZAxisVector;
+    ChangedSun.Checksum = ChangedSun.ComputeChecksum();
+    if (!TestTrue(TEXT("Restore checkpoint with different stellar geometry"), Environment->Restore(ChangedSun))) return false;
+    Environment->Sample(Body, Local, Sample);
+    TestTrue(TEXT("Restored disk and sampled sun follow the saved pole-on bearing"),
+        Sample.SunDirection.Equals(FVector::ZAxisVector, 1.e-12) &&
+        Environment->MeridianLocalCm(Star->GetActorLocation()).GetSafeNormal().Equals(Sample.SunDirection, 1.e-12));
     return true;
 }
 #endif

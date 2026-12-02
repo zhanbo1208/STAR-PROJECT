@@ -30,13 +30,15 @@ bool UPlanetEnvironmentSubsystem::DoesSupportWorldType(const EWorldType::Type Wo
 void UPlanetEnvironmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    EpochSun = ASurveyStar::InitialPosition().GetSafeNormal();
+    SceneEpochSun = ASurveyStar::InitialPosition().GetSafeNormal();
     ResetEnvironment();
 }
 
 void UPlanetEnvironmentSubsystem::ResetEnvironment()
 {
     Clock = SurveyEnvironment::FClock{};
+    bUseSavedEpochSun = false;
+    EpochSun = SceneEpochSun;
     MeridianDeckDriftKm = FVector::ZeroVector;
     for (int32 I = 0; I < UE_ARRAY_COUNT(EnvironmentBodies); ++I)
         Globes[I].Initialize(I);
@@ -96,11 +98,19 @@ FSurveyCloudForcing UPlanetEnvironmentSubsystem::MeridianCloudForcing() const
 
 void UPlanetEnvironmentSubsystem::BindMeridianSky(ASurveyStar& Star, ASurveyPlanet& Planet)
 {
-    MeridianPlanet = &Planet;
-    MeridianStar = &Star;
-    const FVector Offset = MeridianLocalCm(Star.GetActorLocation());
-    StellarDistanceCm = Offset.Size();
-    if (StellarDistanceCm > 0.) EpochSun = Offset / StellarDistanceCm;
+    // A bound star already displays the current phase. Never recapture it as the epoch.
+    if (MeridianStar.Get() != &Star || MeridianPlanet.Get() != &Planet)
+    {
+        MeridianPlanet = &Planet;
+        MeridianStar = &Star;
+        const FVector Offset = MeridianLocalCm(Star.GetActorLocation());
+        StellarDistanceCm = Offset.Size();
+        if (StellarDistanceCm > 0.)
+        {
+            SceneEpochSun = Offset / StellarDistanceCm;
+            if (!bUseSavedEpochSun) EpochSun = SceneEpochSun;
+        }
+    }
     UpdateMeanAerosol();
     UpdateMeridianSky();
 }

@@ -29,8 +29,10 @@ class UPlanetEnvironmentSubsystem
 public:
     SurveyEnvironment::FClock Clock;
     FVector MeridianDeckDriftKm{};
+    FVector EpochSun, SceneEpochSun;
+    bool bUseSavedEpochSun = false;
     SurveyWeather::FGlobe Globes[SurveyWeather::GlobeCount];
-    UPlanetEnvironmentSubsystem()
+    explicit UPlanetEnvironmentSubsystem(FVector SceneSun) : EpochSun(SceneSun), SceneEpochSun(SceneSun)
     {
         for (int I = 0; I < SurveyWeather::GlobeCount; ++I) Globes[I].Initialize(I);
     }
@@ -39,7 +41,7 @@ public:
         Clock.Advance(Seconds, [this](double Dt, double Midpoint)
         {
             for (int I = 0; I < SurveyWeather::GlobeCount; ++I)
-                Globes[I].Step(Dt, SurveyWeather::SunAt(I, Midpoint, FVector::XAxisVector));
+                Globes[I].Step(Dt, SurveyWeather::SunAt(I, Midpoint, EpochSun));
         });
     }
     static ESurveyBodyId BodyAtProfile(int I) { return static_cast<ESurveyBodyId>(I + 1); }

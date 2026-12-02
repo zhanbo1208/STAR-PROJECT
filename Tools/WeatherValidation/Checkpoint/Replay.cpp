@@ -27,6 +27,9 @@ void TransferSnapshot(Stream& File, FSurveyEnvironmentSave& S)
     Transfer(File, S.MeridianDeckDriftKm.X);
     Transfer(File, S.MeridianDeckDriftKm.Y);
     Transfer(File, S.MeridianDeckDriftKm.Z);
+    Transfer(File, S.EpochSun.X);
+    Transfer(File, S.EpochSun.Y);
+    Transfer(File, S.EpochSun.Z);
     S.Bodies.SetNum(SurveyWeather::GlobeCount);
     for (auto& Body : S.Bodies)
     {
@@ -50,9 +53,11 @@ void Check(bool Result, const char* Message)
 int main(int Argc, char** Argv)
 {
     if (Argc != 3) return 2;
-    UPlanetEnvironmentSubsystem World;
+    const bool Writing = std::string_view(Argv[1]) == "write";
+    // A changed authored star bearing must not alter the continued weather.
+    UPlanetEnvironmentSubsystem World(Writing ? FVector{.6, .8, 0.} : FVector::ZAxisVector);
     FSurveyEnvironmentSave Saved, Actual;
-    if (std::string_view(Argv[1]) == "write")
+    if (Writing)
     {
         World.MeridianDeckDriftKm = {.6, -1.75, .85};
         Advance(World);
@@ -69,6 +74,7 @@ int main(int Argc, char** Argv)
     FSurveyEnvironmentSave Expected;
     TransferSnapshot(In, Expected);
     Check(World.Restore(Saved), "Valid state rejected");
+    Check((World.EpochSun - FVector{.6, .8, 0.}).SizeSquared() == 0., "Saved forcing epoch lost");
     Advance(World);
     World.Capture(Actual);
     Check(Actual.Checksum == Expected.Checksum, "Restart clock/field mismatch");
@@ -104,12 +110,26 @@ int main(int Argc, char** Argv)
     ++Bad.Schema;
     Bad.Checksum = Bad.ComputeChecksum();
     Reject(Bad);
-    auto Prior = Saved;
-    Prior.Schema = 1;
-    Prior.MeridianDeckDriftKm = {};
-    Prior.Checksum = Prior.ComputeChecksum();
-    Check(World.Restore(Prior), "Previous weather schema rejected");
-    World.Capture(Actual);
-    Check(Actual.Schema == 2 && Actual.MeridianDeckDriftKm.SizeSquared() == 0., "Model schema migration failed");
-    std::cout << "PASS: fresh-process replay of all 4 bodies/clock/drift, schema migration, 6 atomic rejection cases.\n";
+    Bad = Saved;
+    Bad.EpochSun = FVector::ZeroVector;
+    Bad.Checksum = Bad.ComputeChecksum();
+    Reject(Bad);
+    Bad = Saved;
+    Bad.EpochSun = FVector::ZAxisVector;
+    Reject(Bad);
+    for (const int Schema : {1, 2})
+    {
+        auto Prior = Saved;
+        Prior.Schema = Schema;
+        Prior.EpochSun = {};
+        if (Schema == 1) Prior.MeridianDeckDriftKm = {};
+        Prior.Checksum = Prior.ComputeChecksum();
+        Check(World.Restore(Prior), "Previous weather schema rejected");
+        World.Capture(Actual);
+        Check(Actual.Schema == 3 && (Actual.EpochSun - World.SceneEpochSun).SizeSquared() == 0.
+            && (Actual.MeridianDeckDriftKm - Prior.MeridianDeckDriftKm).SizeSquared() == 0.,
+            "Legacy weather migration did not recover map bearing and cloud displacement");
+    }
+    std::cout << "PASS: fresh-process replay of 4 bodies with a changed map sun, clock/drift, "
+                 "schema 1/2 migration, 8 atomic rejection cases.\n";
 }

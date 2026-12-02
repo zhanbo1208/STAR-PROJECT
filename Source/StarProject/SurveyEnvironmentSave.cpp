@@ -6,7 +6,7 @@
 
 namespace
 {
-    constexpr int32 EnvironmentSchema = 2;
+    constexpr int32 EnvironmentSchema = 3;
     static_assert(SurveyWeather::FGlobe::Count == 290 && SurveyWeather::FGlobe::ValuesPerColumn == 12,
         "A different weather packing layout needs a new checkpoint schema");
 }
@@ -25,6 +25,12 @@ uint32 FSurveyEnvironmentSave::ComputeChecksum() const
         Crc = FCrc::MemCrc32(&MeridianDeckDriftKm.Y, sizeof(double), Crc);
         Crc = FCrc::MemCrc32(&MeridianDeckDriftKm.Z, sizeof(double), Crc);
     }
+    if (Schema >= 3)
+    {
+        Crc = FCrc::MemCrc32(&EpochSun.X, sizeof(double), Crc);
+        Crc = FCrc::MemCrc32(&EpochSun.Y, sizeof(double), Crc);
+        Crc = FCrc::MemCrc32(&EpochSun.Z, sizeof(double), Crc);
+    }
     for (const auto& Body : Bodies)
     {
         Crc = FCrc::MemCrc32(&Body.BodyId, sizeof(Body.BodyId), Crc);
@@ -39,6 +45,9 @@ bool FSurveyEnvironmentSave::Valid() const
     if (Schema < 1 || Schema > EnvironmentSchema || !FMath::IsFinite(DriftSquared) || DriftSquared > 1.e24 ||
         (Schema == 1 && DriftSquared != 0.) || Bodies.Num() != SurveyWeather::GlobeCount ||
         !SurveyEnvironment::FClock::IsValidState(CompletedSteps, PendingSeconds, Rate)) return false;
+    const double SunSquared = EpochSun.SizeSquared();
+    if (!FMath::IsFinite(SunSquared) ||
+        (Schema >= 3 ? FMath::Abs(SunSquared - 1.) > 1.e-12 : SunSquared != 0.)) return false;
     for (int32 Index = 0; Index < Bodies.Num(); ++Index)
     {
         if (Bodies[Index].BodyId != static_cast<uint8>(UPlanetEnvironmentSubsystem::BodyAtProfile(Index)) ||
@@ -54,6 +63,7 @@ void UPlanetEnvironmentSubsystem::Capture(FSurveyEnvironmentSave& Out) const
     Out.PendingSeconds = Clock.PendingSeconds();
     Out.Rate = Clock.Rate();
     Out.MeridianDeckDriftKm = MeridianDeckDriftKm;
+    Out.EpochSun = EpochSun;
     Out.Bodies.SetNum(SurveyWeather::GlobeCount);
     for (int32 Index = 0; Index < Out.Bodies.Num(); ++Index)
     {
@@ -72,6 +82,8 @@ bool UPlanetEnvironmentSubsystem::Restore(const FSurveyEnvironmentSave& In)
     for (int32 Index = 0; Index < In.Bodies.Num(); ++Index)
         Globes[Index].Unpack(In.Bodies[Index].Columns);
     MeridianDeckDriftKm = In.MeridianDeckDriftKm;
+    bUseSavedEpochSun = In.Schema >= 3;
+    EpochSun = bUseSavedEpochSun ? In.EpochSun : SceneEpochSun;
     UpdateMeanAerosol();
     UpdateMeridianSky();
     return true;
