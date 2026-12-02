@@ -43,7 +43,18 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
         TestTrue(TEXT("Above optical and gas cutoff"), Environment->Sample(Body,FVector::XAxisVector*(RadiusCm*10.),Sample) &&
             !Sample.VisibilityKm.IsSet() && Sample.Weather.PressurePa == 0. && Sample.Weather.GravityMS2 > 0.);
     }
-    Environment->Tick(15.f);
+    const auto Start = Environment->MeridianCloudForcing();
+    Environment->Tick(7.5f);
+    const auto Half = Environment->MeridianCloudForcing();
+    FSurveyEnvironmentSave MidStep;
+    Environment->Capture(MidStep);
+    Environment->Tick(7.5f);
+    const auto Full = Environment->MeridianCloudForcing();
+    TestTrue(TEXT("Stored anchor velocity produces continuous displacement across the fixed step"),
+        (Full.DriftKm - 2. * Half.DriftKm + Start.DriftKm).Size() < 1.e-9 && Full.DriftKm.Size() > 0.);
+    if (!TestTrue(TEXT("Restore mid-step presentation and weather"), Environment->Restore(MidStep))) return false;
+    Environment->Tick(7.5f);
+    TestTrue(TEXT("Identical displacement after replay"), Environment->MeridianCloudForcing().DriftKm.Equals(Full.DriftKm, 1.e-12));
     const auto Body = ESurveyBodyId::Meridian;
     const FVector Local = FVector::XAxisVector * SurveyAtmosphere::GetPlanet(0).RadiusKm * 1.e5;
     Environment->Sample(Body, Local, Sample);
@@ -52,6 +63,12 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
         FVector::DotProduct(Star->Sunlight->GetForwardVector(), -Planet->GetActorQuat().RotateVector(Sample.SunDirection)) > .999999);
     TestTrue(TEXT("Stellar disk follows sampled direction"),
         FVector::DotProduct(Environment->MeridianLocalCm(Star->GetActorLocation()).GetSafeNormal(), Sample.SunDirection) > .999999);
+    const auto OriginalDust = Planet->DustOpticalDepth;
+    Planet->DustOpticalDepth = 0.f;
+    Environment->Sample(Body, Local, Sample);
+    TestTrue(TEXT("Authored clear sky removes optical dust without deleting suspended mass"),
+        Sample.Optics.DustExtinction == 0. && Sample.AerosolKgM2 > 0.);
+    Planet->DustOpticalDepth = OriginalDust;
     const auto Mie = Planet->Atmosphere->MieScatteringScale;
     Environment->Sample(Body, -Local, Sample);
     TestEqual(TEXT("Regional observations preserve global sky configuration"), Planet->Atmosphere->MieScatteringScale, Mie);
