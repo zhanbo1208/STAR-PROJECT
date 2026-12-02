@@ -66,7 +66,11 @@ def main():
                 inputs = [SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp"]
             run(cxx, *flags, HERE / f"{test}.cpp", *inputs, "-o", binary)
             (dest / f"{test}.txt").write_text(run(binary))
-        for probe, report in (("ThermalBudget", "thermal_budget.csv"), ("RegionalHeat", "regional_heat.csv")):
+        for probe, report in (
+            ("ThermalBudget", "thermal_budget.csv"),
+            ("RegionalHeat", "regional_heat.csv"),
+            ("DayNightHeat", "day_night_heat.csv"),
+        ):
             binary = Path(temp) / probe
             run(cxx, *flags, HERE / f"{probe}.cpp", SOURCE / "SurveyWeather.cpp",
                 SOURCE / "SurveyAtmosphereModel.cpp", "-o", binary)

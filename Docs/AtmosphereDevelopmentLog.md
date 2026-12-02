@@ -75,3 +75,29 @@ evolving winds still requires a separate experiment.
 
 Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-regional --rotations 1`.
 Compare `regional_heat.csv` to the [committed output](EnvironmentValidation/regional_heat.csv).
+
+### First-rotation day/night transport from checkpoint 3c83e7f
+
+The [terminator diagnostic](../Tools/WeatherValidation/DayNightHeat.cpp) advances each
+world with its default dynamics and a rotating sun for one full rotation at 6, 12 and
+24 rings. Each step uses the same midpoint sun as the weather kernel. The probe sums
+the signed donor-column air enthalpy carried by winds across faces whose cell centres
+lie on opposite sides of the terminator. It independently estimates net import from
+the change in night-side thermal storage less net infrared input; nightside direct
+sunlight is zero. It holds the night mask fixed across each step, then recomputes it
+for the next step. This excludes heat reclassified when dawn or dusk passes a cell.
+The discrete boundary follows mesh faces, including those around the polar caps.
+
+[Rates](EnvironmentValidation/day_night_heat.csv) are first-rotation time averages per
+square metre of **total planetary surface**. Default 12-ring net imports into night
+are +1.492, −1.033, +0.0864 and +2.359 W/m² for Meridian, Ferrum, Rime and Cinder.
+Meridian's gross day-to-night and reverse rates are 212.245 and 210.753 W/m².
+Signs agree at all three resolutions; Ferrum shifts to −0.933 W/m² at 24 rings.
+The largest single-step discrepancy between face flux and storage was below
+5.53e-9 W/m². A temporary build that reduced only enthalpy transport by 1% failed
+the per-step closure assertion. These measurements cover spin-up from the authored
+atmospheres. Convergence to a late-time climate and physical accuracy of the winds
+require further evidence.
+
+Run `python3 Tools/WeatherValidation/run.py /tmp/star-terminator --rotations 1`
+and compare its `day_night_heat.csv` with the tracked output.
