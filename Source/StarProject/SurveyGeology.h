@@ -13,6 +13,7 @@ public:
     ASurveyGeology();
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
+    void EnsurePopulated() { Populate(); }
     const TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>>& GetBeds() const { return Beds; }
 private:
     UPROPERTY(VisibleAnywhere, Category="Geology")

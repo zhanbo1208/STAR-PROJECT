@@ -45,6 +45,7 @@ double ASurveyPawn::CruiseLimitMS(double AltitudeM)
 
 FVector ASurveyPawn::BeaconPosition(int Beacon) const
 {
+    if(FreightWaypoint(Beacon))return Marks[Beacon-20].Fix.Resolve();
     if(Beacon==CityBeacon && IsValid(Port)) return Port->StationExit(true);
     if(Beacon==StationBeacon && IsValid(OrbitalStation)) return OrbitalStation->GetActorLocation();
     return FVector::ZeroVector;
@@ -64,12 +65,13 @@ bool ASurveyPawn::BeaconAligned() const
 int ASurveyPawn::DisplayBeacon() const
 {
     if(DrivePhase!=EQuantumPhase::Idle) return DriveTarget;
-    if(Destination==CityBeacon || Destination==StationBeacon) return Destination;
+    if(Destination==CityBeacon || Destination==StationBeacon || FreightWaypoint(Destination)) return Destination;
     return NextQuantumBeacon();
 }
 
 int ASurveyPawn::NextQuantumBeacon() const
 {
+    if(FreightWaypoint(Destination))return Destination;
     const FVector City=BeaconPosition(CityBeacon),Station=BeaconPosition(StationBeacon);
     int Target=Destination;
     const FVector P=ShipPosition();

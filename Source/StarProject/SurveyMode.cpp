@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyFreight.h"
 #include "SurveyOrbitalStation.h"
 #include "MeridianStationMesh.h"
 #include "SurveyVessel.h"
@@ -195,6 +196,9 @@ void ASurveyPawn::BeginPlay()
     SetActorLocation(Surface(FVector::XAxisVector,EyeHeight+33.));
     TActorIterator<ASurveyPort> Ports(GetWorld());
     if(Ports) Port=*Ports;
+    TActorIterator<ASurveyFreight> Networks(GetWorld());
+    Freight=Networks ? *Networks : GetWorld()->SpawnActor<ASurveyFreight>();
+    if(Freight) Freight->Initialize();
     for (TActorIterator<ASurveySettlement> Site(GetWorld()); Site; ++Site)
     {
         if (Site->IsQuarry()) Quarry = *Site;
@@ -245,6 +249,7 @@ void ASurveyPawn::Tick(float Dt)
     if (!PC || !Ship) return;
     UpdateLadders(Dt);
     if(bFirstTick){bFirstTick=false;ContinueCheckpoint();}
+    if(Freight) Freight->Stream(GetActorLocation(),ShipPosition());
     if(NavigationPanel.IsValid()) return;
     if(PC->WasInputKeyJustPressed(EKeys::F10)){OpenDeveloperMenu();return;}
     if(bCheckpointEnabled && GetWorld()->GetTimeSeconds()>=NextSave){NextSave=GetWorld()->GetTimeSeconds()+30.;WriteCheckpoint();}
@@ -313,6 +318,7 @@ void ASurveyPawn::Tick(float Dt)
     }
     const bool Use=PC->WasInputKeyJustPressed(EKeys::F);
     const bool UseShip=Use && (bFlying || (!bRiding && NearDoor));
+    if(Use && !UseShip && UseFreightTerminal())return;
     if(Use && !UseShip && Port && !bRiding){
         const int Stop=Port->NearbyInteriorStop(GetActorLocation());
         if(Stop!=INDEX_NONE){OpenTransitPanel(Stop);return;}
@@ -470,9 +476,17 @@ ASurveySettlement* ASurveyPawn::NearbyDesk() const
     return nullptr;
 }
 
-void ASurveyPawn::RefreshSkidContact()
+void ASurveyPawn::RefreshSkidContact(bool RestoreParked)
 {
-    const FSkidContact Contact=SampleSkids(GetWorld(),ShipPosition(),Ship->GetActorQuat());
+    FSkidContact Contact=SampleSkids(GetWorld(),ShipPosition(),Ship->GetActorQuat());
+    // RestoreFix traces below the hull centre. A landed vessel may have had the
+    // aft skid touching first on a gently canted approach to a level freight berth.
+    if(RestoreParked && Contact.Aligned && FMath::Abs(Contact.MinGap)<=8. && Contact.MaxGap-Contact.MinGap<=8.){
+        const FVector Rest=ShipPosition()-ShipPosition().GetSafeNormal()*Contact.MinGap;
+        Ship->SetActorLocation(Rest);
+        if(bFlying)SetActorLocation(Rest);
+        Contact=SampleSkids(GetWorld(),Rest,Ship->GetActorQuat());
+    }
     const bool Landed=Contact.Aligned && FMath::Abs(Contact.MinGap)<=2. && Contact.MaxGap<=8.;
     SetDeckStatus(Landed ? EDeckStatus::Landed : EDeckStatus::Flight);
 
@@ -627,6 +641,11 @@ FString ASurveyPawn::TransitHint() const
     if(TravelTarget!=INDEX_NONE){
         const FString Board=Port->MetroBoard(TravelTarget,true);
         return Board.IsEmpty()?TEXT("Lift to ")+Port->Stops()[TravelTarget].Label:Board;
+    }
+    if(Freight){
+        const int Site=Freight->TerminalAt(P);
+        if(Site!=INDEX_NONE)return Freight->Sites()[Site].Code + TEXT("   |   F  ") +
+            (Freight->Sites()[Site].Hub()?TEXT("Regional dispatch"):TEXT("Assay and return manifest"));
     }
     const int Interior=Port->NearbyInteriorStop(P);
     if(Interior!=INDEX_NONE && Port->Stops()[Interior].Network.ToString().StartsWith(TEXT("Metro")))

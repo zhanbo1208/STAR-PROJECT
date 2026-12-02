@@ -48,6 +48,11 @@ public:
     void CancelTransit();
     bool SaveAndQuit();
     void OpenNavigation();
+    UPROPERTY() TObjectPtr<class ASurveyFreight> Freight;
+    int FreightContext=INDEX_NONE;
+    bool SelectFreight(int Site);
+    bool FreightWaypoint(int Index) const;
+    bool UseFreightTerminal();
     void CloseNavigation();
     FString Notice;
     double NoticeUntil=0.;
@@ -91,7 +96,7 @@ private:
     double JumpSpeed = 0;
     UPROPERTY() TObjectPtr<UTextRenderComponent> LandingScreen;
     EDeckStatus DeckStatus=EDeckStatus::Offline;
-    void RefreshSkidContact();
+    void RefreshSkidContact(bool RestoreParked=false);
     void SetDeckStatus(EDeckStatus Status);
     bool TickQuantum(APlayerController& PC,float Dt);
     void StopQuantum();

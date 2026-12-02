@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyFreight.h"
 #include "SurveyOrbitalStation.h"
 #include "SurveyPort.h"
 #include "SurveyTerrain.h"
@@ -44,8 +45,22 @@ public:
         Form->AddSlot().AutoHeight()[Button(TEXT("Save and quit"),[this]{
             if(!Pilot->SaveAndQuit()) Status->SetText(FText::FromString(TEXT("Could not save. Game is still open.")));
             return FReply::Handled();})];
-        ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(480)[SNew(SBorder)
-            .BorderBackgroundColor(FLinearColor(.035,.065,.09,.99)).Padding(18)[Form]]];
+        auto FreightForm=SNew(SVerticalBox);
+        FreightForm->AddSlot().AutoHeight()[SAssignNew(FreightTitle,STextBlock).ColorAndOpacity(FLinearColor(.98,.68,.37))];
+        FreightForm->AddSlot().AutoHeight().Padding(0,6)[SAssignNew(Search,SEditableTextBox)
+            .HintText(FText::FromString(TEXT("Find station by name or code")))
+            .OnTextChanged_Lambda([this](const FText&){RefreshFreight();})];
+        FreightForm->AddSlot().AutoHeight()[SNew(SBox).HeightOverride(230)[SAssignNew(FreightList,SScrollBox)]];
+        FreightForm->AddSlot().AutoHeight().Padding(0,6)[Button(TEXT("Regional freight stations"),[this]{
+            Region=INDEX_NONE;Pilot->FreightContext=INDEX_NONE;Search->SetText(FText::GetEmpty());RefreshFreight();return FReply::Handled();})];
+        auto Columns=SNew(SHorizontalBox);
+        Columns->AddSlot().FillWidth(.9).Padding(0,0,16,0)[Form];
+        Columns->AddSlot().FillWidth(1.1)[FreightForm];
+        ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(940)[SNew(SBorder)
+            .BorderBackgroundColor(FLinearColor(.035,.065,.09,.99)).Padding(18)[Columns]]];
+        if(Pilot->Freight && Pilot->Freight->Sites().IsValidIndex(Pilot->FreightContext))
+            Region=Pilot->Freight->Sites()[Pilot->FreightContext].Region;
+        RefreshFreight();
         Refresh();
     }
     bool SupportsKeyboardFocus() const override{return true;}
@@ -54,6 +69,41 @@ public:
         return SCompoundWidget::OnPreviewKeyDown(G,E);
     }
 private:
+    int Region=INDEX_NONE;
+    TSharedPtr<SScrollBox> FreightList;
+    TSharedPtr<STextBlock> FreightTitle;
+    TSharedPtr<SEditableTextBox> Search;
+    void RefreshFreight()
+    {
+        if(!FreightList || !Pilot->Freight)return;
+        FreightList->ClearChildren();
+        const auto& Sites=Pilot->Freight->Sites();
+        const int Context=Pilot->FreightContext;
+        const bool Field=Sites.IsValidIndex(Context) && !Sites[Context].Hub();
+        const FString Query=Search->GetText().ToString().TrimStartAndEnd();
+        const int Hub=Pilot->Freight->RegionHub(Region);
+        FString Title=Sites.IsValidIndex(Hub)?Sites[Hub].Code+TEXT("  /  ")+Sites[Hub].Name:TEXT("REGIONAL FREIGHT");
+        if(Field)Title=Sites[Context].Code+TEXT("  /  ")+Sites[Context].Commodity+TEXT("\nConsigned to ")+Title;
+        FreightTitle->SetText(FText::FromString(Title));
+        for(int I=0;I<Sites.Num();++I){
+            const auto& S=Sites[I];
+            if(Field && I!=Hub)continue;
+            if(Query.IsEmpty()){
+                if(Region==INDEX_NONE && !S.Hub())continue;
+                if(Region!=INDEX_NONE && S.Region!=Region)continue;
+            }else if(!S.Code.Contains(Query) && !S.Name.Contains(Query))continue;
+            const FVector P=Pilot->GetActorLocation();
+            const FString Label=(Field?TEXT("Return to  "):FString())+S.Code+TEXT("   ")+S.Name+
+                FString::Printf(TEXT("\n%s    %.1f km    %03.0f deg"),S.ScaleName(),FreightCatalog::DistanceKm(P,S.Up),FreightCatalog::Bearing(P,S.Up));
+            FreightList->AddSlot()[SNew(SButton).Text(FText::FromString(Label)).OnClicked_Lambda([this,I]{
+                const auto& Selected=Pilot->Freight->Sites()[I];
+                Pilot->SelectFreight(I);
+                Region=Selected.Region;
+                if(Selected.Hub())Pilot->FreightContext=INDEX_NONE;
+                Search->SetText(FText::GetEmpty());Refresh();RefreshFreight();FreightList->ScrollToStart();
+                return FReply::Handled();})];
+        }
+    }
     void Set(bool OK,const TCHAR* A,const TCHAR* B){Status->SetText(FText::FromString(OK?A:B));if(OK) Refresh();}
     void Refresh()
     {
@@ -95,5 +145,6 @@ void ASurveyPawn::CloseNavigation()
     if(!NavigationPanel.IsValid())return;
     if(auto* V=GetWorld()->GetGameViewport())V->RemoveViewportWidgetContent(NavigationPanel.ToSharedRef());
     NavigationPanel.Reset();
+    FreightContext=INDEX_NONE;
     if(auto* PC=Cast<APlayerController>(GetController())){PC->SetInputMode(FInputModeGameOnly());PC->bShowMouseCursor=false;}
 }

@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyFreight.h"
 #include "SurveyOrbitalStation.h"
 #include "SurveyVessel.h"
 #include "SurveyPort.h"
@@ -18,6 +19,29 @@ FString CleanName(const FString& S){return S.TrimStartAndEnd().Left(64);}
 void ASurveyPawn::Report(const FString& Text)
 {
     Notice=Text; NoticeUntil=GetWorld()->GetTimeSeconds()+5.;
+}
+bool ASurveyPawn::FreightWaypoint(int Index) const
+{
+    return Marks.IsValidIndex(Index-20) && Marks[Index-20].Source.StartsWith(TEXT("Freight/"));
+}
+bool ASurveyPawn::SelectFreight(int Index)
+{
+    if(!Freight || !Freight->Sites().IsValidIndex(Index))return false;
+    const auto& S=Freight->Sites()[Index];
+    const FString Key=TEXT("Freight/")+S.Code;
+    const int Existing=Marks.IndexOfByPredicate([&](const FSurveyMark& M){return M.Source==Key;});
+    if(Existing!=INDEX_NONE){
+        Marks[Existing].Fix=FSurveyFix::At(S.Pad());Destination=20+Existing;
+        Report(TEXT("Course set for ")+S.Code);return true;
+    }
+    return MarkPosition(S.Code+TEXT(" / ")+S.Name,S.Pad(),Key);
+}
+bool ASurveyPawn::UseFreightTerminal()
+{
+    if(bFlying || bRiding || bInCabin || !Freight)return false;
+    FreightContext=Freight->TerminalAt(GetActorLocation());
+    if(FreightContext==INDEX_NONE)return false;
+    OpenNavigation();return true;
 }
 FString ASurveyPawn::TargetLabel(int I) const
 {
@@ -231,6 +255,7 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         }
         return Fix;
     };
+    if(Freight) Freight->Stream(Best->Pilot.Resolve(),Best->Vessel.Resolve());
     const FVector P=RestoreFix(GetWorld(),MigrateLanded(Best->Pilot,Best->PilotLanded,bFlying),Best->PilotLanded,bFlying);
     const FVector V=bFlying?P:RestoreFix(GetWorld(),MigrateLanded(Best->Vessel,Best->VesselLanded,true),Best->VesselLanded,true);
     const FVector Up=P.GetSafeNormal(),ShipUp=V.GetSafeNormal();
@@ -246,7 +271,7 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         SetActorRotation(Ship->GetActorQuat()*FRotator(0,CabinYaw,0).Quaternion());Heading=GetActorForwardVector();
     }
     UpdateViewMount();
-    RefreshSkidContact();
+    RefreshSkidContact(Best->VesselLanded);
     RequestHatch(0,Best->PortHatchOpen);
     RequestHatch(1,Best->StarboardHatchOpen);
     UpdateLadders(2.f);

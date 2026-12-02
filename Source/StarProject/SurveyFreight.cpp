@@ -1,0 +1,273 @@
+#include "SurveyFreight.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+ASurveyFreight::ASurveyFreight()
+{
+    for(const TCHAR* Name:{TEXT("Cube"),TEXT("Cylinder"),TEXT("FieldCabin"),TEXT("ISOBox"),TEXT("Drill"),TEXT("Silo"),TEXT("Belt"),TEXT("Gantry"),TEXT("BasaltBlock"),TEXT("BrokenSlab"),TEXT("Talus")})
+    {
+        const FString N=Name;
+        const FString Path=N==TEXT("Cube") || N==TEXT("Cylinder")?TEXT("/Engine/BasicShapes/")+N:
+            N==TEXT("BasaltBlock") || N==TEXT("BrokenSlab") || N==TEXT("Talus")?TEXT("/Game/Survey/Geology/")+N:TEXT("/Game/Survey/Freight/SM_")+N;
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*Path);
+        Meshes.Add(Name,Asset.Object);
+    }
+    for(const TCHAR* Name:{TEXT("Asphalt"),TEXT("Alloy"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("ZincCladding"),TEXT("SolarRibbon"),TEXT("Bronze"),TEXT("Steel"),TEXT("Oxide")})
+    {
+        const FString N=Name,Prefix=N==TEXT("Oxide")?TEXT("/Game/Survey/Freight/M_"):TEXT("/Game/Survey/Port/M_");
+        ConstructorHelpers::FObjectFinder<UMaterialInterface> Asset(*(Prefix+N));
+        Finishes.Add(Name,Asset.Object);
+    }
+}
+void ASurveyFreight::Initialize()
+{
+    if(!Catalog.IsEmpty())return;
+    FFreightGround Ground; Ground.Read(GetWorld());
+    Catalog=FreightCatalog::Generate(FFreightSettings::Read(),Ground);
+}
+int ASurveyFreight::RegionHub(int Region) const {return Catalog.IndexOfByPredicate([Region](const auto& S){return S.Hub() && S.Region==Region;});}
+int ASurveyFreight::ByCode(const FString& Code) const {return Catalog.IndexOfByPredicate([&](const auto& S){return S.Code==Code;});}
+int ASurveyFreight::LoadedTier(int Index) const {return Tiers.FindRef(Index);}
+int ASurveyFreight::TerminalAt(FVector P) const
+{
+    for(const auto& Pair:Tiers) if(Pair.Value==3 && FVector::DistSquared(P,Catalog[Pair.Key].Desk())<FMath::Square(350.))return Pair.Key;
+    return INDEX_NONE;
+}
+void ASurveyFreight::Stream(FVector P,FVector Vessel)
+{
+    if(P.Equals(PreviousPilot,1000.) && Vessel.Equals(PreviousVessel,1000.))return;
+    PreviousPilot=P; PreviousVessel=Vessel;
+    for(int I=0;I<Catalog.Num();++I)
+    {
+        const auto& S=Catalog[I]; const FVector C=S.Frame.GetLocation();
+        const double Distance=.01*FMath::Sqrt(FMath::Min(FVector::DistSquared(C,P),FVector::DistSquared(C,Vessel)));
+        const int Old=LoadedTier(I);
+        const double Radius=S.Hub()?2020.:S.HalfExtent().Size();
+        auto Within=[&](double Range,int Tier){return Distance<Radius+Range*(Old>=Tier?1.15:1.);};
+        const int Tier=Within(600.,3)?3:Within(S.Hub()?6100.:2600.,2)?2:Within(S.Hub()?23500.:9000.,1)?1:0;
+        if(Tier!=Old){
+            if(AActor* A=Loaded.FindRef(I)){A->Destroy();Loaded.Remove(I);Tiers.Remove(I);LocalCollision.Remove(I);}
+            if(Tier){Build(I,Tier);Tiers.Add(I,Tier);}
+        }
+        if(auto* Zones=LocalCollision.Find(I)){
+            for(const auto& Entry:*Zones)if(auto* Layer=Entry.Get()){
+                const FBox Box=Layer->Bounds.GetBox();
+                const bool Near=FMath::Min(Box.ComputeSquaredDistanceToPoint(P),Box.ComputeSquaredDistanceToPoint(Vessel))<FMath::Square(48000.);
+                const auto Mode=Near?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision;
+                if(Layer->GetCollisionEnabled()!=Mode) Layer->SetCollisionEnabled(Mode);
+            }
+        }
+    }
+}
+void ASurveyFreight::Build(int Index,int Tier)
+{
+    const auto& S=Catalog[Index];
+    auto* A=GetWorld()->SpawnActor<AActor>();
+    A->Tags.Add(FName(*S.Code));
+    auto* Root=NewObject<USceneComponent>(A); A->SetRootComponent(Root);Root->SetMobility(EComponentMobility::Movable);
+    Root->RegisterComponent();A->SetActorTransform(S.Frame); Loaded.Add(Index,A);
+    struct FBatch {FName Mesh,Finish;bool Solid;TArray<FTransform> Transforms;};
+    TMap<FString,FBatch> Batches;
+    auto Instance=[&](FName Mesh,FName Finish,FVector World,FQuat Rotation,FVector Size,bool Solid){
+        FString Key=Mesh.ToString()+TEXT("_")+Finish.ToString()+(Solid?TEXT("_solid"):TEXT("_trim"));
+        const FVector Local=S.Frame.InverseTransformPosition(World);
+        if(S.Hub() && Tier==3 && Solid)
+            Key+=FString::Printf(TEXT("_%d_%d"),FMath::FloorToInt(Local.X/40000.),FMath::FloorToInt(Local.Y/40000.));
+        auto& Batch=Batches.FindOrAdd(Key);
+        Batch.Mesh=Mesh;Batch.Finish=Finish;Batch.Solid=Solid;
+        Batch.Transforms.Add(FTransform(S.Frame.GetRotation().Inverse()*Rotation,Local,Size));
+    };
+    const FVector XAxis=S.Frame.GetUnitAxis(EAxis::X);
+    auto Form=[&](const TCHAR* Mesh,const TCHAR* Finish,double X,double Y,double Height,FVector Size,double Yaw=0.,bool Solid=true){
+        const FVector P=S.At(X,Y,Height),U=P.GetSafeNormal();
+        const FQuat Rot=FRotationMatrix::MakeFromZX(U,XAxis.RotateAngleAxis(Yaw,U)).ToQuat();
+        Instance(Mesh,Finish,P,Rot,Size,Solid);
+    };
+    // Fit long paving and foundations to the triangulated ground at each module, including crossfall.
+    auto Slab=[&](const TCHAR* Mat,double X,double Y,double W,double D,double H,double Lift=0.,bool Solid=true){
+        const FVector Origin=S.At(X,Y);
+        const FVector Along=(S.At(X+W*.5,Y)-S.At(X-W*.5,Y)).GetSafeNormal();
+        const FVector Across=(S.At(X,Y+D*.5)-S.At(X,Y-D*.5)).GetSafeNormal();
+        const FQuat Rot=FRotationMatrix::MakeFromXY(Along,Across).ToQuat();
+        Instance(TEXT("Cube"),Mat,Origin+Origin.GetSafeNormal()*(Lift+H*.5)*100.,Rot,{W,D,H},Solid);
+    };
+    auto Kit=[&](const TCHAR* Mesh,double X,double Y,double Z=0.,double Yaw=0.,FVector Scale=FVector::OneVector){
+        Form(Mesh,TEXT(""),X,Y,Z,Scale,Yaw);
+    };
+    auto Mast=[&](double X,double Y,double H){
+        Form(TEXT("Cylinder"),TEXT("Steel"),X,Y,H*.5,{H*.058,H*.058,H});
+        Form(TEXT("Cube"),TEXT("Oxide"),X,Y,H*.82,{H*.11,H*.10,H*.22});
+        Form(TEXT("Cube"),TEXT("IceLight"),X,Y,H,{H*.13,H*.13,H*.045},0,false);
+    };
+    if(S.Hub())
+    {
+        for(double Y:{-810.,0.,810.})
+        {
+            for(double X:{-1100.,1100.})
+            {
+                // Warehouses and portal cranes identify the berth groups from orbit.
+                Slab(TEXT("ZincCladding"),X,Y+270.,390.,164.,34.);
+                Slab(TEXT("Oxide"),X,Y+270.,395.,169.,2.,34.);
+                Kit(TEXT("Gantry"),X,Y+105.,0,0,FVector(2.4,2.4,2.1));
+                if(Tier>=2)for(int Door=-3;Door<=3;++Door)
+                {
+                    Form(TEXT("Cube"),TEXT("Steel"),X+Door*46.,Y+187.,12.,{28.,3.,24.});
+                    Form(TEXT("Cube"),TEXT("AmberLight"),X+Door*46.,Y+184.,23.,{22.,1.,.65},0,false);
+                }
+            }
+        }
+        for(double X:{-1440.,1440.})for(double Y:{-1290.,1290.})Mast(X,Y,83.);
+        Kit(TEXT("FieldCabin"),50.,48.,0,0,{3.8,2.4,2.8});
+        Mast(60.,70.,63.);
+        if(Tier>=2)
+        {
+            for(double Y:{-810.,0.,810.}){
+                for(int I=-5;I<=5;++I)Slab(TEXT("Asphalt"),I*251.,Y+62.,251.1,67.,.14);
+                for(double X:{-960.,960.}){
+                    Slab(TEXT("Asphalt"),X,Y+126.,360.,142.,.12);
+                    for(double DX:{-137.,137.})Mast(X+DX,Y+82.,21.);
+                }
+            }
+            for(int I=-5;I<=5;++I){
+                for(double Y:{-1140.,-250.,530.,1150.})Slab(TEXT("Asphalt"),I*260.,Y,260.1,24.,.15);
+                for(double X:{-620.,620.})Slab(TEXT("Asphalt"),X,I*238.,24.,238.1,.15);
+            }
+            for(int Row=-1;Row<=1;++Row)for(int Bank:{-1,1})
+            {
+                const double X=Bank*350.,Y=Row*810.+180.;
+                Slab(TEXT("Asphalt"),X,Y,411.,235.,.18);
+                for(int Lane=0;Lane<5;++Lane)for(int Stack=0;Stack<12;++Stack)
+                {
+                    const double CX=X-180.+Stack*31.,CY=Y-80.+Lane*36.;
+                    if(Tier==3){
+                        for(int File=0;File<3;++File)for(int L=0;L<2+(Stack+Lane+File+S.Variant)%3;++L)
+                            Kit(TEXT("ISOBox"),CX+File*6.5,CY+(Stack%2)*2.8,.2+L*2.62);
+                    }else Form(TEXT("Cube"),TEXT("Oxide"),CX,CY,4.,{6.1,2.5,8.});
+                }
+                Kit(TEXT("Gantry"),X-220.,Y,0,90.,FVector(1.65));
+            }
+        }
+    }
+    else
+    {
+        const bool M=S.Scale==EFreightScale::Medium;
+        const double F=S.FaceX(),Side=S.Variant%2?1.:-1.;
+        const bool Rubble=S.Commodity.Contains(TEXT("aggregate")),Slabs=S.Commodity.Contains(TEXT("slab")) || S.Commodity.Contains(TEXT("ejecta"));
+        Kit(TEXT("FieldCabin"),M?-15.:4.,M?41.:26.,0,S.Variant%3*90.);
+        Mast(M?6.:15.,M?42.:24.,M?23.:12.);
+        Kit(Rubble || Slabs?TEXT("Belt"):TEXT("Drill"),F-6.,-3.,0,Slabs?25.:0.);
+        if(M){
+            for(int I=0;I<2+S.Variant%2;++I)Kit(TEXT("Silo"),42.+I*10.,28.);
+            Kit(TEXT("Gantry"),-42.,-41.,0,0,FVector(.8));
+            Kit(TEXT("FieldCabin"),-66.,-61.,0,0,{1.65,1.4,1.3});
+        }
+        if(Tier>=2)
+        {
+            Slab(TEXT("Asphalt"),M?44.:30.,-3.,M?63.:29.,10.,.15);
+            Slab(TEXT("Steel"),M?35.:24.,M?5.:-9.,3.8,M?49.:18.,.12);
+            Slab(TEXT("Asphalt"),M?-14.:4.,M?30.:21.,M?60.:19.,M?23.:16.,.12);
+            Slab(TEXT("Alloy"),2.,M?23.:16.,2.8,M?23.:9.,.18);
+            // Low retaining benches flank the extraction cut. The open end feeds the belt.
+            for(int I=-3;I<=3;++I){
+                const double Angle=I*.43;
+                Form(TEXT("Cube"),TEXT("Bronze"),F+11.*FMath::Cos(Angle),11.*FMath::Sin(Angle),.45,{.95,5.2,.9},FMath::RadiansToDegrees(Angle));
+                Form(TEXT("Cube"),TEXT("Alloy"),F+13.*FMath::Cos(Angle),13.*FMath::Sin(Angle),1.,{.6,5.8,2.},FMath::RadiansToDegrees(Angle));
+            }
+            Slab(TEXT("Asphalt"),M?-39.:24.,M?-40.:-16.,M?73.:31.,M?32.:15.,.13);
+            const int Layout=S.Variant%3;
+            const double StoreX=M?-66.:22.,StoreY=M?-50.:-20.;
+            if(Layout!=0)Slab(TEXT("Asphalt"),StoreX+(M?22.:5.),StoreY-(M?8.:5.),M?42.:16.,M?15.:8.,.14);
+            Kit(TEXT("Belt"),F-20.,-5.,0,180.);
+            if(Slabs){
+                // A horizontal rail carriage drives a vertical cutting wheel into the slab.
+                for(double Y:{2.5,5.5})Slab(TEXT("Steel"),F,Y,10.,.3,.25);
+                Form(TEXT("Cube"),TEXT("Oxide"),F,4.,1.8,{4.5,3.6,3.1});
+                const FVector Saw=S.At(F+2.6,2.,2.);
+                Instance(TEXT("Cylinder"),TEXT("Alloy"),Saw,S.Frame.GetRotation()*FQuat(FVector::XAxisVector,PI/2),{4.,4.,.38},true);
+            }else if(Rubble){
+                Slab(TEXT("Oxide"),F-5.,0.,6.,6.,2.);
+                for(int J=-3;J<=3;++J)Slab(TEXT("Steel"),F-5.+J*.7,0.,.26,6.2,.46,2.);
+            }
+            if(M)Kit(TEXT("Belt"),49.,8.,0,63.,{1.35,1.,1.3});
+            const int Columns=M?7:2;
+            for(int I=0;I<(M?14:4)+Layout;++I){
+                const int Row=I/Columns,Col=I%Columns;
+                const double Offset=Layout==1?Row*2.:0.;
+                const double X=StoreX+Col*8.+Offset;
+                const double Y=StoreY+Row*(M?6.:4.)-(Layout==2 && Col<Columns/2?5.:0.);
+                Kit(TEXT("ISOBox"),X,Y,.16);
+                if(Layout && (Col+Row+S.Variant)%3==0)Kit(TEXT("ISOBox"),X,Y,2.78);
+            }
+            for(int I=0;I<(M?14:8);++I){
+                const double Angle=I*2.399+S.Variant;
+                Kit(Slabs?TEXT("BrokenSlab"):Rubble?TEXT("Talus"):TEXT("BasaltBlock"),
+                    F+FMath::Cos(Angle)*(4.+I*.56),FMath::Sin(Angle)*(4.+I*.42),-.2,I*47.,FVector(1.25+I%4*.4));
+            }
+            for(int I=0;I<3;++I)
+            {
+                Form(TEXT("Cylinder"),TEXT("Steel"),-18.+I*4.,Side*(M?57.:29.),.98,{.55,.55,1.96});
+                Form(TEXT("Cube"),TEXT("SolarRibbon"),-18.+I*4.,Side*(M?57.:29.),2.,{3.6,4.8,.3},0);
+            }
+            Kit(TEXT("ISOBox"),-22.,Side*(M?57.:29.),0.,90.,{.78,.85,.94});
+            if(Tier==3)for(int I=0;I<8;++I)
+                Slab(TEXT("Steel"),F-27.-I*2.1,-5.+Side*.8,1.4,.48,.035,.10,false);
+        }
+    }
+    // Level primary deck carries both skid probes, stairs and the terminal aisle.
+    int Berth=0;
+    for(FVector2D C:S.Berths())
+    {
+        const FVector P=S.Pad(Berth++),U=P.GetSafeNormal();
+        const FQuat Q=FRotationMatrix::MakeFromZX(U,XAxis).ToQuat();
+        const double W=S.Hub()?92.:36.,D=S.Hub()?60.:26.;
+        auto OnDeck=[&](const TCHAR* Mat,FVector Local,FVector Size,bool Solid){
+            Instance(TEXT("Cube"),Mat,P+Q.RotateVector(Local*100.),Q,Size,Solid);
+        };
+        OnDeck(TEXT("Asphalt"),{0,0,-1.},{W,D,2.},true);
+        const TCHAR* Stripe=S.District%3==1?TEXT("Oxide"):S.District%3==2?TEXT("Bronze"):TEXT("Paint");
+        OnDeck(Stripe,{W*.5-1.,0,.026},{.5,D-3.,.05},false);
+        if(Tier>=2)for(double Side:{-1.,1.})
+        {
+            OnDeck(TEXT("Paint"),{0,Side*(D*.5-1.2),.025},{W-2.,.28,.05},false);
+            for(int I=-2;I<=2;++I)OnDeck(TEXT("IceLight"),{W*.21*I,Side*(D*.5-.45),.075},{1.3,.35,.15},false);
+            for(int I=1;I<=4;++I)
+                Form(TEXT("Cube"),TEXT("AmberLight"),C.X-W*.5-I*8.,C.Y+Side*(D*.5-1.),.24,{1.5,.48,.48},0,false);
+        }
+        if(Tier!=3)continue;
+        for(int I=-2;I<=2;++I)OnDeck(TEXT("Alloy"),{I*2.85,0,.012},{1.5,.22,.025},false);
+        if(Berth!=1)continue;
+        const double Y=S.Hub()?24.:10.;
+        OnDeck(TEXT("Steel"),{2.2,Y+1.25,.68},{1.9,.55,1.36},true);
+        OnDeck(TEXT("SolarRibbon"),{2.2,Y+.94,1.18},{1.7,.06,.75},false);
+        OnDeck(TEXT("AmberLight"),{2.2,Y+.90,1.49},{1.5,.05,.055},false);
+        auto Sign=[&](FString Value,FVector World,double Size,double Yaw){
+            auto* T=NewObject<UTextRenderComponent>(A);T->SetupAttachment(Root);T->RegisterComponent();
+            T->SetWorldLocationAndRotation(World,Q*FRotator(0,Yaw,0).Quaternion());
+            T->SetText(FText::FromString(Value));T->SetHorizontalAlignment(EHTA_Center);
+            T->SetTextMaterial(LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineMaterials/UnlitText")));
+            T->SetWorldSize(Size);T->SetTextRenderColor(FColor(255,215,147));T->SetCullDistance(50000.);
+        };
+        Sign(S.Code+TEXT("  /  ")+(S.Hub()?TEXT("DISPATCH"):TEXT("ASSAY")),P+Q.RotateVector(FVector(220,(Y+.90)*100.,134.)),18.,-90.);
+        const double SY=S.Hub()?39.:18.;
+        Form(TEXT("Cube"),TEXT("Steel"),2.,SY,3.4,{12.,.45,2.8});
+        for(double X:{-3.,7.})Form(TEXT("Cube"),TEXT("Alloy"),X,SY,1.5,{.35,.4,3.});
+        Sign(S.Code+TEXT("\n")+S.Commodity,S.At(2.,SY-.26,3.7),52.,-90.);
+        auto* L=NewObject<UPointLightComponent>(A);L->SetupAttachment(Root);L->RegisterComponent();
+        L->SetWorldLocation(S.At(2.,Y+1.,4.));L->SetIntensity(2400.);L->SetAttenuationRadius(2300.);L->SetCastShadows(false);
+    }
+    for(auto& Pair:Batches){
+        auto& B=Pair.Value;
+        auto* Layer=NewObject<UInstancedStaticMeshComponent>(A);Layer->SetupAttachment(Root);
+        Layer->SetStaticMesh(Meshes.FindRef(B.Mesh));
+        if(!B.Finish.IsNone())Layer->SetMaterial(0,Finishes.FindRef(B.Finish));
+        Layer->SetCollisionProfileName(TEXT("BlockAll"));Layer->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Block);
+        Layer->SetCollisionEnabled(Tier==3 && B.Solid && !S.Hub()?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
+        Layer->SetCanEverAffectNavigation(false);Layer->AddInstances(B.Transforms,false,false,false);Layer->RegisterComponent();
+        if(Tier==3 && B.Solid && S.Hub())LocalCollision.FindOrAdd(Index).Add(Layer);
+    }
+}
