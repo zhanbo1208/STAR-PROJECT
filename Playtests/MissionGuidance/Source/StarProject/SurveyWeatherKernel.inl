@@ -82,7 +82,60 @@ int32 FGlobe::Index(int32 Ring, int32 Sector) const
     return 1 + Ring * SectorCount + (Sector + SectorCount) % SectorCount;
 }
 
-void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, bool bExchangeDust)
+// On a unit sphere a rigid wind is w cross n. Its normal flux along a face
+// equals w dot (end - start). Reconstruct this integral from local tangent
+// speeds so tilted rigid flows also preserve a uniform transported column.
+void FGlobe::BuildWindStencils()
+{
+    const double HalfWidth = .5 * SectorAngle;
+    const double MeanCos = std::sin(HalfWidth) / HalfWidth;
+    for (const auto& F : Faces)
+    {
+        FWindStencil W{F.A, F.B, FVector::ZeroVector, FVector::ZeroVector,
+            FVector::ZeroVector, FVector::ZeroVector};
+        const FVector A = Normals[F.A], B = Normals[F.B];
+        if (A.Z == B.Z)
+        {
+            // Average the east speed across the east-facing meridian. For rigid
+            // flow it is a linear combination of cos(lat) and sin(lat). Integrate
+            // both basis functions exactly using this row and its poleward neighbor.
+            const int Row = (F.A - 1) / SectorCount;
+            const int Sector = (F.A - 1) % SectorCount;
+            const int Other = A.Z >= 0. ? Row + 1 : Row - 1;
+            if (Other < 0 || Other >= RingCount)
+                W.C = W.D = Other < 0 ? 0 : CellCount() - 1;
+            else
+            {
+                W.C = Index(Other, Sector);
+                W.D = Index(Other, Sector + 1);
+            }
+            const double Z = A.Z, Z2 = Normals[W.C].Z;
+            const double H = std::sqrt(1. - Z*Z), H2 = std::sqrt(1. - Z2*Z2);
+            const double Low = std::asin(Z-.5*RingStep), High = std::asin(Z+.5*RingStep);
+            const double MeanH = RingStep / (High-Low);
+            const double MeanZ = (std::cos(Low)-std::cos(High))/((High-Low)*std::cos(HalfWidth));
+            const double Det = H*Z2 - H2*Z;
+            const double ThisWeight = .5*(MeanH*Z2-H2*MeanZ)/Det;
+            const double OtherWeight = .5*(H*MeanZ-MeanH*Z)/Det;
+            const FVector EastA = EastAt(A), EastB = EastAt(B);
+            W.WeightA = ThisWeight * EastA;
+            W.WeightB = ThisWeight * EastB;
+            W.WeightC = OtherWeight * EastA;
+            W.WeightD = OtherWeight * EastB;
+        }
+        else
+        {
+            // North speed in a rigid flow is independent of latitude; average
+            // it over the face longitude, using the same tangent basis at the cap.
+            const FVector East = EastAt(F.A == 0 ? B : A);
+            W.WeightA = (.5 * MeanCos) * FVector::CrossProduct(A, East);
+            W.WeightB = (.5 * MeanCos) * FVector::CrossProduct(B, East);
+        }
+        Stencils.Add(W);
+    }
+}
+
+void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, bool bExchangeDust, EFaceWind FaceWind)
 {
     RingCount = FMath::Clamp(LatitudeRings, 4, 48);
     SectorCount = 2 * RingCount;
@@ -127,13 +180,23 @@ void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, 
             Face(Index(R,S),R+1==RingCount?CellTotal-1:Index(R+1,S),Radius*std::sqrt(1.-Top*Top)*SectorAngle);
         }
     }
+    Stencils.Reset();
+    if (FaceWind == EFaceWind::IntegratedRotation) BuildWindStencils();
+
     // Bound every donor's total outgoing upwind and diffusive flux. The validated
     // journal can contain winds up to 96 m/s before the first momentum update.
     TArray<double> LossRates;
     LossRates.Init(0., CellTotal);
-    for (const auto& F : Faces)
+    for (int32 FaceIndex = 0; FaceIndex < Faces.Num(); ++FaceIndex)
     {
-        const double Rate = F.LengthOverArea * (96. + DustDiffusivity / F.ArcM);
+        const auto& F = Faces[FaceIndex];
+        double SpeedBound = 96.;
+        if (!Stencils.IsEmpty())
+        {
+            const auto& W = Stencils[FaceIndex];
+            SpeedBound *= W.WeightA.Size() + W.WeightB.Size() + W.WeightC.Size() + W.WeightD.Size();
+        }
+        const double Rate = F.LengthOverArea * (SpeedBound + DustDiffusivity / F.ArcM);
         LossRates[F.A] += Rate;
         LossRates[F.B] += Rate;
     }
@@ -188,13 +251,20 @@ void FGlobe::Step(double Seconds,const FVector& Sun)
             Potential[I]=GasR*Moles/C.Gas()*(C.AirK()*(.5+std::log(C.Gas()/Mass)));
             Acceleration[I]=FVector::ZeroVector;
         }
-        for (const auto& F : Faces)
+        for (int32 FaceIndex = 0; FaceIndex < Faces.Num(); ++FaceIndex)
         {
+            const auto& F = Faces[FaceIndex];
             const auto& A=Columns[F.A]; const auto& B=Columns[F.B];
             const FVector Force=-.5*F.LengthOverArea*(Potential[F.B]-Potential[F.A])*F.Across;
             Acceleration[F.A]+=Force;
             Acceleration[F.B]+=Force;
-            const double Speed=(.5*(A.Wind+B.Wind)).Dot(F.Across);
+            double Speed = (.5*(A.Wind+B.Wind)).Dot(F.Across);
+            if (!Stencils.IsEmpty())
+            {
+                const auto& W = Stencils[FaceIndex];
+                Speed = A.Wind.Dot(W.WeightA) + B.Wind.Dot(W.WeightB)
+                    + Columns[W.C].Wind.Dot(W.WeightC) + Columns[W.D].Wind.Dot(W.WeightD);
+            }
             const auto& Donor=Speed>=0.?A:B;
             auto& NA=Next[F.A]; auto& NB=Next[F.B];
             const double Volume=Speed*F.LengthOverArea*Dt;

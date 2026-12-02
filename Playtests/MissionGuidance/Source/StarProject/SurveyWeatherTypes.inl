@@ -27,6 +27,12 @@ namespace SurveyWeather
         double Nitrogen = 0., CarbonDioxide = 0., Inert = 0., Dust = 0.;
     };
 
+    enum class EFaceWind
+    {
+        CentreAverage,
+        IntegratedRotation
+    };
+
     class FGlobe
     {
     public:
@@ -34,7 +40,7 @@ namespace SurveyWeather
         static constexpr int ValuesPerColumn = 12;
         // The default shape is the historical on-disk schema. Alternate shapes are opt-in.
         void Initialize(int32 Body, int32 LatitudeRings = Rings, double DiffusivityM2S = 800.,
-            bool bExchangeDust = true);
+            bool bExchangeDust = true, EFaceWind FaceWind = EFaceWind::CentreAverage);
         int32 CellCount() const { return Normals.Num(); }
         double MaxStepSeconds() const { return StepLimit; }
         void Step(double Seconds, const FVector& SunDirection);
@@ -50,6 +56,12 @@ namespace SurveyWeather
         static void ExchangePhase(FColumn& Column, double Gravity, double GroundCapacity, double Seconds);
     private:
         struct FFace { int32 A, B; FVector Across; double LengthOverArea, ArcM; };
+        struct FWindStencil
+        {
+            int32 C, D;
+            FVector WeightA, WeightB, WeightC, WeightD;
+        };
+        void BuildWindStencils();
         int32 Index(int32 Ring, int32 Sector) const;
         int32 BodyId = 0, RingCount = Rings, SectorCount = Sectors;
         double PoleStep = 0., RingStep = 0., SectorAngle = 0.;
@@ -59,6 +71,7 @@ namespace SurveyWeather
         TArray<FVector> Normals;
         TArray<double> ReferenceK;
         TArray<FFace> Faces;
+        TArray<FWindStencil> Stencils;
         TArray<FColumn> Columns, Next;
         TArray<FVector> Acceleration;
         TArray<double> Potential;
