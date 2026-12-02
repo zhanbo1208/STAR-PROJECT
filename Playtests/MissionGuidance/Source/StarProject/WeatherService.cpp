@@ -167,7 +167,7 @@ double ASurveyPawn::VisibilityM() const
     const auto Surface=SurveyAtmosphere::Sample(Planet,0.,Lat);
     const double Altitude=P.Size()*.01-Planet.RadiusKm*1000.;
     const auto Reading=WeatherHere();
-    const double DustH=.12*Surface.ScaleHeightM;
+    const double DustH=SurveyAtmosphere::DustToGasScaleHeight*Surface.ScaleHeightM;
     const double Dust=Reading.DustDepth/DustH*FMath::Exp(-FMath::Clamp(Altitude/DustH,-1.,60.));
     const auto& G=Planet.Gas;
     const double Sigma=1.e-31*(5.6*G.Nitrogen+4.93*G.Oxygen+14.1*G.CarbonDioxide+4.82*G.Argon);

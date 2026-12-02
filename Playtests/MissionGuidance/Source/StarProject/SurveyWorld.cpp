@@ -101,7 +101,7 @@ void ASurveyPlanet::ConfigureAtmosphere()
     Atmosphere->SetRayleighScattering(FLinearColor(Rayleigh(680.), Rayleigh(550.), Rayleigh(440.)));
     Atmosphere->SetRayleighScatteringScale(1.f);
     // Dust height and single-scattering albedo are authored aerosol properties.
-    DustHeightKm = .12 * ScaleKm;
+    DustHeightKm = SurveyAtmosphere::DustToGasScaleHeight * ScaleKm;
     const float Dust = BodyId==ESurveyBody::Rime ? .012f : BodyId==ESurveyBody::Cinder ? .001f :
         BodyId==ESurveyBody::Ferrum ? DustOpticalDepth*.45f : DustOpticalDepth;
     const double DustExtinction = FMath::Max(0.f,Dust) / DustHeightKm

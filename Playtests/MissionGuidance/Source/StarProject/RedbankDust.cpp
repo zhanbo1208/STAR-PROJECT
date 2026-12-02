@@ -20,6 +20,16 @@ void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
 {
     Advance(Seconds,Start,RegionalNorthMS,0.,0.,nullptr);
 }
+double FRedbankDust::InletCaptureFraction(double RoadDatumAltitudeM,double ParentDustScaleHeightM)
+{
+    if (!FMath::IsFinite(RoadDatumAltitudeM) || !FMath::IsFinite(ParentDustScaleHeightM) ||
+        ParentDustScaleHeightM<=0.) return 0.;
+    // Integrate exp(-z/H_parent)/H_parent against exp(-(z-road)/H_road)
+    // over z >= max(0,road). Both heights use the same datum in metres.
+    const double OffsetExponent = RoadDatumAltitudeM>=0.
+        ? -RoadDatumAltitudeM/ParentDustScaleHeightM : RoadDatumAltitudeM/DustHeight;
+    return DustHeight/(DustHeight+ParentDustScaleHeightM)*std::exp(OffsetExponent);
+}
 FRedbankDust::FBoundaryExchange FRedbankDust::StepOpen(double Seconds,double Start,double RegionalNorthMS,
     double InletColumnKgM2,double AvailableKg)
 {

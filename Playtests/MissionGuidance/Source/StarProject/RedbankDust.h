@@ -17,6 +17,10 @@ namespace SurveyWeather
         struct FBoundaryExchange { double ImportedKg=0., ExportedKg=0.; };
         FBoundaryExchange StepOpen(double Seconds,double Start,double RegionalNorthMS,
             double InletColumnKgM2,double AvailableKg);
+        // Fraction of the above-datum parent dust column captured by a road inlet with an
+        // exponentially decreasing capture efficiency. Pass the result times the upstream
+        // suspended column to StepOpen; supply the parent reservoir separately in kg.
+        static double InletCaptureFraction(double RoadDatumAltitudeM,double ParentDustScaleHeightM);
         double Extinction(double EastM,double NorthM,double EyeHeightM) const;
         bool InGallery(double EastM,double NorthM,double HeightM) const;
         static double CrosswindMS(double Elapsed,double RegionalNorthMS);
