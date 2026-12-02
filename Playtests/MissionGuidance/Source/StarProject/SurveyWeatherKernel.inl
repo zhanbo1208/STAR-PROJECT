@@ -323,6 +323,18 @@ FVector EastAt(const FVector& Direction)
     return FVector(-std::sin(Longitude),std::cos(Longitude),0.);
 }
 
+int32 FGlobe::ContainingCell(const FVector& Direction) const
+{
+    if (Columns.IsEmpty() || !FMath::IsFinite(Direction.SizeSquared())) return -1;
+    const FVector N=Direction.GetSafeNormal();
+    if (N.SizeSquared()<.5) return -1;
+    if (N.Z< -1.+PoleStep) return 0;
+    if (N.Z>=1.-PoleStep) return CellCount()-1;
+    const int Row=FMath::Clamp(FMath::FloorToInt((N.Z+1.-PoleStep)/RingStep),0,RingCount-1);
+    const int Sector=FMath::FloorToInt(std::atan2(N.Y,N.X)/SectorAngle+.5);
+    return Index(Row,Sector);
+}
+
 FReading FGlobe::Read(const FVector& Direction) const
 {
     FReading Out;

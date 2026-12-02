@@ -181,3 +181,32 @@ journal intentionally validates a closed 320 kg inventory.
 
 Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-exchange --rotations 1`
 and compare [redbank_exchange.csv](EnvironmentValidation/redbank_exchange.csv).
+
+### Redbank boundary ownership from 67b5900
+
+The previous probe booked both fluxes to the nearest cell centre to the landing site.
+The district frame in SurveyFieldDistrict.cpp places road east along −Y and road north
+along +Z on Ferrum's equator (landing normal −X). The 24 two-metre bands extend from
++40 m north to −8 m. Their triangular along-road profile spans east coordinates 76 to
+134 m. Inflow crosses the north face; suspended outflow crosses the south face. Each
+edge lies wholly inside one parent cell on the four tested grids, so its full flux
+belongs to that cell. Interior footprint area does not enter this boundary flux integral.
+
+The probe projects both endpoints of each edge using the nominal Ferrum radius and the
+district tangent plane. At this site the endpoints bound each edge's latitude and
+longitude; an edge whose endpoints resolve to different cells is rejected. This is
+specific to the authored footprint. The shared globe lookup uses the finite-volume
+ring boundaries, longitude sector edges and both polar caps. All cell centres on each
+tested grid map back to their own cell.
+
+On the default 12-ring grid, cell 157 supplies the inlet and cell 133 receives outflow.
+The 11-ring control places both edges inside cell 122. At 1% accessible column on the
+default grid, 0.144382 kg entered the mine and 1.213764 kg left it over ten crusher
+cycles. Across all twelve cases the maximum absolute cumulative exchange residual was
+6.78e-7 kg. Each distinct cell's signed change is also checked every 15 s. Redirecting
+outflow to the inlet in a temporary build failed that check, even though both transfers
+were still booked to the globe. Open exchange remains confined to the numerical driver.
+
+Run `python3 Tools/WeatherValidation/run.py /tmp/star-footprint --rotations 1` and compare
+[redbank_exchange.csv](EnvironmentValidation/redbank_exchange.csv). Variable-inventory
+save/restore and near-surface mixing calibration remain open.

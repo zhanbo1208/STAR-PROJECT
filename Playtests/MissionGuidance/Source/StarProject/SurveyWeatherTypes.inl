@@ -44,6 +44,8 @@ namespace SurveyWeather
         int32 CellCount() const { return Normals.Num(); }
         double MaxStepSeconds() const { return StepLimit; }
         void Step(double Seconds, const FVector& SunDirection);
+        // Finite-volume owner of a surface direction, or -1 for an invalid direction/grid.
+        int32 ContainingCell(const FVector& Direction) const;
         FReading Read(const FVector& Direction) const;
         FReading ReadAtAltitude(const FVector& Direction, double AltitudeM) const;
         FInventory Inventory() const;
