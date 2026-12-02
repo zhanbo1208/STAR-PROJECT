@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <numbers>
 #include <memory>
 #include <span>
@@ -18,8 +19,16 @@ template<class T> T Min(T a, T b) { return std::min(a, b); }
 template<class T> T Max(T a, T b) { return std::max(a, b); }
 template<class T> T Clamp(T x, T low, T high) { return std::clamp(x, low, high); }
 template<class T> T Square(T x) { return x*x; }
+inline double Abs(double x) { return std::abs(x); }
+inline double Lerp(double a, double b, double alpha) { return a+alpha*(b-a); }
 inline int FloorToInt(double x) { return static_cast<int>(std::floor(x)); }
 inline bool IsFinite(double x) { return std::isfinite(x); }
+}
+
+namespace FMemory
+{
+template<class T, std::size_t N> void Memzero(T (&a)[N]) { std::memset(a,0,sizeof(a)); }
+inline void Memcpy(void* dst, const void* src, std::size_t size) { std::memcpy(dst,src,size); }
 }
 
 struct FVector
@@ -96,6 +105,7 @@ struct TArray : std::vector<T,CountingAllocator<T>>
     T* GetData() { return this->data(); }
     const T* GetData() const { return this->data(); }
     void Reserve(int count) { this->reserve(count); }
+    void Append(const T* src, int count) { this->insert(this->end(),src,src+count); }
     void Append(std::initializer_list<T> values) { this->insert(this->end(), values); }
     T& Last() { return this->back(); }
     bool IsEmpty() const { return this->empty(); }

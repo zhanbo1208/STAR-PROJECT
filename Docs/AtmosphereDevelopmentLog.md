@@ -124,3 +124,29 @@ The first term measures transport of gas heat capacity across the discrete movin
 night boundary with the mask held fixed during each step. Both terms depend on the
 chosen reference. The persistent sign describes total model enthalpy transport;
 it does not establish export of a warm anomaly or a steady-state climate.
+
+### Redbank walking-scale mineral plume from c5b0eab
+
+The [Redbank host probe](../Tools/WeatherValidation/RedbankPlume.cpp) compiles the
+expedition's own globe, atmosphere profile and road dust implementation. It drives the
+24 two-metre road bands with sampled north wind at Ferrum's authored landing direction
+(−X), refreshing climate at 15 s under a reproducible test sun. Each run covers ten
+108 s crusher cycles. The road and gallery sample positions are 12 m apart at 1.75 m
+eye height. The closed 320 kg mine inventory is distributed across the loading plant,
+airborne bands and deposited stock. The global wind supplies forcing only.
+
+The [four timestep runs](EnvironmentValidation/redbank_plume.csv) bound inventory drift
+below 1e-11 kg. At fine resolution (0.025 s), road peak extinction was 0.43954/m; at
+that instant the sheltered gallery measured 0.00534/m. The timestep differences in
+mean road extinction approximately halved at each refinement. At 40 s into each cycle
+the probe independently integrates the spatial extinction field over its horizontal
+support and the lowest 45 m, dividing by 430 m²/kg to recover suspended mass.
+The relative deficit of 0.02896% is consistent with midpoint quadrature on 0.25 m
+vertical intervals and the omitted exponential tail above 15 scale heights. A temporary
+1% reduction in the extinction coefficient failed the check while leaving the mass
+equations intact. These data measure local dust extinction alone; total in-game
+visibility also uses the background gas and global aerosol field.
+
+Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-redbank --rotations 1`
+and compare `redbank_plume.csv` with the committed output. A two-way globe/patch mass
+budget and a packaged Windows road traversal remain separate acceptance items.
