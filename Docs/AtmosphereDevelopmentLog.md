@@ -101,3 +101,26 @@ require further evidence.
 
 Run `python3 Tools/WeatherValidation/run.py /tmp/star-terminator --rotations 1`
 and compare its `day_night_heat.csv` with the tracked output.
+
+### Ferrum heat transport over 32 continuous rotations from f67be7d
+
+The terminator probe can now retain evolving weather and absolute solar time across
+rotation boundaries while resetting only the flux accumulators. Run the extended case
+with `python3 Tools/WeatherValidation/run.py /tmp/star-ferrum --rotations 1 --ferrum-heat-series`.
+The extra switch runs Ferrum for 32 of its 19-hour rotations on each of the 6-, 12-
+and 24-ring grids. The standard one-rotation output retains its original format.
+
+All [96 rotation means](EnvironmentValidation/ferrum_heat_series.csv) show net air
+enthalpy export from the night side. On the default grid, export increased from 1.033
+W/m² in rotation 1 to 1.616 W/m² in rotation 32. The final coarse and fine values
+were 1.516 and 1.546 W/m². The independent storage/radiation budget agreed with the
+face sum to within 4.93e-10 W/m² on every step, normalized by total planetary area.
+
+For interpretation, the probe splits donor air enthalpy into column heat capacity
+times the authored equatorial reference (310 K) and the remainder associated with
+the donor temperature departure from that reference. On the default grid in rotation
+32 these fluxes were −1.751 and +0.135 W/m² respectively (positive into night).
+The first term measures transport of gas heat capacity across the discrete moving
+night boundary with the mask held fixed during each step. Both terms depend on the
+chosen reference. The persistent sign describes total model enthalpy transport;
+it does not establish export of a warm anomaly or a steady-state climate.

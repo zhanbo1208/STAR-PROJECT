@@ -47,6 +47,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Directory for CSV reports and time series")
     parser.add_argument("--rotations", type=int, default=10, choices=range(1, 101), metavar="1..100")
+    parser.add_argument("--ferrum-heat-series", action="store_true",
+                        help="Also measure Ferrum night-side heat transport for 32 rotations at three resolutions")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -75,6 +77,8 @@ def main():
             run(cxx, *flags, HERE / f"{probe}.cpp", SOURCE / "SurveyWeather.cpp",
                 SOURCE / "SurveyAtmosphereModel.cpp", "-o", binary)
             (dest / report).write_text(run(binary))
+            if probe == "DayNightHeat" and args.ferrum_heat_series:
+                (dest / "ferrum_heat_series.csv").write_text(run(binary, "ferrum-series"))
         with (dest / "initial_sensitivity.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow("body peak_air_K rms_air_K rms_wind_m_s max_degrees_above_0p01K".split())
