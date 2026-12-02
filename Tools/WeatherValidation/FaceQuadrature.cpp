@@ -78,13 +78,13 @@ double Run(int Rings, EFaceWind Rule, bool Quadratic)
         std::sqrt(BellError/Globe.CellCount()),MassDrift);
     return MaxUniformError;
 }
-void Stress()
+void Stress(EDustAdvection DustMethod)
 {
     std::puts("body,steps,min_ground_K,max_ground_K,peak_wind_m_s,inventory_relative_error");
     for (int Body=0; Body<GlobeCount; ++Body)
     {
         FGlobe Globe;
-        Globe.Initialize(Body,12,800.,true,EFaceWind::IntegratedRotation);
+        Globe.Initialize(Body,12,800.,true,EFaceWind::IntegratedRotation,DustMethod);
         const auto Initial=Globe.Inventory();
         double MinGround=1000.,MaxGround=0.,MaxWind=0.;
         const auto& Profile=SurveyAtmosphere::GetPlanet(Body);
@@ -115,7 +115,7 @@ void Stress()
         Globe.Pack(Packed);
         if (Error>1.e-11 || !FGlobe::ValidData(Packed)) throw std::runtime_error("Inventory or state");
         FGlobe Restored;
-        Restored.Initialize(Body,12,800.,true,EFaceWind::IntegratedRotation);
+        Restored.Initialize(Body,12,800.,true,EFaceWind::IntegratedRotation,DustMethod);
         Restored.Unpack(Packed);
         const FVector NextSun=SunAt(Body,(Steps+.5)*Dt,Sun);
         Globe.Step(Dt,NextSun);
@@ -127,9 +127,9 @@ void Stress()
         std::printf("%d,%d,%.10g,%.10g,%.10g,%.10g\n",Body,Steps,MinGround,MaxGround,MaxWind,Error);
     }
 }
-void Cost()
+void Cost(bool CompareDust)
 {
-    std::puts("rings,centre_us,integrated_us");
+    std::puts(CompareDust ? "rings,donor_us,limited_us" : "rings,centre_us,integrated_us");
     for (int Rings : {6,12,24})
     {
         double Times[2][5];
@@ -138,7 +138,9 @@ void Cost()
             {
                 const int Method=(Q+Rep)%2;
                 FGlobe Globe;
-                Globe.Initialize(0,Rings,800.,true,Method ? EFaceWind::IntegratedRotation : EFaceWind::CentreAverage);
+                const auto Wind = (CompareDust || Method) ? EFaceWind::IntegratedRotation : EFaceWind::CentreAverage;
+                const auto Dust = (CompareDust && Method) ? EDustAdvection::FluxCorrected : EDustAdvection::DonorCell;
+                Globe.Initialize(0,Rings,800.,true,Wind,Dust);
                 for (int I=0; I<250; ++I) Globe.Step(15.,FVector::XAxisVector);
                 const auto T=std::chrono::steady_clock::now();
                 for (int I=0; I<2000; ++I) Globe.Step(15.,FVector::XAxisVector);
@@ -152,9 +154,13 @@ void Cost()
 int main(int argc,char** argv)
 {
     const std::string_view Mode = argc>1 ? argv[1] : "transport";
-    if (Mode=="stress") { Stress(); return 0; }
-    if (Mode=="cost") { Cost(); return 0; }
-    if (Mode!="transport") throw std::runtime_error("Expected transport, stress, or cost");
+    if (Mode=="stress" || Mode=="stress-dust")
+    {
+        Stress(Mode=="stress-dust" ? EDustAdvection::FluxCorrected : EDustAdvection::DonorCell);
+        return 0;
+    }
+    if (Mode=="cost" || Mode=="cost-dust") { Cost(Mode=="cost-dust"); return 0; }
+    if (Mode!="transport") throw std::runtime_error("Expected transport, stress, stress-dust, cost or cost-dust");
     std::puts("rings,face_rule,flow,uniform_error_or_dimensionless_divergence,tracer_rms,mass_relative_drift");
     for (int R : {6,12,24})
     {

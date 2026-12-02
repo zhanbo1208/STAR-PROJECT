@@ -135,7 +135,7 @@ void FGlobe::BuildWindStencils()
     }
 }
 
-void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, bool bExchangeDust, EFaceWind FaceWind)
+void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, bool bExchangeDust, EFaceWind FaceWind, EDustAdvection DustAdvection)
 {
     RingCount = FMath::Clamp(LatitudeRings, 4, 48);
     SectorCount = 2 * RingCount;
@@ -180,6 +180,9 @@ void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, 
             Face(Index(R,S),R+1==RingCount?CellTotal-1:Index(R+1,S),Radius*std::sqrt(1.-Top*Top)*SectorAngle);
         }
     }
+    const bool bLimitDust = DustAdvection == EDustAdvection::FluxCorrected;
+    DustBounds.SetNum(bLimitDust ? CellTotal : 0);
+    DustCorrections.SetNum(bLimitDust ? Faces.Num() : 0);
     Stencils.Reset();
     if (FaceWind == EFaceWind::IntegratedRotation) BuildWindStencils();
 
@@ -231,6 +234,57 @@ void FGlobe::ExchangePhase(FColumn& C,double Gravity,double Capacity,double Dt)
     TransferPhase(C,false,Gravity,Capacity,Dt);
 }
 
+// Limit the correction to donor-cell transport using the combined requests of
+// all faces of each equal-area cell. The conservative low-order solution is
+// admissible even where winds converge and compress the airborne column.
+void FGlobe::LimitDustFluxes()
+{
+    for (int32 I = 0; I < CellCount(); ++I)
+    {
+        const double Q = Columns[I].AirDust, Low = Next[I].AirDust;
+        DustBounds[I] = {FMath::Min(Q, Low), FMath::Max(Q, Low), 0., 0.};
+    }
+    for (int32 I = 0; I < Faces.Num(); ++I)
+    {
+        const auto& Face = Faces[I];
+        auto& A = DustBounds[Face.A];
+        auto& B = DustBounds[Face.B];
+        const double Left = Columns[Face.A].AirDust, Right = Columns[Face.B].AirDust;
+        A.Minimum = FMath::Min(A.Minimum, Right);
+        A.Maximum = FMath::Max(A.Maximum, Right);
+        B.Minimum = FMath::Min(B.Minimum, Left);
+        B.Maximum = FMath::Max(B.Maximum, Left);
+        const double Correction = DustCorrections[I];
+        A.Loss += FMath::Max(0., Correction);
+        B.Gain += FMath::Max(0., Correction);
+        A.Gain += FMath::Max(0., -Correction);
+        B.Loss += FMath::Max(0., -Correction);
+    }
+    auto Fraction = [](double Room, double Request)
+    {
+        // Headroom covers roundoff while summing up to 96 incident cap faces.
+        return Request > 0. ? FMath::Min(1., (1.-1.e-13)*(Room/Request)) : 1.;
+    };
+    for (int32 I = 0; I < CellCount(); ++I)
+    {
+        auto& Bound = DustBounds[I];
+        const double Low = Next[I].AirDust;
+        Bound.Gain = Fraction(Bound.Maximum-Low, Bound.Gain);
+        Bound.Loss = Fraction(Low-Bound.Minimum, Bound.Loss);
+    }
+    for (int32 I = 0; I < Faces.Num(); ++I)
+    {
+        const auto& Face = Faces[I];
+        const auto& A = DustBounds[Face.A];
+        const auto& B = DustBounds[Face.B];
+        const double Correction = DustCorrections[I];
+        const double Accepted = Correction * (Correction >= 0.
+            ? FMath::Min(A.Loss, B.Gain) : FMath::Min(B.Loss, A.Gain));
+        Next[Face.A].AirDust -= Accepted;
+        Next[Face.B].AirDust += Accepted;
+    }
+}
+
 void FGlobe::Step(double Seconds,const FVector& Sun)
 {
     const int32 CellTotal = CellCount();
@@ -278,9 +332,15 @@ void FGlobe::Step(double Seconds,const FVector& Sun)
             Move(Donor.Inert,NA.Inert,NB.Inert);
             Move(Donor.AirHeat,NA.AirHeat,NB.AirHeat);
             Move(Donor.AirDust,NA.AirDust,NB.AirDust);
+            if (!DustCorrections.IsEmpty())
+            {
+                const double Courant = FMath::Abs(Volume);
+                DustCorrections[FaceIndex] = .5*Courant*(1.-Courant)*(B.AirDust-A.AirDust);
+            }
             const double Mixing=DustDiffusivity*Dt*F.LengthOverArea/F.ArcM*(A.AirDust-B.AirDust);
             NA.AirDust-=Mixing; NB.AirDust+=Mixing;
         }
+        if (!DustCorrections.IsEmpty()) LimitDustFluxes();
         for (int I=0; I<CellTotal; ++I)
         {
             auto& C=Next[I];

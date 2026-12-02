@@ -33,6 +33,8 @@ namespace SurveyWeather
         IntegratedRotation
     };
 
+    enum class EDustAdvection { DonorCell, FluxCorrected };
+
     class FGlobe
     {
     public:
@@ -40,7 +42,8 @@ namespace SurveyWeather
         static constexpr int ValuesPerColumn = 12;
         // The default shape is the historical on-disk schema. Alternate shapes are opt-in.
         void Initialize(int32 Body, int32 LatitudeRings = Rings, double DiffusivityM2S = 800.,
-            bool bExchangeDust = true, EFaceWind FaceWind = EFaceWind::CentreAverage);
+            bool bExchangeDust = true, EFaceWind FaceWind = EFaceWind::CentreAverage,
+            EDustAdvection DustAdvection = EDustAdvection::DonorCell);
         int32 CellCount() const { return Normals.Num(); }
         double MaxStepSeconds() const { return StepLimit; }
         void Step(double Seconds, const FVector& SunDirection);
@@ -63,6 +66,14 @@ namespace SurveyWeather
             int32 C, D;
             FVector WeightA, WeightB, WeightC, WeightD;
         };
+        struct FDustBounds
+        {
+            double Minimum, Maximum, Gain, Loss;
+        };
+        // Allocated only for the opt-in transport experiment.
+        TArray<FDustBounds> DustBounds;
+        TArray<double> DustCorrections;
+        void LimitDustFluxes();
         void BuildWindStencils();
         int32 Index(int32 Ring, int32 Sector) const;
         int32 BodyId = 0, RingCount = Rings, SectorCount = Sectors;
