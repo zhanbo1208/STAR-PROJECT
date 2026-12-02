@@ -4,6 +4,7 @@
 #include "SurveyCoordinates.h"
 #include "SurveyCloudForcing.h"
 #include "SurveyEnvironmentClock.h"
+#include "SurveyOpticalPath.h"
 #include "SurveyWeather.h"
 #include "PlanetEnvironmentSubsystem.generated.h"
 
@@ -42,6 +43,9 @@ public:
 
     static ESurveyBodyId BodyAtProfile(int32 Index);
     bool Sample(ESurveyBodyId Body, const FVector& LocalCm, FSurveyEnvironmentSample& Out) const;
+    // Straight segment between body-fixed positions in cm, sampled in the current weather state.
+    SurveyAtmosphere::FGreenPathResult SampleGreenPath(ESurveyBodyId Body, const FVector& StartLocalCm,
+        const FVector& EndLocalCm, int32 Panels = 32) const;
     FVector MeridianLocalCm(const FVector& WorldCm) const;
     FSurveyCloudForcing MeridianCloudForcing() const;
     void BindMeridianSky(ASurveyStar& Star, ASurveyPlanet& Planet);
@@ -57,6 +61,7 @@ private:
     double MeanDustDepth[SurveyAtmosphere::PlanetCount]{};
     FVector MeridianDeckDriftKm = FVector::ZeroVector;
     FVector MeridianDeckWindMS() const;
+    double NativeDustScale(int32 ProfileIndex) const;
     FVector EpochSun = FVector::XAxisVector;
     FVector SceneEpochSun = FVector::XAxisVector;
     bool bUseSavedEpochSun = false;

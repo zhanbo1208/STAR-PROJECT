@@ -11,6 +11,13 @@ constexpr ESurveyBodyId EnvironmentBodies[] = {
 };
 static_assert(UE_ARRAY_COUNT(EnvironmentBodies) == SurveyAtmosphere::PlanetCount);
 
+int32 ProfileIndexFor(ESurveyBodyId Body)
+{
+    for (int32 I = 0; I < UE_ARRAY_COUNT(EnvironmentBodies); ++I)
+        if (EnvironmentBodies[I] == Body) return I;
+    return INDEX_NONE;
+}
+
 FAutoConsoleCommandWithWorldAndArgs EnvironmentRateCommand(
     TEXT("Star.Environment.Rate"), TEXT("Set simulated seconds per game second; 0 pauses the environment."),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
@@ -145,9 +152,8 @@ bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& Loca
     Out = {};
     const double DistanceCm = LocalCm.Size();
     if (!(DistanceCm > 0.) || !FMath::IsFinite(DistanceCm)) return false;
-    int32 Index = 0;
-    while (Index < UE_ARRAY_COUNT(EnvironmentBodies) && EnvironmentBodies[Index] != Body) ++Index;
-    if (Index == UE_ARRAY_COUNT(EnvironmentBodies)) return false;
+    const int32 Index = ProfileIndexFor(Body);
+    if (Index == INDEX_NONE) return false;
 
     const auto& Profile = SurveyAtmosphere::GetPlanet(Index);
     const FVector Up = LocalCm / DistanceCm;
@@ -163,8 +169,7 @@ bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& Loca
     Out.Equilibrium = SurveyAtmosphere::Sample(Profile, Out.HeightM, FMath::Asin(FMath::Clamp(Up.Z, -1., 1.)));
     Out.Weather = Globes[Index].ReadAtAltitude(Up, Out.HeightM);
     Out.AerosolKgM2 = Out.Weather.DustDepth / SurveyWeather::DustOpacityM2PerKg;
-    if (Body == ESurveyBodyId::Meridian && MeridianPlanet.IsValid())
-        Out.NativeDustScale = FMath::Max(0., double(MeridianPlanet->DustOpticalDepth)) / Profile.DustOpticalDepth;
+    Out.NativeDustScale = NativeDustScale(Index);
     Out.Optics = SurveyAtmosphere::SampleOptics(Profile, Out.HeightM, Out.Weather.DustDepth * Out.NativeDustScale);
     Out.GreenExtinctionPerKm = Out.Optics.GreenExtinctionPerKm();
     Out.PlanetMeanDustDepth = MeanDustDepth[Index];
@@ -181,4 +186,20 @@ bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& Loca
         Out.CloudDensityMultiplier = FMath::Min(RelativeDust, 4.);
     }
     return true;
+}
+
+double UPlanetEnvironmentSubsystem::NativeDustScale(int32 ProfileIndex) const
+{
+    if (EnvironmentBodies[ProfileIndex] == ESurveyBodyId::Meridian && MeridianPlanet.IsValid())
+        return FMath::Max(0., double(MeridianPlanet->DustOpticalDepth)) / SurveyAtmosphere::GetPlanet(ProfileIndex).DustOpticalDepth;
+    return 1.;
+}
+
+SurveyAtmosphere::FGreenPathResult UPlanetEnvironmentSubsystem::SampleGreenPath(ESurveyBodyId Body,
+    const FVector& StartLocalCm, const FVector& EndLocalCm, int32 Panels) const
+{
+    const int32 Index = ProfileIndexFor(Body);
+    if (Index == INDEX_NONE) return {};
+    return SurveyAtmosphere::SampleWeatherGreenPathKm(SurveyAtmosphere::GetPlanet(Index), Globes[Index],
+        NativeDustScale(Index), StartLocalCm * 1.e-5, EndLocalCm * 1.e-5, Panels);
 }

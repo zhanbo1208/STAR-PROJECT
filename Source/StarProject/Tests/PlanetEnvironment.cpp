@@ -29,6 +29,9 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
     Environment->ResetEnvironment();
     FSurveyEnvironmentSample Sample;
     TestFalse(TEXT("Stars have no weather profile"), Environment->Sample(ESurveyBodyId::Star, FVector::XAxisVector, Sample));
+    using SurveyAtmosphere::EGreenPathStatus;
+    TestTrue(TEXT("Unknown body rejects a segment query"), Environment->SampleGreenPath(
+        ESurveyBodyId::Unknown, FVector::ZeroVector, FVector::XAxisVector).Status == EGreenPathStatus::InvalidInput);
     TestFalse(TEXT("Centre has no surface direction"), Environment->Sample(ESurveyBodyId::Meridian, FVector::ZeroVector, Sample));
     for (int32 I = 0; I < SurveyAtmosphere::PlanetCount; ++I)
     {
@@ -40,6 +43,20 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
             FMath::IsNearlyEqual(Sample.Optics.GreenTransmission(Sample.VisibilityKm.GetValue()), .02, 1.e-11));
         TestTrue(TEXT("Dust physical column recovers optical depth"), FMath::IsNearlyEqual(
             Sample.AerosolKgM2 * SurveyWeather::DustOpacityM2PerKg, Sample.Weather.DustDepth, 1.e-10));
+        // Along one radial, the interpolated column is constant. Integrate each
+        // of the two exponential profiles analytically from the datum to 20 km.
+        constexpr double HeightKm = 20.;
+        const auto& Optics = Sample.Optics;
+        const double Molecular = -Optics.Green * Optics.GasHeightKm * std::expm1(-HeightKm / Optics.GasHeightKm);
+        const double Aerosol = -(Optics.GreenExtinctionPerKm() - Optics.Green) * Optics.DustHeightKm
+            * std::expm1(-HeightKm / Optics.DustHeightKm);
+        const FVector Base = FVector::ZAxisVector * RadiusCm, End = Base + FVector::ZAxisVector * (HeightKm * 1.e5);
+        const auto Path = Environment->SampleGreenPath(Body, Base, End, 128);
+        TestTrue(TEXT("Segment query integrates the same native-scene optics as the point query"),
+            Path.Status == EGreenPathStatus::Integrated && Path.Samples == 256 &&
+            FMath::IsNearlyEqual(Path.GreenOpticalDepth, Molecular + Aerosol, 1.e-7));
+        TestTrue(TEXT("A segment through the body reports the datum crossing"),
+            Environment->SampleGreenPath(Body, Base, -Base).Status == EGreenPathStatus::BelowDatum);
         TestTrue(TEXT("Above optical and gas cutoff"), Environment->Sample(Body,FVector::XAxisVector*(RadiusCm*10.),Sample) &&
             !Sample.VisibilityKm.IsSet() && Sample.Weather.PressurePa == 0. && Sample.Weather.GravityMS2 > 0.);
     }
@@ -72,6 +89,10 @@ bool FSurveyEnvironmentRuntime::RunTest(const FString&)
     Environment->Sample(Body, Local, Sample);
     TestTrue(TEXT("Authored clear sky removes optical dust without deleting suspended mass"),
         Sample.Optics.DustExtinction == 0. && Sample.AerosolKgM2 > 0.);
+    const auto ClearPath = Environment->SampleGreenPath(Body, Local, Local + FVector::XAxisVector * 1.e5);
+    const double ClearTau = -Sample.Optics.Green * Sample.Optics.GasHeightKm * std::expm1(-1. / Sample.Optics.GasHeightKm);
+    TestTrue(TEXT("Segment query honors the authored zero-dust override"),
+        ClearPath.Status == EGreenPathStatus::Integrated && FMath::IsNearlyEqual(ClearPath.GreenOpticalDepth, ClearTau, 1.e-10));
     Planet->DustOpticalDepth = OriginalDust;
     const auto Mie = Planet->Atmosphere->MieScatteringScale;
     Environment->Sample(Body, -Local, Sample);
