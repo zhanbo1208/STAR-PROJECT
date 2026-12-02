@@ -52,3 +52,7 @@ c++ -std=c++20 -O2 -I Tools/WeatherValidation/Standalone -I Source/StarProject \
   Source/StarProject/SurveyAtmosphereModel.cpp -o /tmp/star-optical-paths
 /tmp/star-optical-paths > /tmp/optical_paths.csv
 ```
+
+## CPU cost
+
+Running `/tmp/star-optical-paths --benchmark` measures complete globe-backed limb queries at 256 equatorial longitudes on a default initialized Meridian globe. Each segment spans 2,000 km with 1 km minimum altitude. It discards one warmup batch and reports the median of nine batch means. On a Linux x86-64 AMD EPYC 9V74 virtual CPU using GCC 14.2.0 and `-O2`, a query took 10.75 μs of process CPU time at 32 panels, 21.25 μs at 64 and 87.39 μs at 256. The 32-panel median wall time was 10.76 μs. These timings cover the production numerical path with test-host vector and array types. UE dispatch, visibility culling and rendering require separate profiling. [Measured CPU and wall times](optical_path_cost.csv)

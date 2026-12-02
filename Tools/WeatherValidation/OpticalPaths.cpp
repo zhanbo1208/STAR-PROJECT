@@ -1,9 +1,13 @@
 // Straight-ray optical depth from production atmosphere profiles and moving mineral dust.
 #include "SurveyOpticalPath.h"
 #include "SurveyWeather.h"
+#include <array>
+#include <chrono>
 #include <cstdlib>
+#include <ctime>
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 
 using namespace SurveyAtmosphere;
 
@@ -145,8 +149,56 @@ static void ProfileCases(int Body)
         "invalid authored scale");
 }
 
-int main()
+static void BenchmarkLimb()
 {
+    const auto& Planet = GetPlanet(0);
+    SurveyWeather::FGlobe Globe;
+    Globe.Initialize(0);
+    constexpr int RaysPerBatch = 256, Batches = 9;
+    std::array<FVector, RaysPerBatch> Starts, Ends;
+    for (int I = 0; I < RaysPerBatch; ++I)
+    {
+        const double Angle = 2. * UE_DOUBLE_PI * I / RaysPerBatch;
+        const FVector Up{std::cos(Angle), std::sin(Angle), 0.}, East{-Up.Y, Up.X, 0.};
+        Starts[I] = (Planet.RadiusKm + 1.) * Up - 1000. * East;
+        Ends[I] = (Planet.RadiusKm + 1.) * Up + 1000. * East;
+    }
+    std::cout << "planet,ray,panels,nodes,batches,rays_per_batch,cpu_us_min,cpu_us_median,cpu_us_max,"
+                 "wall_us_median,depth_checksum\n" << std::setprecision(12);
+    for (int Panels : {8, 32, 64, 128, 256})
+    {
+        std::array<double, Batches> Cpu, Wall;
+        double Checksum = 0.;
+        for (int Batch = -1; Batch < Batches; ++Batch)
+        {
+            const auto StartWall = std::chrono::steady_clock::now();
+            const auto StartCpu = std::clock();
+            for (int I = 0; I < RaysPerBatch; ++I)
+            {
+                const auto Ray = SampleWeatherGreenPathKm(Planet, Globe, 1., Starts[I], Ends[I], Panels);
+                Require(Ray.Samples == 2 * Panels, "benchmark sample count");
+                Checksum += Ray.GreenOpticalDepth;
+            }
+            const auto ElapsedCpu = std::clock() - StartCpu;
+            const auto ElapsedWall = std::chrono::steady_clock::now() - StartWall;
+            if (Batch >= 0)
+            {
+                Cpu[Batch] = 1.e6 * ElapsedCpu / (CLOCKS_PER_SEC * double(RaysPerBatch));
+                Wall[Batch] = std::chrono::duration<double, std::micro>(ElapsedWall).count() / RaysPerBatch;
+            }
+        }
+        std::sort(Cpu.begin(), Cpu.end());
+        std::sort(Wall.begin(), Wall.end());
+        std::cout << Planet.Name << ",limb," << Panels << ',' << Panels * 2 << ',' << Batches << ','
+            << RaysPerBatch << ',' << Cpu.front() << ',' << Cpu[Batches / 2] << ',' << Cpu.back() << ','
+            << Wall[Batches / 2] << ',' << Checksum << '\n';
+    }
+}
+
+int main(int argc, char** argv)
+{
+    if (argc == 2 && std::string_view(argv[1]) == "--benchmark") { BenchmarkLimb(); return 0; }
+    if (argc != 1) { std::cerr << "Usage: OpticalPaths [--benchmark]\n"; return 2; }
     GeometryCases();
     std::cout << "body,ray,panels,samples,atmosphere_km,tau,reference_tau,absolute_tau_error,transmission,fixed_column_tau\n"
               << std::setprecision(13);
