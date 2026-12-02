@@ -51,3 +51,27 @@ and maximum single-step residual was below 8.82e-8 J/m². A temporary negative c
 credited only 99% of the sensible heat to the air failed the closure assertion. This establishes
 global bookkeeping for the specified forcing, leaving regional flux accuracy, long-term
 thermal equilibrium, and Windows gameplay acceptance open.
+
+### Regional enthalpy transport from checkpoint db68ac5
+
+The [regional heat experiment](../Tools/WeatherValidation/RegionalHeat.cpp) starts a pair
+of production globes with identical ground, gas inventory and solid-body zonal winds.
+One receives an air-enthalpy perturbation with exact cell means of
+`A cos(latitude) cos(longitude − π/4)`, with longitude measured from the test region's
+west edge. The region spans longitudes 0 to π and every nonpolar ring. Each polar cap
+has zero longitudinal mean perturbation. The amplitude is 1% of the smallest baseline
+air enthalpy on that grid. Over one step the paired ground radiation inputs agree.
+The shared storage calculation includes both surface and air, so local sensible and phase
+exchange cancel and the change in the regional difference measures horizontal transport.
+
+The independent reference integrates the cosine translated by `equatorial speed × dt / radius`
+over exactly the same strip. Rates are per square metre of the entire planet. Across four
+worlds and both wind directions, absolute relative errors were 21.48–29.86% on 6 rings,
+13.10–13.20% on 12, 6.18–6.96% on 24 and 3.03–3.52% on 48. All 32 cases produced the
+correct sign. In a temporary build omitting only the air-heat face transfer, the four-body
+global thermal ledger passed and the regional check failed. This test measures the response
+to one smooth wave over five seconds; sustained day-to-night heat redistribution under
+evolving winds still requires a separate experiment.
+
+Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-regional --rotations 1`.
+Compare `regional_heat.csv` to the [committed output](EnvironmentValidation/regional_heat.csv).

@@ -1,6 +1,6 @@
 // Independent heat ledger for the default finite-volume weather step.
 // Equal-area cell means are energies per square metre of total planetary area.
-#include "SurveyWeather.h"
+#include "ThermalStorage.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,21 +10,11 @@
 using namespace SurveyWeather;
 namespace
 {
-constexpr long double SkinCapacity[] = {320000, 170000, 290000, 220000};
 constexpr long double Sigma = 5.670374419e-8L;
 
 long double Radiation(long double K)
 {
     return Sigma*K*K*K*K;
-}
-
-long double Storage(const FColumn& C, int Body)
-{
-    // Zero latent energy is assigned to gas. Condensation releases latent heat.
-    const long double N = C.CondensedN/.0280134L;
-    const long double CO2 = C.CondensedCO2/.0440095L;
-    return C.AirHeat + (SkinCapacity[Body]+29.12L*N+37.13L*CO2)*C.GroundK
-        - 5600.L*N - 25900.L*CO2;
 }
 
 void Audit(int Body)
@@ -41,7 +31,7 @@ void Audit(int Body)
     for (int I=0; I<Cells; ++I)
     {
         Down[I] = .22L*Radiation(Globe.Column(I).GroundK);
-        Initial += Storage(Globe.Column(I),Body);
+        Initial += WeatherValidation::Storage(Globe.Column(I),Body);
     }
 
     long double Solar=0., Infrared=0., Emitted=0., PeakResidual=0., Current=Initial;
@@ -60,7 +50,7 @@ void Audit(int Body)
         Globe.Step(Dt,Sun);
         const long double Previous = Current;
         Current = 0.;
-        for (int I=0; I<Cells; ++I) Current += Storage(Globe.Column(I),Body);
+        for (int I=0; I<Cells; ++I) Current += WeatherValidation::Storage(Globe.Column(I),Body);
         const long double Error = Current-Previous-(AbsorbedStep+DownStep-EmittedStep);
         if (!std::isfinite(Error)) throw std::runtime_error("Nonfinite thermal budget");
         PeakResidual = std::max(PeakResidual,std::abs(Error)/Cells);
