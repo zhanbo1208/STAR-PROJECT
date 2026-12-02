@@ -17,3 +17,18 @@ Linux, GNU C++ 14.2, Git LFS 3.6.1. The repository lists 1,323 LFS paths. The in
 ### First portable checks
 
 The high-latitude zonal wave experiment exercises the production face-flux solver under a prescribed solid rotation. Cases cover the seam, a zonally constant field, explicit settling into the surface reservoir, and three grid resolutions. See Tools/WeatherValidation and the measured CSV under Docs/EnvironmentValidation. No renormalization is applied.
+
+## Published checkpoints and next gate
+
+| Published commit | Reviewable result | Checks or remaining gate |
+|---|---|---|
+| `d4eebaa`, `b4d7ef3` | Share the expedition kernel and add environment clock/solar geometry | Portable four-planet rotation, pole, restore and rate tests |
+| `866080b` | Bound finite-volume step, upgrade momentum and perturbed hydrostatic reconstruction | Warm-column residual below 8e-10, polar pulse mass residual below 7e-15 |
+| `dbb60bc`, `d09e96a` | Connect weather/sky/HUD and persisted cloud phase to the root game; typed PR #10 visual adapter | Host replay and bridge tests pass; integrated material cook and rendered gameplay pending |
+| `988efa3` | Schema-2 snapshot and schema-1 migration | Exact four-body host process replay, six invalid-state cases rejected |
+| `0e7337d`, `6a6c1a8` | 100 rotations, resolution/timestep runs, perturbation and cost data | 3 million steps, max species/dust inventory drift below 7e-13 |
+| `87cc0bd` | Four-world physical maps and CSV exporter | 1,160 samples in the one-rotation run |
+| `7f7bb03`, `630b7e3` | Win64 packaging staging, acceptance driver and fixed-light cloud benchmark | Windows build, 37 declared root automation cases and 6 restart processes pending |
+| `28b2831` | Optional face-integrated velocity stencil | Tilted solid rotation, nonlinear flow, four 10-rotation stress trials and paired timings; default policy unchanged |
+
+Review [PR #13](https://github.com/zhanbo1208/STAR-PROJECT/pull/13). Branch source trees were compared at every published checkpoint. The task stays open for native acceptance and combined artistic integration. If a matching Windows runner is available, start with the package and independent restart checks in the [handoff](AtmosphereDevelopmentHandoff.md). A Linux continuation can investigate higher-order monotone reconstruction using the compact-bell and nonlinear divergence tests; keep alternatives opt-in and record accuracy, positivity, memory and cost. Verify current heads and existing experiments before duplicating any work.

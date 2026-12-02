@@ -59,9 +59,11 @@ def main():
         run(cxx, *flags, HERE / "WeatherExperiment.cpp", SOURCE / "SurveyWeather.cpp",
             SOURCE / "SurveyAtmosphereModel.cpp", "-o", kernel)
         (dest / "hydrostatic.txt").write_text(run(hydro))
-        for test in ("EnvironmentClockTest", "ClockWeatherReplay", "WeatherOperators"):
+        for test in ("EnvironmentClockTest", "CloudForcingTest", "ClockWeatherReplay", "WeatherOperators", "TransportExperiment"):
             binary = Path(temp) / test
-            inputs = [] if test == "EnvironmentClockTest" else [SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp"]
+            inputs = []
+            if test in ("ClockWeatherReplay", "WeatherOperators", "TransportExperiment"):
+                inputs = [SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp"]
             run(cxx, *flags, HERE / f"{test}.cpp", *inputs, "-o", binary)
             (dest / f"{test}.txt").write_text(run(binary))
         with (dest / "initial_sensitivity.csv").open("w", newline="") as stream:

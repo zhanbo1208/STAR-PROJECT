@@ -11,7 +11,7 @@ python3 Tools/WeatherValidation/run.py /tmp/star-weather
 python3 Tools/WeatherValidation/run.py /tmp/star-weather-stress --rotations 100
 ```
 
-The first command runs the equilibrium, clock, replay and operator assertions, integrates all four profiles for ten rotations on the medium grid and one rotation on each other grid, and measures timestep refinement for every grid and body. The second extends the medium runs to 100 rotations. Set `CXX` to the compiler executable to override `c++`. The script uses temporary binaries and fails on a failed assertion. The reference kernel is in commit `ae6c62e`. A fixed stellar direction at epoch, the authored rotation periods and midpoint solar forcing define the scenario.
+The first command runs the equilibrium, clock, replay and operator assertions, integrates all four profiles for ten rotations on the medium grid and one rotation on each other grid, and measures timestep refinement for every grid and body. The second extends the medium runs to 100 rotations. Set `CXX` to the compiler executable to override `c++`. The script uses temporary binaries and fails on a failed assertion. The reference kernel is in [published solver checkpoint 866080b](https://github.com/zhanbo1208/STAR-PROJECT/commit/866080b66a3268b6fe576c508586d4b44e7d5bb8). A fixed stellar direction at epoch, the authored rotation periods and midpoint solar forcing define the scenario.
 
 [Numerical results](EnvironmentValidation/Numerics/summary.csv) · [Timestep refinement](EnvironmentValidation/Numerics/refinement.csv) · [Century stress test](EnvironmentValidation/Numerics/century.csv) · [Hourly-phase site samples](EnvironmentValidation/Numerics/rings-12)
 
@@ -57,3 +57,5 @@ Reference measurements used an AMD EPYC 9V74 virtual CPU, Linux x86-64 and GCC 1
 | 1,154 | 93.71–135.89 | 492,296 | 110,784 |
 
 Live bytes count the host object and measured array capacities after initialization. Four default globes occupy 494,624 such bytes and produce 111,360 bytes of packed doubles before metadata. For the default grid a single altitude query averaged 0.27–0.31 µs and a pack averaged 1.05–1.29 µs per planet. The 290-cell grid preserves the existing save layout and is a practical default for the next UE profiling pass. Measure catch-up bursts, subsystem sampling, sky updates and checkpoints on the target PC before assigning a frame budget.
+
+The optional [integrated face-wind experiment](EnvironmentValidation/FaceQuadrature/README.md) adds a container header (24 host bytes per globe on this runner) to support a separate stencil. In the final default configuration, four globes occupy 494,720 measured host bytes, with the same 111,360 packed field bytes. The default stencil allocates no optional face weights.

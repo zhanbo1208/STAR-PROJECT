@@ -24,9 +24,11 @@ See [DynamicPlanetaryEnvironment.md](DynamicPlanetaryEnvironment.md) for the fra
 
 All four default globes completed 100 of their own rotations, three million fixed steps total. Relative inventory drift peaked at 6.98e-13. The native host checkpoint ran in two processes and reproduced the continued four-body trajectory and cloud drift. The standalone replay also covered a frame stall, pause and different render rates. All twelve body/resolution timestep-refinement cases passed. The zonal wave RMS error fell from 3.48e-4 to 1.95e-4 to 1.05e-4 kg/m² over 74, 290 and 1,154 cells. See [experiments and timing](AtmosphereValidation.md), [numerical outputs](EnvironmentValidation/Numerics/) and [zonal tracer results](EnvironmentValidation/zonal_transport.csv). A tilted full-turn compact plume loses most of its peak; localized gameplay dust requires a separate scale and physical budget.
 
+An [opt-in face-wind quadrature](EnvironmentValidation/FaceQuadrature/README.md) reduced the production kernel’s constant-tracer error after a full tilted rotation from 1.327% to 3.03e-14, with paired medium-grid cost 17.99 → 19.45 μs per step. It reduced spurious divergence for a nonrigid flow, but had little effect on the compact plume’s RMS error. It is selectable for numerical studies; the stored game configuration continues to use the reference rule.
+
 ## G. Performance
 
-A complete default 15 s step on one planet averaged 20.79–31.94 μs in the reference Linux host run. Four medium globes used 494,624 bytes of measured host object/array capacity and 111,360 bytes of serialized column doubles; journal and engine overhead are additional. Default full-column altitude sampling averaged 0.27–0.31 μs per query. These CPU measurements exclude the game thread scheduler, GPU and disk. Profile frame tails on target hardware with catch-up active before selecting a production quality setting.
+A complete default 15 s step on one planet averaged 20.79–31.94 μs in the reference Linux host run. Four medium globes used 494,720 bytes on the final opt-in-capable build (494,624 before adding the optional stencil container) of measured host object/array capacity and 111,360 bytes of serialized column doubles; journal and engine overhead are additional. Default full-column altitude sampling averaged 0.27–0.31 μs per query. These CPU measurements exclude the game thread scheduler, GPU and disk. Profile frame tails on target hardware with catch-up active before selecting a production quality setting.
 
 ## H. Gameplay integration
 
