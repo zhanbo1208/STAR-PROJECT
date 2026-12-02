@@ -29,6 +29,7 @@ class USurveyJournal : public USaveGame
 public:
     static constexpr int32 EnvironmentVersion = 3;
     static FString EnvironmentSlot(const FString& Profile, int32 Index);
+    static USurveyJournal* ReadCheckpoint(const FString& Profile, bool Previous, int64& LatestGeneration);
     UPROPERTY() int32 Version=1;
     UPROPERTY() FString Planet=TEXT("Survey-01");
     UPROPERTY() int64 Generation=0;

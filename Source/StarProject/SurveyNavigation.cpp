@@ -194,29 +194,9 @@ bool ASurveyPawn::SaveAndQuit()
 bool ASurveyPawn::ContinueCheckpoint(bool Previous)
 {
     if(!bCheckpointEnabled) return false;
-    USurveyJournal* Best=nullptr;
-    USurveyJournal* Older=nullptr;
-    // Scoped saves are authoritative. Read legacy slots only for first migration,
-    // recovery, or rollback past the first v3 save. A newer standalone-edition
-    // save must never supersede an existing environment checkpoint.
-    for (const bool Legacy : {false, true})
-    {
-        if (Legacy && Best && (!Previous || Older)) break;
-        const int64 LegacyCutoff = Legacy && Best ? Best->Generation : TNumericLimits<int64>::Max();
-        for (int32 Index = 0; Index < 2; ++Index)
-        {
-            const FString Slot = Legacy ? Profile + FString::FromInt(Index) : USurveyJournal::EnvironmentSlot(Profile, Index);
-            if (!UGameplayStatics::DoesSaveGameExist(Slot, 0)) continue;
-            auto* S = Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
-            if (!S || Legacy != (S->Version < USurveyJournal::EnvironmentVersion) || !S->Valid()) continue;
-            if (Legacy && S->Generation >= LegacyCutoff) continue;
-            if (!Best || S->Generation > Best->Generation) { Older = Best; Best = S; }
-            else if (S->Generation < Best->Generation && (!Older || S->Generation > Older->Generation)) Older = S;
-        }
-    }
-    if(!Best || (Previous && !Older))return false;
-    const int64 LatestGeneration=Best->Generation;
-    if(Previous)Best=Older;
+    int64 LatestGeneration = 0;
+    auto* Best = USurveyJournal::ReadCheckpoint(Profile, Previous, LatestGeneration);
+    if (!Best) return false;
     auto* Environment = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>();
     if (!Environment) return false;
     if (Best->Version < USurveyJournal::EnvironmentVersion) Environment->ResetEnvironment();

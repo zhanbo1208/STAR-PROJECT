@@ -1,6 +1,7 @@
 #include "SurveyJournal.h"
 #include "SurveyMode.h"
 #include "SurveyTerrain.h"
+#include "Kismet/GameplayStatics.h"
 FVector FSurveyFix::Resolve() const
 {
     const FVector N=Direction.GetSafeNormal();
@@ -22,6 +23,31 @@ FString USurveyJournal::EnvironmentSlot(const FString& Profile, int32 Index)
     // Mission Guidance also uses the historical root slot names. Its snapshots
     // have a separate schema. Read legacy slots for migration, write our own pair.
     return Profile + TEXT("_EnvironmentV3_") + FString::FromInt(Index);
+}
+USurveyJournal* USurveyJournal::ReadCheckpoint(const FString& Profile, bool Previous, int64& LatestGeneration)
+{
+    USurveyJournal* Best=nullptr;
+    USurveyJournal* Older=nullptr;
+    // Scoped saves are authoritative. Read legacy slots only for first migration,
+    // recovery, or rollback past the first v3 save. A newer standalone-edition
+    // save must never supersede an existing environment checkpoint.
+    for (const bool Legacy : {false, true})
+    {
+        if (Legacy && Best && (!Previous || Older)) break;
+        const int64 LegacyCutoff = Legacy && Best ? Best->Generation : TNumericLimits<int64>::Max();
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            const FString Slot = Legacy ? Profile + FString::FromInt(Index) : USurveyJournal::EnvironmentSlot(Profile, Index);
+            if (!UGameplayStatics::DoesSaveGameExist(Slot, 0)) continue;
+            auto* S = Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+            if (!S || Legacy != (S->Version < USurveyJournal::EnvironmentVersion) || !S->Valid()) continue;
+            if (Legacy && S->Generation >= LegacyCutoff) continue;
+            if (!Best || S->Generation > Best->Generation) { Older = Best; Best = S; }
+            else if (S->Generation < Best->Generation && (!Older || S->Generation > Older->Generation)) Older = S;
+        }
+    }
+    LatestGeneration = Best ? Best->Generation : 0;
+    return Previous ? Older : Best;
 }
 bool USurveyJournal::Valid() const
 {
