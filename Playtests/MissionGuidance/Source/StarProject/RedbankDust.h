@@ -12,6 +12,11 @@ namespace SurveyWeather
         static constexpr double WidthM=2., NorthEdgeM=40., GalleryY=2.;
         void Reset();
         void Step(double Seconds,double BlastPhaseSeconds,double RegionalNorthMS);
+        // Numerical open-boundary mode. The caller debits ImportedKg and credits ExportedKg
+        // to the parent cell once per interval. Open inventories need their own save schema.
+        struct FBoundaryExchange { double ImportedKg=0., ExportedKg=0.; };
+        FBoundaryExchange StepOpen(double Seconds,double Start,double RegionalNorthMS,
+            double InletColumnKgM2,double AvailableKg);
         double Extinction(double EastM,double NorthM,double EyeHeightM) const;
         bool InGallery(double EastM,double NorthM,double HeightM) const;
         static double CrosswindMS(double Elapsed,double RegionalNorthMS);
@@ -22,6 +27,8 @@ namespace SurveyWeather
         static bool ValidData(TConstArrayView<double> Values);
         static constexpr int PackedCount=Bands+2;
     private:
+        void Advance(double Seconds,double Start,double RegionalNorthMS,double InletColumnKgM2,
+            double AvailableKg,FBoundaryExchange* Exchange);
         double LoadKg=320., SettledKg=0.;
         double AirKg[Bands]={};
     };

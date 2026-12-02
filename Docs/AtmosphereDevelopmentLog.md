@@ -150,3 +150,34 @@ visibility also uses the background gas and global aerosol field.
 Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-redbank --rotations 1`
 and compare `redbank_plume.csv` with the committed output. A two-way globe/patch mass
 budget and a packaged Windows road traversal remain separate acceptance items.
+
+### Two-way Redbank exchange from f88fa33
+
+The expedition dust field now exposes an optional open-boundary step. North-edge
+inflow equals the prescribed shallow dust column (kg/m²) times the effective 29 m
+strip width, crosswind speed and substep duration, limited by the parent stock
+available at the start of the interval. Airborne mass leaving the last band is
+reported as export. Gallery capture, settling and crusher recovery operate as
+before. The existing gameplay step retains its closed stock of 320 kg.
+
+The [host driver](../Tools/WeatherValidation/RedbankExchange.cpp) debits imports
+and credits exports to one Ferrum cell in kg/m² every 15 s before advancing its
+weather. It uses the nearest cell centre to the landing direction; wind uses the
+interpolated site sample. The test measures the actual rounded change in the
+parent column times its area before the climate step. Adding those changes to
+the mine inventory change isolates the exchange residual from planetary transport
+and deposition. A separate depleted-donor case caps inflow at 1 gram.
+
+Across ten crusher cycles, three grid sizes and three prescribed inlet fractions,
+the largest cumulative exchange residual was below 8e-8 kg; the largest local
+15 s residual was below 6.1e-13 kg. On 12 rings with 1% of the parent column
+available to the shallow layer, the mine imported 0.14438 kg and exported 1.21376 kg.
+Using the entire column as a stress case reversed the net flow: the mine gained
+13.15152 kg. The fractions are experimental inputs. The parent represents background
+dust and the mine starts with a separate mineral stock. A physical near-surface
+mixing model, footprint weights, and restart support for a changing local inventory
+are still required before enabling open exchange in the game. The current mine
+journal intentionally validates a closed 320 kg inventory.
+
+Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-exchange --rotations 1`
+and compare [redbank_exchange.csv](EnvironmentValidation/redbank_exchange.csv).

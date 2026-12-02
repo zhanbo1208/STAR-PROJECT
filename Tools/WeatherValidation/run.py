@@ -80,11 +80,12 @@ def main():
             if probe == "DayNightHeat" and args.ferrum_heat_series:
                 (dest / "ferrum_heat_series.csv").write_text(run(binary, "ferrum-series"))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
-        plume = Path(temp) / "redbank-plume"
-        run(cxx, "-std=c++20", "-O2", "-I", HERE / "Standalone", "-I", expedition,
-            HERE / "RedbankPlume.cpp", expedition / "RedbankDust.cpp",
-            expedition / "SurveyWeather.cpp", expedition / "SurveyAtmosphereModel.cpp", "-o", plume)
-        (dest / "redbank_plume.csv").write_text(run(plume))
+        for probe, report in (("RedbankPlume", "redbank_plume.csv"), ("RedbankExchange", "redbank_exchange.csv")):
+            binary = Path(temp) / probe
+            run(cxx, "-std=c++20", "-O2", "-I", HERE / "Standalone", "-I", expedition,
+                HERE / f"{probe}.cpp", expedition / "RedbankDust.cpp",
+                expedition / "SurveyWeather.cpp", expedition / "SurveyAtmosphereModel.cpp", "-o", binary)
+            (dest / report).write_text(run(binary))
         with (dest / "initial_sensitivity.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow("body peak_air_K rms_air_K rms_wind_m_s max_degrees_above_0p01K".split())

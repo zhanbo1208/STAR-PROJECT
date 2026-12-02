@@ -18,6 +18,20 @@ double FRedbankDust::CrosswindMS(double Elapsed,double RegionalNorthMS)
 }
 void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
 {
+    Advance(Seconds,Start,RegionalNorthMS,0.,0.,nullptr);
+}
+FRedbankDust::FBoundaryExchange FRedbankDust::StepOpen(double Seconds,double Start,double RegionalNorthMS,
+    double InletColumnKgM2,double AvailableKg)
+{
+    FBoundaryExchange Exchange;
+    if (FMath::IsFinite(Seconds) && FMath::IsFinite(Start) && FMath::IsFinite(RegionalNorthMS) &&
+        FMath::IsFinite(InletColumnKgM2) && InletColumnKgM2>=0. && FMath::IsFinite(AvailableKg) && AvailableKg>=0.)
+        Advance(Seconds,Start,RegionalNorthMS,InletColumnKgM2,AvailableKg,&Exchange);
+    return Exchange;
+}
+void FRedbankDust::Advance(double Seconds,double Start,double RegionalNorthMS,double InletColumnKgM2,
+    double AvailableKg,FBoundaryExchange* Exchange)
+{
     // The crusher discharges into its exposed loading trough once per conveyor cycle.
     // Settled fines recirculate when the belt returns to the loading plant.
     while (Seconds>1.e-9)
@@ -30,6 +44,12 @@ void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
         const double Settling=-std::expm1(-Dt/12.);
         // The wall and roof at y=4 m intercept dust moving into the crosswind shelter.
         double Incoming=0.;
+        if (Exchange)
+        {
+            Incoming=FMath::Min(AvailableKg,InletColumnKgM2*HalfLength*Drift*Dt);
+            AvailableKg-=Incoming;
+            Exchange->ImportedKg+=Incoming;
+        }
         for (int B=0; B<Bands; ++B)
         {
             const double Before=AirKg[B], Fall=Before*Settling;
@@ -39,7 +59,8 @@ void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
             Incoming=Flow;
             if (B==17) {SettledKg+=.98*Incoming; Incoming*=.02;}
         }
-        SettledKg+=Incoming;
+        if (Exchange) Exchange->ExportedKg+=Incoming;
+        else SettledKg+=Incoming;
         const double Pulse=Phase>=7. && Phase<=54.?FMath::Square(std::sin(UE_DOUBLE_PI*.5*(Phase-7.)/47.)):0.;
         const double Released=FMath::Min(LoadKg,1.15*Dt*Pulse);
         LoadKg-=Released; AirKg[0]+=Released;
