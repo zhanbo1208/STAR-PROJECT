@@ -40,6 +40,12 @@ At the fixed equatorial site during the tenth rotation, ground temperature peake
 - Pairwise equal-area RMS differences at two hours decreased after refinement from 30/15 s to 15/7.5 s for surface temperature, wind and suspended dust for each of the 12 planet/grid combinations. On the 290-cell grid, the larger 15/7.5 s differences were 0.00233 K, 0.0128 m/s and 7.91e-9 kg/m². These are pairwise errors, with the 7.5 s solution a finer discrete comparator.
 - Spatial refinement changes local wind and dust. On Cinder's first rotation, the sampled peak wind on the 74-cell grid was 8.00 m/s versus 12.36 m/s on the 1,154-cell grid. Use the weather grid for regional forcing and treat the detailed shape of a local dust plume as resolution-sensitive.
 
+### Spatial and initial-condition sensitivity
+
+At the equatorial site, all four bodies showed smaller RMS differences when increasing resolution from 12 to 24 latitude rings than from 6 to 12. Comparisons use 25 aligned observations through the first rotation. For Meridian the ground-temperature difference fell from 0.599 to 0.159 K, the wind-speed difference from 0.259 to 0.0745 m/s and the dust optical-depth difference from 0.000165 to 0.000114. This tests local resolution sensitivity, not global grid convergence. [Four-profile comparisons](EnvironmentValidation/Numerics/spatial.csv)
+
+An independent pair of integrations warmed one near-equatorial column's air by 1 K at unchanged mass. After one rotation the largest absolute air-temperature differences from the controls were 0.918, 0.826, 0.942 and 0.0116 K on Meridian, Ferrum, Rime and Cinder respectively. Cinder's thin air lost most of the initial perturbation in this model. Global species and dust inventories agreed to 1e-10 relative in all four pairs. [Initial-condition experiment](EnvironmentValidation/Numerics/initial_sensitivity.csv)
+
 ## CPU and memory
 
 Reference measurements used an AMD EPYC 9V74 virtual CPU, Linux x86-64 and GCC 14.2.0 with `-std=c++20 -O2`. Each planet runs sequentially for the main table. Step time includes solar direction, dispatch and complete solver advancement, with observations outside the interval. The 100-rotation runs ran concurrently and their timings should be excluded from comparisons. Each sampling measurement uses 100,000 direction/height queries. The 1,000 pack calls reuse a host buffer. Each planet has one initialization measurement. The cost of the UE renderer, disk writes and scheduler are outside the host measurements.

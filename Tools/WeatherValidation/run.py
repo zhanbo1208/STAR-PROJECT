@@ -1,6 +1,7 @@
 """Build the production atmosphere and weather sources and run repeatable CPU experiments."""
 import argparse
 import csv
+import math
 import os
 from pathlib import Path
 import platform
@@ -18,6 +19,28 @@ REFINE = ("body rings ground_30_15_K ground_15_7p5_K wind_30_15_m_s wind_15_7p5_
 
 def run(*args):
     return subprocess.check_output(list(map(str, args)), text=True)
+
+
+def spatial_comparison(dest):
+    """Compare the same equatorial observation times within rotation one."""
+    variables = ("site_ground_K", "site_air_K", "site_wind_m_s", "site_dust_optical_depth")
+    with (dest / "spatial.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["body", "rings_a", "rings_b", *("rms_" + field for field in variables)])
+        for body in ("Meridian", "Ferrum", "Rime", "Cinder"):
+            runs = {}
+            for rings in (6, 12, 24):
+                with (dest / f"rings-{rings}" / f"series-{body}.csv").open() as series:
+                    runs[rings] = {r["seconds"]: r for r in csv.DictReader(series) if float(r["rotation"]) <= 1}
+            for a, b in ((6, 12), (12, 24)):
+                times = runs[a].keys()
+                if times != runs[b].keys() or len(times) != 25:
+                    raise ValueError(f"unaligned sampling for {body}")
+                errors = []
+                for field in variables:
+                    square_sum = sum((float(runs[a][t][field]) - float(runs[b][t][field]))**2 for t in times)
+                    errors.append(math.sqrt(square_sum / len(times)))
+                writer.writerow([body, a, b, *errors])
 
 
 def main():
@@ -41,6 +64,11 @@ def main():
             inputs = [] if test == "EnvironmentClockTest" else [SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp"]
             run(cxx, *flags, HERE / f"{test}.cpp", *inputs, "-o", binary)
             (dest / f"{test}.txt").write_text(run(binary))
+        with (dest / "initial_sensitivity.csv").open("w", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow("body peak_air_K rms_air_K rms_wind_m_s max_degrees_above_0p01K".split())
+            for body in range(4):
+                writer.writerow(run(kernel, "perturb", body).strip().split(","))
         with (dest / "summary.csv").open("w", newline="") as summary, (dest / "refinement.csv").open("w", newline="") as refinement:
             totals, errors = csv.writer(summary, lineterminator="\n"), csv.writer(refinement, lineterminator="\n")
             totals.writerow(SUMMARY)
@@ -53,6 +81,7 @@ def main():
                     totals.writerow(row.strip().split(","))
                     errors.writerow(run(kernel, "refine", body, rings).strip().split(","))
                     print(row, end="", flush=True)
+    spatial_comparison(dest)
     print(platform.platform(), run(cxx, "--version").splitlines()[0], sep="\n")
 
 

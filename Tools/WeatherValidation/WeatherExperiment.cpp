@@ -193,6 +193,46 @@ void CheckMomentum(int body,int rings)
     }
 }
 
+// Initialize one warmer atmospheric column at fixed mass. Both runs use the
+// same moving star. Inspect the propagated anomaly after one rotation.
+void InitialSensitivity(int body)
+{
+    FGlobe control,perturbed;
+    control.Initialize(body);
+    perturbed.Initialize(body);
+    const auto count=control.CellCount();
+    const int source=1+FGlobe::Sectors*(FGlobe::Rings/2);
+    const auto origin=control.Normal(source);
+    TArray<double> snapshot;
+    perturbed.Pack(snapshot);
+    snapshot[source*FGlobe::ValuesPerColumn+6]+=perturbed.Column(source).HeatCapacity();
+    perturbed.Unpack(snapshot);
+    Require(std::abs(perturbed.Column(source).AirK()-control.Column(source).AirK()-1.)<1.e-10,
+        "initial 1 K anomaly");
+    const int period=static_cast<int>(SurveyAtmosphere::GetPlanet(body).RotationHours*3600.);
+    for(int t=0;t<period;t+=15)
+    {
+        Advance(control,body,t,15.);
+        Advance(perturbed,body,t,15.);
+    }
+    double farthest=0.,peak=0.,airRms=0.,windRms=0.;
+    for(int i=0;i<count;++i)
+    {
+        const auto& a=control.Column(i);
+        const auto& b=perturbed.Column(i);
+        const double d=std::abs(b.AirK()-a.AirK());
+        peak=std::max(peak,d);
+        airRms+=d*d;
+        windRms+=(b.Wind-a.Wind).SizeSquared();
+        if(d>.01)
+            farthest=std::max(farthest,std::acos(std::clamp(origin.Dot(control.Normal(i)),-1.,1.))*180./UE_DOUBLE_PI);
+    }
+    Require(InventoryError(control.Inventory(),perturbed.Inventory())<1.e-10,"thermal anomaly changed global inventories");
+    Require(std::isfinite(peak) && peak>0. && windRms>0.,"coupled thermal response");
+    std::cout << SurveyAtmosphere::GetPlanet(body).Name << ',' << peak << ','
+              << std::sqrt(airRms/count) << ',' << std::sqrt(windRms/count) << ',' << farthest << '\n';
+}
+
 void Convergence(int body,int rings)
 {
     CheckMomentum(body,rings);
@@ -237,10 +277,11 @@ int main(int argc,char** argv)
     try
     {
         std::cout << std::setprecision(12);
-        if(argc==4 && std::string(argv[1])=="refine") Convergence(std::stoi(argv[2]),std::stoi(argv[3]));
+        if(argc==3 && std::string(argv[1])=="perturb") InitialSensitivity(std::stoi(argv[2]));
+        else if(argc==4 && std::string(argv[1])=="refine") Convergence(std::stoi(argv[2]),std::stoi(argv[3]));
         else if(argc==7 && std::string(argv[1])=="run")
             LongRun(std::stoi(argv[2]),std::stoi(argv[3]),std::stoi(argv[4]),std::stoi(argv[5]),argv[6]);
-        else throw std::runtime_error("usage: refine BODY RINGS | run BODY ROTATIONS RINGS DT OUTPUT_DIR");
+        else throw std::runtime_error("usage: perturb BODY | refine BODY RINGS | run BODY ROTATIONS RINGS DT OUTPUT_DIR");
     }
     catch(const std::exception& e) {std::cerr << "FAIL: " << e.what() << '\n'; return 1;}
 }
