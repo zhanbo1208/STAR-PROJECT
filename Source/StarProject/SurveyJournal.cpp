@@ -17,11 +17,18 @@ bool FSurveyFix::Valid() const
 {
     return !Direction.ContainsNaN() && Direction.IsUnit(.001) && FMath::IsFinite(Height) && Height>=-10000. && Height<1.e14;
 }
+FString USurveyJournal::EnvironmentSlot(const FString& Profile, int32 Index)
+{
+    // Mission Guidance also uses the historical root slot names. Its snapshots
+    // have a separate schema. Read legacy slots for migration, write our own pair.
+    return Profile + TEXT("_EnvironmentV3_") + FString::FromInt(Index);
+}
 bool USurveyJournal::Valid() const
 {
-    if((Version!=1 && Version!=2) || Planet!=TEXT("Survey-01") || Generation<=0 || !Pilot.Valid() || !Vessel.Valid() ||
+    if((Version<1 || Version>EnvironmentVersion) || Planet!=TEXT("Survey-01") || Generation<=0 || !Pilot.Valid() || !Vessel.Valid() ||
         Forward.ContainsNaN() || ShipForward.ContainsNaN() || (!FMath::IsFinite(MouseBank) || VesselTilt.ContainsNaN()) || !FMath::IsFinite(Pitch) ||
-        (Version==2 && Destination>ASurveyPawn::StationBeacon && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
+        (Version>=2 && Destination>ASurveyPawn::StationBeacon && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
+    if(Version==EnvironmentVersion && !Environment.Valid()) return false;
     if(InCabin && (Flying || CabinEye.ContainsNaN() || !FMath::IsFinite(CabinYaw) ||
         CabinEye.X<129. || CabinEye.X>461. || FMath::Abs(CabinEye.Y)>112. || FMath::Abs(CabinEye.Z-79.)>1.)) return false;
     for(const auto& M:Marks) if(!M.Fix.Valid() || M.Name.IsEmpty() || M.Name.Len()>64) return false;

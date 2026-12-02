@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "PlanetEnvironmentSubsystem.h"
 #include "SurveyOrbitalStation.h"
 #include "SurveyVessel.h"
 #include "SurveyPort.h"
@@ -148,7 +149,10 @@ bool ASurveyPawn::WriteCheckpoint()
     if(!bCheckpointEnabled || bFirstTick || !IsValid(Ship)) return false;
     auto* S=NewObject<USurveyJournal>();
     const FVector P=TravelTarget!=INDEX_NONE && Port?Port->StopEye(TravelTarget):bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
-    S->Version=2;
+    auto* Environment = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>();
+    if (!Environment || SaveGeneration == TNumericLimits<int64>::Max()) return false;
+    S->Version = USurveyJournal::EnvironmentVersion;
+    Environment->Capture(S->Environment);
     S->Pilot=FSurveyFix::At(P);S->Vessel=FSurveyFix::At(ShipPosition());
     S->ShipForward=ShipLevelHeading();
     S->Forward=bFlying?S->ShipForward:Heading;
@@ -167,7 +171,7 @@ bool ASurveyPawn::WriteCheckpoint()
     // Repeated saves at the same state (e.g. Save and quit followed by window
     // shutdown) must not evict the previous distinct generation.
     if(SaveGeneration>0){
-        const FString LastSlot=Profile+FString::FromInt(SaveGeneration%2);
+        const FString LastSlot=USurveyJournal::EnvironmentSlot(Profile, SaveGeneration%2);
         auto* Last=Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(LastSlot,0));
         if(Last && Last->Generation==SaveGeneration && Last->Valid()){
             bool Same=true;
@@ -177,7 +181,7 @@ bool ASurveyPawn::WriteCheckpoint()
             if(Same){NextSave=GetWorld()->GetTimeSeconds()+30.;return true;}
         }
     }
-    if(!S->Valid() || !UGameplayStatics::SaveGameToSlot(S,Profile+FString::FromInt(S->Generation%2),0))
+    if(!S->Valid() || !UGameplayStatics::SaveGameToSlot(S,USurveyJournal::EnvironmentSlot(Profile, S->Generation%2),0))
     {Report(TEXT("Save failed; previous checkpoint retained"));return false;}
     SaveGeneration=S->Generation;NextSave=GetWorld()->GetTimeSeconds()+30.;return true;
 }
@@ -192,17 +196,31 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     if(!bCheckpointEnabled) return false;
     USurveyJournal* Best=nullptr;
     USurveyJournal* Older=nullptr;
-    for(int I=0;I<2;++I){
-        const FString Slot=Profile+FString::FromInt(I);
-        if(!UGameplayStatics::DoesSaveGameExist(Slot,0)) continue;
-        auto* S=Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Slot,0));
-        if(!S || !S->Valid())continue;
-        if(!Best || S->Generation>Best->Generation){Older=Best;Best=S;}
-        else if(S->Generation<Best->Generation)Older=S;
+    // Scoped saves are authoritative. Read legacy slots only for first migration,
+    // recovery, or rollback past the first v3 save. A newer standalone-edition
+    // save must never supersede an existing environment checkpoint.
+    for (const bool Legacy : {false, true})
+    {
+        if (Legacy && Best && (!Previous || Older)) break;
+        const int64 LegacyCutoff = Legacy && Best ? Best->Generation : TNumericLimits<int64>::Max();
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            const FString Slot = Legacy ? Profile + FString::FromInt(Index) : USurveyJournal::EnvironmentSlot(Profile, Index);
+            if (!UGameplayStatics::DoesSaveGameExist(Slot, 0)) continue;
+            auto* S = Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+            if (!S || Legacy != (S->Version < USurveyJournal::EnvironmentVersion) || !S->Valid()) continue;
+            if (Legacy && S->Generation >= LegacyCutoff) continue;
+            if (!Best || S->Generation > Best->Generation) { Older = Best; Best = S; }
+            else if (S->Generation < Best->Generation && (!Older || S->Generation > Older->Generation)) Older = S;
+        }
     }
     if(!Best || (Previous && !Older))return false;
     const int64 LatestGeneration=Best->Generation;
     if(Previous)Best=Older;
+    auto* Environment = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>();
+    if (!Environment) return false;
+    if (Best->Version < USurveyJournal::EnvironmentVersion) Environment->ResetEnvironment();
+    else if (!Environment->Restore(Best->Environment)) return false;
     StopQuantum();
     CancelTransit();
     bRiding=false;bFlying=Best->Flying;JumpSpeed=0.;VerticalSpeed=0.;

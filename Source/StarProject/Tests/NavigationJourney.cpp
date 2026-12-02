@@ -3,6 +3,7 @@
 #include "SurveyFlightFixture.h"
 #include "../SurveyPort.h"
 #include "../SurveyTerrain.h"
+#include "../PlanetEnvironmentSubsystem.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
@@ -140,6 +141,18 @@ bool FCheckpointRestart::RunTest(const FString&)
     const FVector Expected=Airport?(*TActorIterator<ASurveyPort>(W))->PadPosition(0):N*(SurveyTerrain::GroundRadius(N)+(Orbit?4200000.:175.));
     const FString Name=TEXT("Survey ")+Site;
     if(Phase==TEXT("Write")){
+        // Freeze a recognisable climate epoch so process startup frames cannot
+        // obscure a missing restore. Exercise the real journal paths at all three sites.
+        auto* Environment = W->GetSubsystem<UPlanetEnvironmentSubsystem>();
+        if (!TestNotNull(TEXT("Checkpoint world has an environment"), Environment)) return false;
+        FSurveyEnvironmentSave Snapshot;
+        Environment->Capture(Snapshot);
+        Snapshot.CompletedSteps = 27;
+        Snapshot.PendingSeconds = .625;
+        Snapshot.Rate = 0.;
+        Snapshot.Bodies[2].Columns[7] = .0012345;
+        Snapshot.Checksum = Snapshot.ComputeChecksum();
+        if (!TestTrue(TEXT("Set restart weather fixture"), Environment->Restore(Snapshot))) return false;
         if(Orbit){FSurveyFlightFixture::AtSeat(P);Key(PC,EKeys::F,true);}
         After(.25f,[=,this]{Key(PC,EKeys::F,false);P->SetActorLocation(Expected+Expected.GetSafeNormal()*(Airport?175.:0.));TestEqual(TEXT("Initial travel mode"),P->IsFlying(),Orbit);});
         After(.25f,[=,this]{TestTrue(TEXT("Mark the site"),P->MarkPosition(Name,P->GetActorLocation(),TEXT("")));
@@ -149,6 +162,13 @@ bool FCheckpointRestart::RunTest(const FString&)
             FTimerHandle QuitTimer;
             P->GetWorld()->GetTimerManager().SetTimer(QuitTimer,[P]{P->SaveAndQuit();},1.f,false);});
     }else{
+        auto* Environment = W->GetSubsystem<UPlanetEnvironmentSubsystem>();
+        if (!TestNotNull(TEXT("Restored world has an environment"), Environment)) return false;
+        FSurveyEnvironmentSave Snapshot;
+        Environment->Capture(Snapshot);
+        TestTrue(TEXT("Restart preserves the simulation step, fractional remainder and pause rate"),
+            Snapshot.Valid() && Snapshot.CompletedSteps == 27 && Snapshot.PendingSeconds == .625 && Snapshot.Rate == 0.);
+        TestTrue(TEXT("Restart preserves the inactive planet's aerosol column"), Snapshot.Bodies[2].Columns[7] == .0012345);
         TestEqual(TEXT("Restored travel mode"),P->IsFlying(),Orbit);
         TestTrue(TEXT("Restored pilot within four metres"),FVector::Dist(P->GetActorLocation(),Expected)<400.);
         TestTrue(TEXT("Restored pilot above support"),P->SurfaceClearance()>170.);
@@ -160,16 +180,24 @@ bool FCheckpointRestart::RunTest(const FString&)
             const FString Base=TEXT("SurveyTest_")+Profile;
             int Latest=0;int64 Generation=0;
             for(int I=0;I<2;++I){
-                if(auto* S=Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Base+FString::FromInt(I),0));S && S->Generation>Generation){Latest=I;Generation=S->Generation;}
+                if(auto* S=Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(USurveyJournal::EnvironmentSlot(Base, I),0));S && S->Generation>Generation){Latest=I;Generation=S->Generation;}
             }
-            auto* Revised=CastChecked<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Base+FString::FromInt(Latest),0));
+            auto* Revised=CastChecked<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(USurveyJournal::EnvironmentSlot(Base, Latest),0));
             Revised->Pilot.Height=-3000.; // Previous terrain put the pilot below the current surface.
             Revised->Generation=Generation+1;
-            TestTrue(TEXT("Prepare buried checkpoint"),UGameplayStatics::SaveGameToSlot(Revised,Base+FString::FromInt(1-Latest),0));
+            TestTrue(TEXT("Prepare buried checkpoint"),UGameplayStatics::SaveGameToSlot(Revised,USurveyJournal::EnvironmentSlot(Base, 1-Latest),0));
             TestTrue(TEXT("Restore revised terrain"),P->ContinueCheckpoint());
             TestTrue(TEXT("Pilot stands on current terrain"),FMath::IsNearlyEqual(P->SurfaceClearance(),175.,2.));
+            Revised->Marks.Last().Name = TEXT("Damaged revision");
+            Revised->Environment.Bodies[0].Columns[7] += .001; // In-range bit corruption without its checksum.
+            UGameplayStatics::SaveGameToSlot(Revised,USurveyJournal::EnvironmentSlot(Base, 1-Latest),0);
+            TestTrue(TEXT("Invalid weather falls back before restoring pilot state"),P->ContinueCheckpoint());
+            TestEqual(TEXT("Fallback uses the older pilot journal"),P->TargetLabel(P->Destination),Name+TEXT(" final"));
+            FSurveyEnvironmentSave Fallback;
+            Environment->Capture(Fallback);
+            TestEqual(TEXT("Fallback restored the exact previous environment"),Fallback.Checksum,Snapshot.Checksum);
             Revised->Version=-1;
-            UGameplayStatics::SaveGameToSlot(Revised,Base+FString::FromInt(1-Latest),0);
+            UGameplayStatics::SaveGameToSlot(Revised,USurveyJournal::EnvironmentSlot(Base, 1-Latest),0);
             TestTrue(TEXT("Recover previous valid generation"),P->ContinueCheckpoint());
             TestEqual(TEXT("Recovered waypoint"),P->TargetLabel(P->Destination),Name+TEXT(" final"));
         }
