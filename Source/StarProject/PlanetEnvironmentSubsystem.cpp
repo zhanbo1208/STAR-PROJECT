@@ -37,6 +37,7 @@ void UPlanetEnvironmentSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 void UPlanetEnvironmentSubsystem::ResetEnvironment()
 {
     Clock = SurveyEnvironment::FClock{};
+    MeridianDeckDriftKm = FVector::ZeroVector;
     for (int32 I = 0; I < UE_ARRAY_COUNT(EnvironmentBodies); ++I)
         Globes[I].Initialize(I);
     UpdateMeanAerosol();
@@ -58,6 +59,7 @@ void UPlanetEnvironmentSubsystem::Tick(float DeltaTime)
     if (!GetWorld()->HasBegunPlay() || GetWorld()->IsPaused()) return;
     const int Steps = Clock.Advance(DeltaTime, [this](double Dt, double Midpoint)
     {
+        MeridianDeckDriftKm += MeridianDeckWindMS() * (.001 * Dt);
         for (int32 I = 0; I < UE_ARRAY_COUNT(EnvironmentBodies); ++I)
             Globes[I].Step(Dt, SurveyWeather::SunAt(I, Midpoint, EpochSun));
     });
@@ -69,6 +71,27 @@ FVector UPlanetEnvironmentSubsystem::MeridianLocalCm(const FVector& WorldCm) con
 {
     const auto* Planet = MeridianPlanet.Get();
     return Planet ? Planet->GetActorTransform().InverseTransformPositionNoScale(WorldCm) : WorldCm;
+}
+
+FVector UPlanetEnvironmentSubsystem::MeridianDeckWindMS() const
+{
+    constexpr double HeightM = 500. * (FSurveyCloudForcing::BaseKm + FSurveyCloudForcing::TopKm);
+    return Globes[0].ReadAtAltitude(FSurveyCloudForcing::AnchorUp(), HeightM).Wind;
+}
+
+FSurveyCloudForcing UPlanetEnvironmentSubsystem::MeridianCloudForcing() const
+{
+    FSurveyCloudForcing Out;
+    Out.Seconds = Clock.Seconds();
+    const FVector Wind = MeridianDeckWindMS();
+    // Integrate a piecewise-constant velocity in the same body frame as the noise.
+    const double SubstepSeconds = Out.Seconds - Clock.CompletedSteps() * SurveyEnvironment::FClock::StepSeconds;
+    Out.DriftKm = MeridianDeckDriftKm + Wind * (.001 * SubstepSeconds);
+    const FVector Up = FSurveyCloudForcing::AnchorUp(), East = SurveyWeather::EastAt(Up);
+    Out.EastMS = Wind.Dot(East);
+    Out.NorthMS = Wind.Dot(FVector::CrossProduct(Up, East));
+    Out.MeanDustRatio = MeanDustDepth[0] / SurveyAtmosphere::GetPlanet(0).DustOpticalDepth;
+    return Out;
 }
 
 void UPlanetEnvironmentSubsystem::BindMeridianSky(ASurveyStar& Star, ASurveyPlanet& Planet)
@@ -130,7 +153,9 @@ bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& Loca
     Out.Equilibrium = SurveyAtmosphere::Sample(Profile, Out.HeightM, FMath::Asin(FMath::Clamp(Up.Z, -1., 1.)));
     Out.Weather = Globes[Index].ReadAtAltitude(Up, Out.HeightM);
     Out.AerosolKgM2 = Out.Weather.DustDepth / SurveyWeather::DustOpacityM2PerKg;
-    Out.Optics = SurveyAtmosphere::SampleOptics(Profile, Out.HeightM, Out.Weather.DustDepth);
+    if (Body == ESurveyBodyId::Meridian && MeridianPlanet.IsValid())
+        Out.NativeDustScale = FMath::Max(0., double(MeridianPlanet->DustOpticalDepth)) / Profile.DustOpticalDepth;
+    Out.Optics = SurveyAtmosphere::SampleOptics(Profile, Out.HeightM, Out.Weather.DustDepth * Out.NativeDustScale);
     Out.GreenExtinctionPerKm = Out.Optics.GreenExtinctionPerKm();
     Out.PlanetMeanDustDepth = MeanDustDepth[Index];
     if (Out.Weather.DustDepth > Out.PlanetMeanDustDepth)
@@ -140,8 +165,8 @@ bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& Loca
     if (Body == ESurveyBodyId::Meridian)
     {
         const double RelativeDust = Out.Weather.DustDepth / Profile.DustOpticalDepth;
-        Out.CloudBaseKm = 3.;
-        Out.CloudTopKm = 7.;
+        Out.CloudBaseKm = FSurveyCloudForcing::BaseKm;
+        Out.CloudTopKm = FSurveyCloudForcing::TopKm;
         Out.CoverageProxy = RelativeDust / (1. + RelativeDust);
         Out.CloudDensityMultiplier = FMath::Min(RelativeDust, 4.);
     }

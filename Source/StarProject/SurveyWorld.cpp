@@ -75,8 +75,8 @@ void ASurveyPlanet::ConfigureAtmosphere()
     constexpr double BasinAllowanceKm = 2.;
     const auto Optics = SurveyAtmosphere::SampleOptics(Planet, -1000. * BasinAllowanceKm, DustOpticalDepth);
     // Cloud altitude is relative to the atmosphere floor, 2 km below datum.
-    Clouds->SetLayerBottomAltitude(BasinAllowanceKm + 3.);
-    Clouds->SetLayerHeight(4.f);
+    Clouds->SetLayerBottomAltitude(BasinAllowanceKm + FSurveyCloudForcing::BaseKm);
+    Clouds->SetLayerHeight(FSurveyCloudForcing::TopKm - FSurveyCloudForcing::BaseKm);
     Clouds->SetTracingStartMaxDistance(6500.f);
     Clouds->SetTracingMaxDistance(340.f);
     Clouds->SetbUsePerSampleAtmosphericLightTransmittance(true);
@@ -162,6 +162,8 @@ void ASurveyPlanet::BeginPlay()
 {
     Super::BeginPlay();
     ConfigureAtmosphere(); // Also update previously saved levels in cooked games.
+    if (const auto* Environment = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>())
+        ApplyMeanAerosol(Environment->MeridianCloudForcing().MeanDustRatio);
     for (const auto& Tile : Tiles) Tile->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Ignore);
     BuildTerrain();
     SelectDetail(FVector(SurveyTerrain::MeanRadius,0,0));

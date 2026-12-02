@@ -2,6 +2,7 @@
 
 #include "Subsystems/WorldSubsystem.h"
 #include "SurveyCoordinates.h"
+#include "SurveyCloudForcing.h"
 #include "SurveyEnvironmentClock.h"
 #include "SurveyWeather.h"
 #include "PlanetEnvironmentSubsystem.generated.h"
@@ -22,7 +23,7 @@ struct FSurveyEnvironmentSample
     SurveyWeather::FReading Weather;
     SurveyAtmosphere::FOptics Optics{};
     double AerosolKgM2 = 0., GreenExtinctionPerKm = 0.;
-    double PlanetMeanDustDepth = 0., RegionalHazeExcessPerM = 0.;
+    double PlanetMeanDustDepth = 0., NativeDustScale = 1., RegionalHazeExcessPerM = 0.;
     // Empty for a transparent path. Assumes uniform local extinction and 2% contrast.
     TOptional<double> VisibilityKm;
     // Regional presentation inputs. Only Meridian has an authored cloud deck.
@@ -42,6 +43,7 @@ public:
     static ESurveyBodyId BodyAtProfile(int32 Index);
     bool Sample(ESurveyBodyId Body, const FVector& LocalCm, FSurveyEnvironmentSample& Out) const;
     FVector MeridianLocalCm(const FVector& WorldCm) const;
+    FSurveyCloudForcing MeridianCloudForcing() const;
     void BindMeridianSky(ASurveyStar& Star, ASurveyPlanet& Planet);
     bool SetRate(double Rate) { return Clock.SetRate(Rate); }
     double Seconds() const { return Clock.Seconds(); }
@@ -52,6 +54,8 @@ private:
     SurveyEnvironment::FClock Clock;
     SurveyWeather::FGlobe Globes[SurveyAtmosphere::PlanetCount];
     double MeanDustDepth[SurveyAtmosphere::PlanetCount]{};
+    FVector MeridianDeckDriftKm = FVector::ZeroVector;
+    FVector MeridianDeckWindMS() const;
     FVector EpochSun = FVector::XAxisVector;
     double StellarDistanceCm = 0.;
     TWeakObjectPtr<ASurveyStar> MeridianStar;

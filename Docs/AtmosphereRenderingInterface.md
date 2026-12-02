@@ -27,7 +27,7 @@ For another body, supply its centre-relative, body-fixed position in cm. A world
 | `Equilibrium` | Reference pressure Pa, temperature K, density kg/m³, gravity m/s², scale height m, east/north wind m/s | Analytic equilibrium at latitude and altitude. Preserves the existing dry-column physics and gameplay calibration, including locker and flight logic. |
 | `Weather` | Pressure Pa, air and ground K, density kg/m³, gravity m/s²; wind in m/s as a tangent vector in body axes | Independent per-body evolved fields. Spatial interpolation blends neighbouring column observations. Air follows equilibrium vertical ratios and wind weighting. Ground temperature is a column quantity available from orbit. Gas pressure, density, air temperature and wind fall to zero at the solver's vacuum cutoff; gravity remains available. |
 | `Weather.DustDepth`, `PlanetMeanDustDepth`, `AerosolKgM2` | Local and global mean dimensionless vertical optical depths; suspended mass kg/m², all nonnegative | Column diagnostics, available at every altitude. An area mean is computed once per batch of climate steps. Conversion uses the solver's mineral mass-extinction coefficient. |
-| `Optics` | Local Rayleigh RGB and aerosol extinction /km; gas and dust exponential scale heights km | The established optical atmosphere plus the regional column dust profile. This optical approximation uses a fixed molecular profile and its own finite upper cutoff. `GreenTransmission(d)` returns 0–1 for a local horizontal path of d km. |
+| `Optics` | Local Rayleigh RGB and aerosol extinction /km; gas and dust exponential scale heights km | The established optical atmosphere plus the regional column dust profile. Meridian's authored dust multiplier is retained: NativeDustScale equals the map's DustOpticalDepth divided by the physical design depth, and is one on other planets. It scales HUD and sky optical coefficients without changing model mass. This optical approximation uses a fixed molecular profile and its own finite upper cutoff. `GreenTransmission(d)` returns 0–1 for a local horizontal path of d km. |
 | `GreenExtinctionPerKm`, `VisibilityKm` | Nonnegative /km; positive km or an unset optional | Total molecular and aerosol extinction at 550 nm. The local 2% contrast distance is −ln(0.02)/extinction. Zero extinction yields an unbounded distance. Terrain obstruction and cloud occlusion are outside this instrument. |
 | `RegionalHazeExcessPerM` | Nonnegative local aerosol extinction /m | Positive excess of local dust over the area-mean dust, converted through the same vertical profile. Zero in cleaner regions and above the optical layer. This additional haze channel can darken locally; rendering a clearing requires a regional volume capable of replacing the mean. |
 | `CloudBaseKm`, `CloudTopKm`, `CoverageProxy`, `CloudDensityMultiplier` | Datum km; coverage 0–1, density multiplier 0–4 | Meridian's authored layer spans 3–7 km. With r = local column dust depth / design dust depth, coverage = r/(1+r), multiplier = min(r,4). The proxy describes mineral aerosol appearance. No airborne water inventory or droplet microphysics has been prescribed. The other planets have zero authored cloud-layer values. Layer metadata stays available when sampling from orbit. |
@@ -44,25 +44,23 @@ The V instrument uses the snapshot for local wind, thermodynamics and optical ra
 
 The contract below matches the fields in [PR #10](https://github.com/zhanbo1208/STAR-PROJECT/pull/10) at `ec79042`. That branch uses one planet-wide material instance and multiple placed local haze sites. Sample each site at its authored surface position, and update that site's local fog extinction using `RegionalHazeExcessPerM`. Its floor is in datum km. Its [0,.002]/m setting is a presentation clamp. Do not broadcast a camera's local excess, coverage or extinction multiplier to the whole planet.
 
-To drive deck motion, sample at the physical middle of the layer above a fixed body-frame anchor. Convert the wind vector to the two components expected by the visual state:
+For the global deck, include `SurveyAtmosphereVisualBridge.h` from PR #10's `AtmosphereVisuals.cpp`. Inside the visual component's normal tick, replace `Advance(Dt)` with:
 
 ```cpp
-const FVector Up = SiteDirection.GetSafeNormal();
-const FVector East = SurveyWeather::EastAt(Up);
-const FVector North = FVector::CrossProduct(Up, East);
-const FVector DeckCm = Up * ((Surface.RadiusKm + .5 * (Surface.CloudBaseKm + Surface.CloudTopKm)) * 1.e5);
-FSurveyEnvironmentSample Deck;
-if (Env->Sample(Surface.Body, DeckCm, Deck))
+if (const auto* Environment = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>())
 {
-    State.CloudBaseKm = Surface.CloudBaseKm;
-    State.CloudTopKm = Surface.CloudTopKm;
-    State.CloudWindEastNorthMS = FVector2D(Deck.Weather.Wind.Dot(East), Deck.Weather.Wind.Dot(North));
+    ApplyEnvironmentToMeridianClouds(*Environment, AuthoredPreset, State, WindKm, EvolutionPhase);
 }
+Apply();
 ```
 
-Set `bWindFromAtmosphereModel=false` when supplying this wind. Leave the root adapter in sole control of global Mie scales. In a regional material pass use `CoverageProxy` as coverage and multiply the original extinction by `CloudDensityMultiplier`; save the authored coefficient separately so repeated updates cannot compound it. A body-frame coverage texture would permit these fields to vary across the entire deck.
+Here `AuthoredPreset` is a stable copy of the designer's state captured at BeginPlay and on explicit preset changes. For the stock PR's authored presets, `AtmosphereVisuals::MakePreset(GetPreset())` also works. The typed bridge names the PR's exact state type. Include it only in a checkout containing `AtmosphereVisuals.h`. The numerical mapping in `SurveyCloudForcing.h` compiles independently. The local test checked the mapping against the extracted state declaration at `ec79042` with engine primitives stubbed. UHT and linked component execution still require the integrated UE build.
 
-PR #10 also accumulates displacement and evolution in `Advance(Dt)`. A persistent, spatially varying wind trajectory needs a fixed-step integral and restored phase. Multiplying the latest wind by elapsed time cannot reconstruct that trajectory. Until a visual displacement accumulator is connected to checkpoint restore, the engineering branch supplies the timestamp and velocity, and the horizon-to-ground visual replay remains an explicit integration test. The root branch does not install the material from #9 or #10. A #10 integration build must cook `/Game/Survey/Atmosphere` and verify the cooked material and noise on Windows.
+The subsystem samples wind 5 km above a fixed body-frame anchor (unit direction proportional to 0.89, 0.42, −0.17). It integrates the tangent velocity in body axes once per 15 s step and stores the resulting displacement in km in the checkpoint. Within a step it uses the current anchor wind to advance smoothly; clock rate zero freezes both the displacement and phase. This is a single authored pattern advecting with one anchor wind. Regional wind shear would require a body-space flow map.
+
+The bridge sets base, top, east/north wind, cloud texture displacement, absolute evolution phase and area-mean dust-driven cloud coverage/extinction. It scales the supplied authored coefficients each time. Per-position `CoverageProxy`, `CloudDensityMultiplier` and `RegionalHazeExcessPerM` remain available for regional materials. Keep the root adapter in sole control of global Mie scales by disabling #10's Mie setter and restoration while the provider is active.
+
+The root branch does not install the material from #9 or #10. A #10 integration build must cook `/Game/Survey/Atmosphere` and verify the cooked material and noise on Windows.
 
 ## Engine validation
 
