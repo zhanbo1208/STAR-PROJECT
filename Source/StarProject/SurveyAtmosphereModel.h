@@ -32,6 +32,7 @@ namespace SurveyAtmosphere
         double DensityKgM3 = 0.0;
         double TemperatureK = 0.0;
         double ScaleHeightM = 0.0;
+        double SurfaceWindWeight = 0.0; // Retained fraction of a surface wind perturbation.
         double EastWindMS = 0.0;
         double NorthWindMS = 0.0;
     };

@@ -100,9 +100,9 @@ namespace SurveyAtmosphere
         constexpr double Drag = 1. / (6. * 3600.);
         const double Balance = Drag * Drag + Coriolis * Coriolis;
         // Restrict this lower-atmosphere closure to the appreciable gas layer.
-        const double WindWeight = std::clamp((7. - GeopotentialHeight / SurfaceH) / 3., 0., 1.);
-        Result.EastWindMS = WindWeight * NorthAcceleration * Coriolis / Balance;
-        Result.NorthWindMS = WindWeight * NorthAcceleration * Drag / Balance;
+        Result.SurfaceWindWeight = std::clamp((7. - GeopotentialHeight / SurfaceH) / 3., 0., 1.);
+        Result.EastWindMS = Result.SurfaceWindWeight * NorthAcceleration * Coriolis / Balance;
+        Result.NorthWindMS = Result.SurfaceWindWeight * NorthAcceleration * Drag / Balance;
         return Result;
     }
 
