@@ -32,3 +32,22 @@ The high-latitude zonal wave experiment exercises the production face-flux solve
 | `28b2831` | Optional face-integrated velocity stencil | Tilted solid rotation, nonlinear flow, four 10-rotation stress trials and paired timings; default policy unchanged |
 
 Review [PR #13](https://github.com/zhanbo1208/STAR-PROJECT/pull/13). Branch source trees were compared at every published checkpoint. The task stays open for native acceptance and combined artistic integration. If a matching Windows runner is available, start with the package and independent restart checks in the [handoff](AtmosphereDevelopmentHandoff.md). A Linux continuation can investigate higher-order monotone reconstruction using the compact-bell and nonlinear divergence tests; keep alternatives opt-in and record accuracy, positivity, memory and cost. Verify current heads and existing experiments before duplicating any work.
+
+### Four-body thermal closure from checkpoint 7060cd6
+
+The portable suite now includes an independent ledger for the default 290-cell solver. Run
+`python3 Tools/WeatherValidation/run.py /tmp/star-budget --rotations 1` and compare
+`thermal_budget.csv` with the [committed result](EnvironmentValidation/thermal_budget.csv).
+Each world takes 15 s midpoint-sun steps for its own first rotation. Before each step the
+ledger integrates absorbed sunlight, prescribed downward IR and emitted ground radiation.
+It compares their net input with the measured change in equal-area mean thermal storage
+(air enthalpy plus skin and condensate sensible heat, minus the latent heat of condensate).
+Horizontal transport cancels in the global sum. Sensible exchange and phase transfers are
+internal. Wind kinetic energy and its dissipation are outside this thermal model.
+
+All four worlds cooled during spin-up. Net storage change ranged from −17.25 kJ/m² (Rime)
+to −698.53 kJ/m² (Ferrum). Maximum absolute cumulative residual was 2.75e-7 J/m² or less,
+and maximum single-step residual was below 8.82e-8 J/m². A temporary negative control that
+credited only 99% of the sensible heat to the air failed the closure assertion. This establishes
+global bookkeeping for the specified forcing, leaving regional flux accuracy, long-term
+thermal equilibrium, and Windows gameplay acceptance open.

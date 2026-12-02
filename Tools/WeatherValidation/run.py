@@ -66,6 +66,10 @@ def main():
                 inputs = [SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp"]
             run(cxx, *flags, HERE / f"{test}.cpp", *inputs, "-o", binary)
             (dest / f"{test}.txt").write_text(run(binary))
+        ledger = Path(temp) / "thermal-budget"
+        run(cxx, *flags, HERE / "ThermalBudget.cpp", SOURCE / "SurveyWeather.cpp",
+            SOURCE / "SurveyAtmosphereModel.cpp", "-o", ledger)
+        (dest / "thermal_budget.csv").write_text(run(ledger))
         with (dest / "initial_sensitivity.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow("body peak_air_K rms_air_K rms_wind_m_s max_degrees_above_0p01K".split())
