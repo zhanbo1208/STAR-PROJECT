@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyEnvironmentClock.h"
 #include "SurveyFieldDistrict.h"
 #include "SurveyWorld.h"
 #include "SurveyShip.h"
@@ -10,7 +11,7 @@
 namespace
 {
 constexpr int32 PerBody=SurveyWeather::FGlobe::Count*SurveyWeather::FGlobe::ValuesPerColumn;
-constexpr double ClimateStep=15.;
+constexpr double ClimateStep=SurveyEnvironment::FClock::StepSeconds;
 }
 FText ASurveyPawn::WeatherText(FName Key) { return FText::FromStringTable(TEXT("SurveyWeather"),Key.ToString()); }
 
@@ -79,8 +80,8 @@ void ASurveyPawn::TickWeather(double FrameDt)
     }
     const int Body=int32(BodyFrame);
     const FVector Center=SurveySystem::CentreM(BodyFrame)*100.;
-    const double Period=SurveyAtmosphere::GetPlanet(Body).RotationHours*3600.;
-    if (SourceStar) SourceStar->IlluminateAt(Center,-360.*FMath::Fmod(WeatherElapsed,Period)/Period);
+    const double PeriodHours=SurveyAtmosphere::GetPlanet(Body).RotationHours;
+    if (SourceStar) SourceStar->IlluminateAt(Center,-SurveyEnvironment::RotationDegrees(WeatherElapsed,PeriodHours));
     const auto Reading=WeatherHere();
     for (TActorIterator<ASurveyPlanet> Planet(GetWorld());Planet;++Planet)
     {
