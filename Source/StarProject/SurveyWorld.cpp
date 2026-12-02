@@ -1,4 +1,5 @@
 #include "SurveyWorld.h"
+#include "PlanetEnvironmentSubsystem.h"
 #include "SurveyAtmosphereModel.h"
 #include "SurveyTerrain.h"
 #include "Components/DirectionalLightComponent.h"
@@ -88,13 +89,22 @@ void ASurveyPlanet::ConfigureAtmosphere()
     Atmosphere->SetRayleighScatteringScale(1.f);
     Atmosphere->SetMieExponentialDistribution(Optics.DustHeightKm);
     Atmosphere->SetMieScattering(FLinearColor(.98f, .95f, .87f));
-    Atmosphere->SetMieScatteringScale(.93 * Optics.DustExtinction);
+
     Atmosphere->SetMieAbsorption(FLinearColor(.65f, 1.f, 1.7f));
-    Atmosphere->SetMieAbsorptionScale(.07 * Optics.DustExtinction);
+    ApplyMeanAerosol(1.);
     Atmosphere->SetMieAnisotropy(.76f);
     Atmosphere->SetOtherAbsorptionScale(0.f); // No prescribed ozone layer.
     Atmosphere->SetGroundAlbedo(FColor(111, 91, 76));
 }
+void ASurveyPlanet::ApplyMeanAerosol(double RelativeColumn)
+{
+    // UE exposes one global Mie column. Regional haze stays in the per-position API.
+    const auto& Profile = SurveyAtmosphere::GetPlanet(0);
+    const auto FloorOptics = SurveyAtmosphere::SampleOptics(Profile, -2000., DustOpticalDepth * RelativeColumn);
+    Atmosphere->SetMieScatteringScale(.93 * FloorOptics.DustExtinction);
+    Atmosphere->SetMieAbsorptionScale(.07 * FloorOptics.DustExtinction);
+}
+
 void ASurveyPlanet::BuildTerrain()
 {
     if(Tiles[0]->GetNumSections()==2) return;
@@ -262,9 +272,20 @@ void ASurveyStar::BeginPlay()
     DistantStars->SetWorldLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
     DistantStars->SetWorldScale3D(FVector(5.e8)); // Celestial sphere radius 5 million km.
     DistantStars->CreateMeshSection_LinearColor(0,Vertices,Indices,{},{},{},{},false);
+    TActorIterator<ASurveyPlanet> Planet(GetWorld());
+    if (Planet)
+        if (auto* Environment = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>())
+            Environment->BindMeridianSky(*this, **Planet);
     Sunlight->SetAtmosphereSunLight(true);
     Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
 }
+void ASurveyStar::SetApparentPosition(const FVector& WorldCm, const FVector& DirectionToSun, const FQuat& SkyRotation)
+{
+    DistantStars->SetWorldRotation(SkyRotation);
+    SetActorLocation(WorldCm);
+    Sunlight->SetWorldRotation((-DirectionToSun).Rotation());
+}
+
 void ASurveyStar::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);

@@ -1,0 +1,146 @@
+#include "PlanetEnvironmentSubsystem.h"
+
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/LexFromString.h"
+#include "SurveyWorld.h"
+
+namespace
+{
+constexpr ESurveyBodyId EnvironmentBodies[] = {
+    ESurveyBodyId::Meridian, ESurveyBodyId::Ferrum, ESurveyBodyId::Rime, ESurveyBodyId::Cinder
+};
+static_assert(UE_ARRAY_COUNT(EnvironmentBodies) == SurveyAtmosphere::PlanetCount);
+
+FAutoConsoleCommandWithWorldAndArgs EnvironmentRateCommand(
+    TEXT("Star.Environment.Rate"), TEXT("Set simulated seconds per game second; 0 pauses the environment."),
+    FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+    {
+        double Rate = 0.;
+        auto* Environment = World ? World->GetSubsystem<UPlanetEnvironmentSubsystem>() : nullptr;
+        if (!Environment || Args.Num() != 1 || !Args[0].IsNumeric() || !LexTryParseString(Rate, *Args[0])
+            || !Environment->SetRate(Rate))
+            UE_LOG(LogTemp, Warning, TEXT("Star.Environment.Rate expects a number from 0 to 3600."));
+    }));
+}
+
+bool UPlanetEnvironmentSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+    return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UPlanetEnvironmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    EpochSun = ASurveyStar::InitialPosition().GetSafeNormal();
+    ResetEnvironment();
+}
+
+void UPlanetEnvironmentSubsystem::ResetEnvironment()
+{
+    Clock = SurveyEnvironment::FClock{};
+    for (int32 I = 0; I < UE_ARRAY_COUNT(EnvironmentBodies); ++I)
+        Globes[I].Initialize(I);
+    UpdateMeanAerosol();
+    UpdateMeridianSky();
+}
+
+TStatId UPlanetEnvironmentSubsystem::GetStatId() const
+{
+    RETURN_QUICK_DECLARE_CYCLE_STAT(UPlanetEnvironmentSubsystem, STATGROUP_Tickables);
+}
+
+ESurveyBodyId UPlanetEnvironmentSubsystem::BodyAtProfile(int32 Index)
+{
+    return Index >= 0 && Index < UE_ARRAY_COUNT(EnvironmentBodies) ? EnvironmentBodies[Index] : ESurveyBodyId::Unknown;
+}
+
+void UPlanetEnvironmentSubsystem::Tick(float DeltaTime)
+{
+    if (!GetWorld()->HasBegunPlay() || GetWorld()->IsPaused()) return;
+    const int Steps = Clock.Advance(DeltaTime, [this](double Dt, double Midpoint)
+    {
+        for (int32 I = 0; I < UE_ARRAY_COUNT(EnvironmentBodies); ++I)
+            Globes[I].Step(Dt, SurveyWeather::SunAt(I, Midpoint, EpochSun));
+    });
+    if (Steps > 0) UpdateMeanAerosol();
+    UpdateMeridianSky();
+}
+
+FVector UPlanetEnvironmentSubsystem::MeridianLocalCm(const FVector& WorldCm) const
+{
+    const auto* Planet = MeridianPlanet.Get();
+    return Planet ? Planet->GetActorTransform().InverseTransformPositionNoScale(WorldCm) : WorldCm;
+}
+
+void UPlanetEnvironmentSubsystem::BindMeridianSky(ASurveyStar& Star, ASurveyPlanet& Planet)
+{
+    MeridianPlanet = &Planet;
+    MeridianStar = &Star;
+    const FVector Offset = MeridianLocalCm(Star.GetActorLocation());
+    StellarDistanceCm = Offset.Size();
+    if (StellarDistanceCm > 0.) EpochSun = Offset / StellarDistanceCm;
+    UpdateMeanAerosol();
+    UpdateMeridianSky();
+}
+
+void UPlanetEnvironmentSubsystem::UpdateMeridianSky()
+{
+    ASurveyStar* Star = MeridianStar.Get();
+    ASurveyPlanet* Planet = MeridianPlanet.Get();
+    if (!Star || !Planet || StellarDistanceCm <= 0.) return;
+    const FVector BodySun = SurveyWeather::SunAt(0, Clock.Seconds(), EpochSun);
+    const FVector WorldSun = Planet->GetActorQuat().RotateVector(BodySun);
+    const double Angle = SurveyEnvironment::RotationDegrees(Clock.Seconds(), SurveyAtmosphere::GetPlanet(0).RotationHours);
+    const FQuat SkyRotation(Planet->GetActorUpVector(), FMath::DegreesToRadians(-Angle));
+    Star->SetApparentPosition(Planet->GetActorLocation() + WorldSun * StellarDistanceCm, WorldSun, SkyRotation);
+}
+
+void UPlanetEnvironmentSubsystem::UpdateMeanAerosol()
+{
+    if (auto* Planet = MeridianPlanet.Get())
+    {
+        const auto& Globe = Globes[0];
+        double SumMass = 0.;
+        for (int32 I = 0; I < Globe.CellCount(); ++I) SumMass += Globe.Column(I).AirDust;
+        const double MeanDepth = SumMass / Globe.CellCount() * SurveyWeather::DustOpacityM2PerKg;
+        Planet->ApplyMeanAerosol(MeanDepth / SurveyAtmosphere::GetPlanet(0).DustOpticalDepth);
+    }
+}
+
+bool UPlanetEnvironmentSubsystem::Sample(ESurveyBodyId Body, const FVector& LocalCm, FSurveyEnvironmentSample& Out) const
+{
+    Out = {};
+    const double DistanceCm = LocalCm.Size();
+    if (!(DistanceCm > 0.) || !FMath::IsFinite(DistanceCm)) return false;
+    int32 Index = 0;
+    while (Index < UE_ARRAY_COUNT(EnvironmentBodies) && EnvironmentBodies[Index] != Body) ++Index;
+    if (Index == UE_ARRAY_COUNT(EnvironmentBodies)) return false;
+
+    const auto& Profile = SurveyAtmosphere::GetPlanet(Index);
+    const FVector Up = LocalCm / DistanceCm;
+    Out.Body = Body;
+    Out.LocalCm = LocalCm;
+    Out.RadiusKm = Profile.RadiusKm;
+    Out.HeightM = DistanceCm * .01 - Profile.RadiusKm * 1000.;
+    Out.Seconds = Clock.Seconds();
+    Out.WeatherSeconds = Clock.CompletedSteps() * SurveyEnvironment::FClock::StepSeconds;
+    Out.SunDirection = SurveyWeather::SunAt(Index, Out.Seconds, EpochSun);
+    Out.Solar = SurveyEnvironment::SolarAngles(Up.X, Up.Y, Up.Z,
+        Out.SunDirection.X, Out.SunDirection.Y, Out.SunDirection.Z);
+    Out.Equilibrium = SurveyAtmosphere::Sample(Profile, Out.HeightM, FMath::Asin(FMath::Clamp(Up.Z, -1., 1.)));
+    Out.Weather = Globes[Index].ReadAtAltitude(Up, Out.HeightM);
+    Out.AerosolKgM2 = Out.Weather.DustDepth / SurveyWeather::DustOpacityM2PerKg;
+    Out.Optics = SurveyAtmosphere::SampleOptics(Profile, Out.HeightM, Out.Weather.DustDepth);
+    Out.GreenExtinctionPerKm = Out.Optics.GreenExtinctionPerKm();
+    if (Out.GreenExtinctionPerKm > 0.) Out.VisibilityKm = -FMath::Loge(.02) / Out.GreenExtinctionPerKm;
+    if (Body == ESurveyBodyId::Meridian)
+    {
+        const double RelativeDust = Out.Weather.DustDepth / Profile.DustOpticalDepth;
+        Out.CloudBaseKm = 3.;
+        Out.CloudTopKm = 7.;
+        Out.CoverageProxy = RelativeDust / (1. + RelativeDust);
+        Out.CloudDensityMultiplier = FMath::Min(RelativeDust, 4.);
+    }
+    return true;
+}
