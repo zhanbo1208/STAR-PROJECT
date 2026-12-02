@@ -21,6 +21,8 @@ struct FSurveyEnvironmentSave
     UPROPERTY() int64 CompletedSteps = 0;
     UPROPERTY() double PendingSeconds = 0.;
     UPROPERTY() double Rate = 1.;
+    // Schema 2 persists the authoritative wind integral used by the cloud deck.
+    UPROPERTY() FVector MeridianDeckDriftKm = FVector::ZeroVector;
     UPROPERTY() TArray<FSurveyEnvironmentBodySave> Bodies;
     UPROPERTY() uint32 Checksum = 0;
     bool Valid() const;

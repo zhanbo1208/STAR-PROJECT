@@ -150,6 +150,7 @@ bool FCheckpointRestart::RunTest(const FString&)
         Snapshot.CompletedSteps = 27;
         Snapshot.PendingSeconds = .625;
         Snapshot.Rate = 0.;
+        Snapshot.MeridianDeckDriftKm = FVector(1.5, -.25, .03125);
         Snapshot.Bodies[2].Columns[7] = .0012345;
         Snapshot.Checksum = Snapshot.ComputeChecksum();
         if (!TestTrue(TEXT("Set restart weather fixture"), Environment->Restore(Snapshot))) return false;
@@ -168,6 +169,8 @@ bool FCheckpointRestart::RunTest(const FString&)
         Environment->Capture(Snapshot);
         TestTrue(TEXT("Restart preserves the simulation step, fractional remainder and pause rate"),
             Snapshot.Valid() && Snapshot.CompletedSteps == 27 && Snapshot.PendingSeconds == .625 && Snapshot.Rate == 0.);
+        TestTrue(TEXT("Restart preserves wind-driven cloud phase in km"),
+            Snapshot.MeridianDeckDriftKm == FVector(1.5, -.25, .03125));
         TestTrue(TEXT("Restart preserves the inactive planet's aerosol column"), Snapshot.Bodies[2].Columns[7] == .0012345);
         TestEqual(TEXT("Restored travel mode"),P->IsFlying(),Orbit);
         TestTrue(TEXT("Restored pilot within four metres"),FVector::Dist(P->GetActorLocation(),Expected)<400.);

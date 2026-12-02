@@ -24,6 +24,9 @@ void TransferSnapshot(Stream& File, FSurveyEnvironmentSave& S)
     Transfer(File, S.CompletedSteps);
     Transfer(File, S.PendingSeconds);
     Transfer(File, S.Rate);
+    Transfer(File, S.MeridianDeckDriftKm.X);
+    Transfer(File, S.MeridianDeckDriftKm.Y);
+    Transfer(File, S.MeridianDeckDriftKm.Z);
     S.Bodies.SetNum(SurveyWeather::GlobeCount);
     for (auto& Body : S.Bodies)
     {
@@ -51,6 +54,7 @@ int main(int Argc, char** Argv)
     FSurveyEnvironmentSave Saved, Actual;
     if (std::string_view(Argv[1]) == "write")
     {
+        World.MeridianDeckDriftKm = {.6, -1.75, .85};
         Advance(World);
         World.Capture(Saved);
         std::ofstream Out(Argv[2], std::ios::binary);
@@ -93,8 +97,19 @@ int main(int Argc, char** Argv)
     Bad.Checksum = Bad.ComputeChecksum();
     Reject(Bad);
     Bad = Saved;
+    Bad.MeridianDeckDriftKm.X = 1.e14;
+    Bad.Checksum = Bad.ComputeChecksum();
+    Reject(Bad);
+    Bad = Saved;
     ++Bad.Schema;
     Bad.Checksum = Bad.ComputeChecksum();
     Reject(Bad);
-    std::cout << "PASS: fresh-process replay of all 4 bodies/clock, 5 atomic rejection cases.\n";
+    auto Prior = Saved;
+    Prior.Schema = 1;
+    Prior.MeridianDeckDriftKm = {};
+    Prior.Checksum = Prior.ComputeChecksum();
+    Check(World.Restore(Prior), "Previous weather schema rejected");
+    World.Capture(Actual);
+    Check(Actual.Schema == 2 && Actual.MeridianDeckDriftKm.SizeSquared() == 0., "Model schema migration failed");
+    std::cout << "PASS: fresh-process replay of all 4 bodies/clock/drift, schema migration, 6 atomic rejection cases.\n";
 }

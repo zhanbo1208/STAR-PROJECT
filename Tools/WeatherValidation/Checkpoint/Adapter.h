@@ -28,6 +28,7 @@ class UPlanetEnvironmentSubsystem
 {
 public:
     SurveyEnvironment::FClock Clock;
+    FVector MeridianDeckDriftKm{};
     SurveyWeather::FGlobe Globes[SurveyWeather::GlobeCount];
     UPlanetEnvironmentSubsystem()
     {
