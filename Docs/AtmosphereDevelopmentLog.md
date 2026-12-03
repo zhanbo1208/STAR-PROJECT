@@ -508,3 +508,31 @@ modified.
 
 [Method, result and native gate](EnvironmentValidation/ParticleVisibility.md) ·
 [432-row visibility output](EnvironmentValidation/particle_visibility.csv)
+
+### Owner-merged flight baseline after e4bfcc2
+
+Upstream main advanced to `ea9d7d6` by merging PR #15's independent
+`Playtests/OrbitsAndFlight` UE 5.8.4 project. The change added 2,263 paths. Only the root
+README overlapped the environment mission, and its resolution retains both project
+entries. No flight-project source or asset was changed.
+
+A disposable combined-tree replay passed the complete one-rotation host workflow. The
+residence, distribution and visibility CSVs remained byte-identical. Fresh-process
+checkpoint replay, all 10 Windows evidence-parser tests and the gameplay preview smoke
+also passed. Existing whitespace warnings inside the new project's generated and source
+files were not rewritten.
+
+The new native scope is materially larger: the flight project contains 1,706 LFS pointer
+paths, 1,703 unique objects and 2.085 GB of expected payload. Combined with the root
+inventory, acceptance now covers 1,828 paths, 1,815 unique objects and 2.250 GB. The
+previous hosted proof covers the 122 root objects only. PR #15 records 65 clean and 9
+warning passes for package revision 30, but explicitly leaves later changes awaiting a
+full packaged retest.
+
+The flight project has an independent weather copy and local visibility path. It was not
+silently replaced by the mission kernel. The Windows gate now requires both projects to
+hydrate, build and package; a complete flight automation run; both restart protocols;
+the instrumented surface-to-station route; and a reviewed adapter that preserves the
+flight save, ephemeris, Redbank and airframe behavior without double-applying haze.
+
+[Compatibility evidence and exact native gate](EnvironmentValidation/UpstreamFlightCompatibility.md)
