@@ -100,6 +100,14 @@ def main():
             (dest / report).write_text(run(binary))
             if probe == "RedbankLayer":
                 (dest / "redbank_terrain.csv").write_text(run(binary, "terrain"))
+        sensitivity = Path(temp) / "RedbankSensitivity"
+        run(cxx, "-std=c++20", "-O2", "-I", HERE / "Standalone/Terrain",
+            "-I", HERE / "Standalone", "-I", expedition,
+            HERE / "RedbankSensitivity.cpp", expedition / "RedbankDust.cpp",
+            expedition / "SurveyTerrain.cpp", expedition / "SurveySystemCoordinates.cpp",
+            expedition / "SurveyWeather.cpp", expedition / "SurveyAtmosphereModel.cpp",
+            "-o", sensitivity)
+        (dest / "redbank_sensitivity.csv").write_text(run(sensitivity))
         with (dest / "redbank_replay.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow(("case", "checkpoint_s", "final_s", "final_inventory_kg", "final_state_sha256"))

@@ -257,3 +257,21 @@ The local environment checkout was clean at 7060cd6. The upstream review branch 
 The complete candidate replay used `python3 Tools/WeatherValidation/run.py /tmp/star-atmosphere-final-terrain --rotations 100 --ferrum-heat-series`. At default resolution the four worlds reproduced all the physical columns of the original century dataset at their published precision, across 3,000,000 simulated steps. The maximum relative inventory drift was 6.9733484098e−13. Nineteen deterministic diagnostic files matched the corresponding committed files byte for byte. This includes the new thermal, optical, compact plume and terrain probes. Runtime timings are measurements and are excluded from byte comparisons. [Candidate century rows](EnvironmentValidation/century_replay.csv) · [A–L report and reproduction](AtmosphereDevelopmentHandoff.md)
 
 The Linux preview and fresh-process native-kernel replay passed. The Win64 driver was invoked and reported its missing Windows/graphics dependency before build. The host carried 122 LFS pointer files under root Content. No UHT, Windows cook, packaged game run or player-controlled flight was available here. The next runtime gate is one exact-candidate UE 5.8.4 build with the complete automation suite, six journal processes, the dedicated transit route and an actual Meridian surface-to-station traversal. An independent research continuation can test whether the Redbank import conclusion survives alternative admissible vertical capture profiles before adding a coupled, versioned expedition journal. The complete assignment remains open.
+
+### Matched Redbank capture profiles after 1c9ca89
+
+The next Linux checkpoint bounded the unresolved Redbank capture closure without changing gameplay.
+Three nonnegative vertical efficiency profiles were assigned the same integrated reach and tested at
+0.25, 0.5, 1, 3, 10 and 30 m. Every case used the 928-point authored inlet terrain, the production
+Ferrum globe, evolving winds and the two-way inventory ledger.
+
+At a fixed depth, profile-shape spread ranged from 0.013% to 1.534%. Changing the depth across the
+scenario range changed import by a factor of 118.17. The road remained a net exporter in all 18
+cases. Terrain reduced every captured fraction by 0.1823% relative to datum because the parent
+vertical density is exponential and the same sampled heights apply to every matched kernel. The
+largest combined parent/road residual was 1.68e-7 kg. Analytic fractions agreed with independent
+midpoint integration within 1.66e-8 relative. GCC undefined-behavior sanitization reproduced the
+optimized CSV exactly, and the full one-rotation host runner completed with the new report.
+
+[Derivation and interpretation](EnvironmentValidation/RedbankSensitivity.md) ·
+[18-row output](EnvironmentValidation/redbank_sensitivity.csv)
