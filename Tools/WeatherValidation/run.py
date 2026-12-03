@@ -72,6 +72,9 @@ def main():
         for probe, report in (
             ("ThermalBudget", "thermal_budget.csv"),
             ("RegionalHeat", "regional_heat.csv"),
+            ("TiltedHeat", "tilted_heat.csv"),
+            ("DustAdvection", "dust_advection.csv"),
+            ("OpticalPaths", "optical_paths.csv"),
             ("DayNightHeat", "day_night_heat.csv"),
         ):
             binary = Path(temp) / probe
@@ -81,12 +84,22 @@ def main():
             if probe == "DayNightHeat" and args.ferrum_heat_series:
                 (dest / "ferrum_heat_series.csv").write_text(run(binary, "ferrum-series"))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
-        for probe, report in (("RedbankPlume", "redbank_plume.csv"), ("RedbankExchange", "redbank_exchange.csv")):
+        for probe, report in (
+            ("RedbankPlume", "redbank_plume.csv"),
+            ("RedbankExchange", "redbank_exchange.csv"),
+            ("RedbankLayer", "redbank_layer.csv"),
+        ):
             binary = Path(temp) / probe
-            run(cxx, "-std=c++20", "-O2", "-I", HERE / "Standalone", "-I", expedition,
+            terrain = []
+            if probe == "RedbankLayer":
+                terrain = ["-I", HERE / "Standalone/Terrain", expedition / "SurveyTerrain.cpp",
+                           expedition / "SurveySystemCoordinates.cpp"]
+            run(cxx, "-std=c++20", "-O2", *terrain, "-I", HERE / "Standalone", "-I", expedition,
                 HERE / f"{probe}.cpp", expedition / "RedbankDust.cpp",
                 expedition / "SurveyWeather.cpp", expedition / "SurveyAtmosphereModel.cpp", "-o", binary)
             (dest / report).write_text(run(binary))
+            if probe == "RedbankLayer":
+                (dest / "redbank_terrain.csv").write_text(run(binary, "terrain"))
         with (dest / "redbank_replay.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow(("case", "checkpoint_s", "final_s", "final_inventory_kg", "final_state_sha256"))

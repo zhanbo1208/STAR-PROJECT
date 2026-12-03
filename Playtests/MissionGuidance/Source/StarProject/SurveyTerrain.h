@@ -9,6 +9,8 @@ namespace SurveyTerrain
     constexpr int DetailTileCells = 32;
     FVector Vertex(int Face, int X, int Y, ESurveyBody Body = ESurveyBody::Meridian);
     double GroundRadius(const FVector& Direction, ESurveyBody Body = ESurveyBody::Meridian);
+    // Intersect the body-centred ray through a world-space point with the detailed terrain.
+    FVector GroundPointWorldCm(ESurveyBody Body,const FVector& WorldPointCm);
     double BaseGroundRadius(const FVector& Direction,ESurveyBody Body);
     bool IsGradedMeridianGround(const FVector& Direction);
     FVector DetailVertex(ESurveyBody Body,int32 Face,int32 X,int32 Y);

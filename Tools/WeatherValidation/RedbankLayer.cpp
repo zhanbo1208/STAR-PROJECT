@@ -1,11 +1,21 @@
 // Audit the optional vertical inlet closure against sampled optics and a two-way Ferrum run.
 #include "RedbankDust.h"
+#include "FerrumSurface.h"
 #include "SurveyWeather.h"
+#include "RedbankTerrain.h"
+#include <string_view>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <limits>
 #include <stdexcept>
+
+// Terrain geometry and color queries share a translation unit. Fail if the probe
+// ever takes the unrelated material path, which requires the engine renderer.
+FLinearColor FerrumSurface::Albedo(const FVector&)
+{
+    throw std::logic_error("Unexpected Ferrum terrain material query");
+}
 
 namespace
 {
@@ -125,11 +135,34 @@ double Run(int Rings,double FloorM)
 }
 }
 
-int main()
+int main(int argc,char** argv)
 {
     CheckVerticalLimits();
-    std::puts("rings,inlet_datum_altitude_m,parent_dust_scale_m,captured_fraction,vertical_relative_error,"
-        "imported_kg,exported_kg,ingress_relative_error,exchange_residual_kg");
+    const char* Header="rings,inlet_datum_altitude_m,parent_dust_scale_m,captured_fraction,vertical_relative_error,"
+        "imported_kg,exported_kg,ingress_relative_error,exchange_residual_kg";
+    if (argc==2 && std::string_view(argv[1])=="terrain")
+    {
+        const double ParentH=SurveyAtmosphere::DustToGasScaleHeight *
+            SurveyAtmosphere::Sample(SurveyAtmosphere::GetPlanet(1),0.,0.).ScaleHeightM;
+        // Compare independent midpoint quadratures across the entire north face.
+        const auto Coarse=RedbankTerrain::SampleFace(232,ParentH);
+        const auto Fine=RedbankTerrain::SampleFace(928,ParentH);
+        const double Refinement=std::abs(Fine.EquivalentM-Coarse.EquivalentM);
+        if (!(Refinement<.001 && Fine.MaxGroundErrorM<.0001 && Fine.MaximumM>Fine.MinimumM &&
+              Fine.MinimumM<Fine.EquivalentM && Fine.EquivalentM<=Fine.MeanM && Fine.MeanM<Fine.MaximumM))
+            throw std::runtime_error("Terrain capture integral or elevation bounds");
+        std::printf("quadrature_points,sampled_min_m,sampled_max_m,width_weighted_mean_m,"
+            "effective_altitude_refinement_m,max_placed_ground_error_m,%s\n",Header);
+        for (int Rings : {6,12,24})
+        {
+            std::printf("928,%.10g,%.10g,%.10g,%.10g,%.10g,",Fine.MinimumM,Fine.MaximumM,
+                Fine.MeanM,Refinement,Fine.MaxGroundErrorM);
+            Run(Rings,Fine.EquivalentM);
+        }
+        return 0;
+    }
+    if (argc!=1) throw std::runtime_error("Expected optional terrain scenario");
+    std::puts(Header);
     for (int Rings : {6,12,24})
     {
         const double DatumKg=Run(Rings,0.);

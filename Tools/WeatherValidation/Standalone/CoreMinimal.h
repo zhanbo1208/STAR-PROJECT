@@ -34,7 +34,7 @@ inline void Memcpy(void* dst, const void* src, std::size_t size) { std::memcpy(d
 struct FVector
 {
     double X = 0., Y = 0., Z = 0.;
-    static const FVector XAxisVector, ZAxisVector, ZeroVector;
+    static const FVector XAxisVector, YAxisVector, ZAxisVector, ZeroVector;
     FVector operator+(FVector b) const { return {X+b.X, Y+b.Y, Z+b.Z}; }
     FVector operator-(FVector b) const { return {X-b.X, Y-b.Y, Z-b.Z}; }
     FVector operator-() const { return {-X, -Y, -Z}; }
@@ -45,6 +45,23 @@ struct FVector
     double Dot(FVector b) const { return X*b.X+Y*b.Y+Z*b.Z; }
     double SizeSquared() const { return Dot(*this); }
     double Size() const { return std::sqrt(SizeSquared()); }
+    static double DotProduct(FVector a, FVector b) { return a.Dot(b); }
+    static double DistSquared(FVector a, FVector b) { return (a-b).SizeSquared(); }
+    static double Distance(FVector a, FVector b) { return (a-b).Size(); }
+    static double Dist(FVector a, FVector b) { return Distance(a,b); }
+    bool IsNearlyZero(double tolerance=1.e-4) const
+    {
+        return std::abs(X)<=tolerance && std::abs(Y)<=tolerance && std::abs(Z)<=tolerance;
+    }
+    bool IsUnit(double tolerance) const { return std::abs(SizeSquared()-1.)<tolerance; }
+    bool ContainsNaN() const { return !std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z); }
+    void Normalize() { *this=GetSafeNormal(); }
+    void FindBestAxisVectors(FVector& a,FVector& b) const
+    {
+        a=std::abs(Z)>std::abs(X) && std::abs(Z)>std::abs(Y) ? XAxisVector : ZAxisVector;
+        a=VectorPlaneProject(a,*this).GetSafeNormal();
+        b=CrossProduct(a,*this);
+    }
     FVector GetSafeNormal() const
     {
         const double squared = SizeSquared();
@@ -67,6 +84,7 @@ struct FVector
     }
 };
 inline const FVector FVector::XAxisVector{1.,0.,0.};
+inline const FVector FVector::YAxisVector{0.,1.,0.};
 inline const FVector FVector::ZAxisVector{0.,0.,1.};
 inline const FVector FVector::ZeroVector{};
 
@@ -105,6 +123,8 @@ struct TArray : std::vector<T,CountingAllocator<T>>
     T* GetData() { return this->data(); }
     const T* GetData() const { return this->data(); }
     void Reserve(int count) { this->reserve(count); }
+    template<class... Args> void Emplace(Args... args) { this->emplace_back(args...); }
+    template<class Compare> void Sort(Compare cmp) { std::sort(this->begin(),this->end(),cmp); }
     void Append(const T* src, int count) { this->insert(this->end(),src,src+count); }
     void Append(std::initializer_list<T> values) { this->insert(this->end(), values); }
     T& Last() { return this->back(); }

@@ -18,7 +18,7 @@ Both branches are dimensionless and continuous at datum. Dust below datum is exc
 
 ## Numerical evidence
 
-The [six Ferrum runs](redbank_layer.csv) use 6, 12 and 24 latitude rings, a 15 s climate tick, the 0.2 s local maximum substep, and 1,080 s of evolving wind. The two prescribed inlet altitudes, 0 and 15 m, test elevation sensitivity. The exact terrain height along the north edge is a future input at the integration stage.
+The [six Ferrum runs](redbank_layer.csv) use 6, 12 and 24 latitude rings, a 15 s climate tick, the 0.2 s local maximum substep, and 1,080 s of evolving wind. The two prescribed inlet altitudes, 0 and 15 m, test elevation sensitivity. A separate run below uses the authored road geometry.
 
 | Default 12-ring case | Captured fraction | Import over 10 cycles | Export over 10 cycles |
 |---|---:|---:|---:|
@@ -27,12 +27,24 @@ The [six Ferrum runs](redbank_layer.csv) use 6, 12 and 24 latitude rings, a 15 s
 
 The diagnostic constructs a nonempty road band and numerically integrates its normalized production extinction samples against parent density using Simpson's rule. It exercises below-datum, at-datum and elevated inlets, as well as thin and thick parent profiles. On Ferrum the analytic fraction agrees with quadrature to $8.2\times10^{-10}$ relative. Reintegrating inlet flux at 10 ms with the quadrature fraction gives a maximum relative discrepancy below $6\times10^{-10}$ over ten cycles. Across the six runs, the largest absolute residual between road inventory change and applied parent-cell change was $3.02\times10^{-7}$ kg. The gross inlet and outlet are separately recorded. These tests establish numerical behavior under the specified closure. Calibrating the capture profile requires a resolved velocity/entrainment profile or equivalent data.
 
-The following commands reproduce the CSV from the repository root.
+## Authored road elevation
+
+The [terrain-coupled runs](redbank_terrain.csv) use the detailed expedition terrain triangles and the placement of the Redbank district at the Ferrum landing direction. The district's road coordinates start at its landing-site terrain point. East points along −Y, north along +Z and up along −X. The [district floor calculation](../../Playtests/MissionGuidance/Source/StarProject/SurveyFieldDistrict.cpp) projects the local tangent-plane point radially onto the [detailed terrain](../../Playtests/MissionGuidance/Source/StarProject/SurveyTerrain.cpp) and retains its local up displacement. The host probe calls the same production terrain projection and uses the production world-coordinate conversion.
+
+The intake edge runs from 76 to 134 m east at 40 m north. At each point the host computes the radius of the placed floor point in metres and subtracts the Ferrum reference radius. A 928-point midpoint quadrature gives sampled heights from 0.954 to 2.536 m above datum. The maximum vertical difference between a placed point and the detailed terrain evaluated at its resulting radial direction is 0.00000201 m. A temporary build that projected the inlet onto the coarse base terrain failed this check.
+
+For a uniform upstream cell and fixed regional scale height, integrating the triangular footprint weight times the local capture fraction gives a single equivalent altitude. The terrain's width-weighted mean is 1.747232 m and the equivalent altitude is 1.747175 m. Refining from 232 to 928 points changes the latter by 0.000000154 m. The 12-ring terrain run captures 0.311781% of the upstream column and imports 0.0450156 kg over 1,080 s, 0.18% less than at datum. The export is 1.2132573 kg, and the largest absolute exchange residual among the three terrain runs is below 0.000000095 kg.
+
+These are native C++ evaluations of the authored geometry under host math adapters. A packaged scene test can verify actual spawned transforms and collision contact. Terrain anchoring constrains the inlet geometry. Testing the vertical capture hypothesis still requires a near-surface flow profile.
+
+The following commands reproduce both the height-sensitivity and terrain experiments from the repository root.
 
 ```sh
 expdir=Playtests/MissionGuidance/Source/StarProject
-c++ -std=c++20 -O2 -I Tools/WeatherValidation/Standalone -I "$expdir" \
-  Tools/WeatherValidation/RedbankLayer.cpp "$expdir"/RedbankDust.cpp \
+c++ -std=c++20 -O2 -I Tools/WeatherValidation/Standalone/Terrain \
+  -I Tools/WeatherValidation/Standalone -I "$expdir" Tools/WeatherValidation/RedbankLayer.cpp \
+  "$expdir"/RedbankDust.cpp "$expdir"/SurveyTerrain.cpp "$expdir"/SurveySystemCoordinates.cpp \
   "$expdir"/SurveyWeather.cpp "$expdir"/SurveyAtmosphereModel.cpp -o /tmp/redbank-layer
 /tmp/redbank-layer
+/tmp/redbank-layer terrain
 ```
