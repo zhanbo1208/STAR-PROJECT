@@ -34,8 +34,10 @@ FAutoConsoleCommandWithWorldAndArgs ObserveTargetCommand(
         const FString Wind = Report.HasBearing
             ? FString::Printf(TEXT("tailwind %+.2f m/s, wind toward right %+.2f m/s"), Report.TailwindMS, Report.RightWindMS)
             : FString(TEXT("no horizontal bearing"));
-        UE_LOG(LogTemp, Display, TEXT("ObserveTarget %s at %.0f simulated s: %.3f km chord, %s, %s; target %.2f K, %.3g Pa"),
-            *Pilot->TargetLabel(Pilot->Destination), Report.WeatherSeconds, Report.LengthKm, *SightLine, *Wind,
-            Report.TargetWeather.AirK, Report.TargetWeather.PressurePa);
+        const FString TargetAir = Report.TargetWeather.PressurePa > 0.
+            ? FString::Printf(TEXT("target %.2f K, %.3g Pa"), Report.TargetWeather.AirK, Report.TargetWeather.PressurePa)
+            : FString(TEXT("target outside model atmosphere, 0 Pa"));
+        UE_LOG(LogTemp, Display, TEXT("ObserveTarget %s at %.0f simulated s: %.3f km chord, %s, %s; %s"),
+            *Pilot->TargetLabel(Pilot->Destination), Report.WeatherSeconds, Report.LengthKm, *SightLine, *Wind, *TargetAir);
     }));
 }
