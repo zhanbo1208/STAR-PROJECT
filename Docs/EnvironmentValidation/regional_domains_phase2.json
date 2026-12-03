@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "configuration": "terrain-exp3-v1",
+  "time_step_seconds": 15,
+  "basin_independent_ode_max_error_kg": 1.6828395814627584e-06,
+  "cases": [
+    {
+      "rings": 6,
+      "cells": 74,
+      "inlet": 43,
+      "outlet": 31,
+      "terrain_equivalent_m": 1.7471744501677378,
+      "capture": 0.003117805505867184,
+      "road_import_kg": 0.04500562206928834,
+      "road_export_kg": 1.2132572815964253,
+      "basin_import_kg": 0.020828888412099046,
+      "basin_export_kg": 0.017547452598817296,
+      "basin_air_kg": 0.0030558257084398336,
+      "basin_deposit_kg": 0.0002256101048419366,
+      "basin_concentration_kg_m3": 1.768417655347126e-07,
+      "basin_extinction_m_inv": 7.604195917992642e-05,
+      "basin_72m_direct_transmission": 0.9945399395511795,
+      "basin_uniform_medium_5pct_range_m": 39395.77972295071,
+      "combined_rounding_residual_kg": 1.1974928291807671e-18,
+      "max_tick_residual_kg": 3.469446951953614e-18,
+      "parent_sub_ulp_kg": [
+        -1.3810099295019965e-08,
+        -3.132479330081577e-08
+      ],
+      "tick_median_us": 318.3,
+      "tick_p95_us": 471.3,
+      "encoded_bytes": 16064,
+      "final_sha256": "9ec6a3bcac5e793a48590c434cc442928ac7f382dbb83fcc67410a47290f54bd"
+    },
+    {
+      "rings": 11,
+      "cells": 244,
+      "inlet": 122,
+      "outlet": 122,
+      "terrain_equivalent_m": 1.7471744501677378,
+      "capture": 0.003117805505867184,
+      "road_import_kg": 0.04501774789907688,
+      "road_export_kg": 1.213257341686436,
+      "basin_import_kg": 0.020835253560298497,
+      "basin_export_kg": 0.017552272023617654,
+      "basin_air_kg": 0.0030573094678057627,
+      "basin_deposit_kg": 0.0002256720688750842,
+      "basin_concentration_kg_m3": 1.7692763123875942e-07,
+      "basin_extinction_m_inv": 7.607888143266655e-05,
+      "basin_72m_direct_transmission": 0.9945372956675331,
+      "basin_uniform_medium_5pct_range_m": 39376.66034437372,
+      "combined_rounding_residual_kg": -1.3433942543453203e-18,
+      "max_tick_residual_kg": 3.2526065174565133e-18,
+      "parent_sub_ulp_kg": [
+        4.666289904822762e-09
+      ],
+      "tick_median_us": 903.15,
+      "tick_p95_us": 1126.3,
+      "encoded_bytes": 50236,
+      "final_sha256": "07858558b06b32b4cbab2f67525f7ddcc93c4b9539d2c440f2b34ce90dea906c"
+    },
+    {
+      "rings": 12,
+      "cells": 290,
+      "inlet": 157,
+      "outlet": 133,
+      "terrain_equivalent_m": 1.7471744501677378,
+      "capture": 0.003117805505867184,
+      "road_import_kg": 0.04501555988998931,
+      "road_export_kg": 1.2132573308525234,
+      "basin_import_kg": 0.020834098833653784,
+      "basin_export_kg": 0.01755139991838239,
+      "basin_air_kg": 0.0030570380591779145,
+      "basin_deposit_kg": 0.00022566085609348788,
+      "basin_concentration_kg_m3": 1.7691192472094413e-07,
+      "basin_extinction_m_inv": 7.607212763000598e-05,
+      "basin_72m_direct_transmission": 0.9945377792850724,
+      "basin_uniform_medium_5pct_range_m": 39380.15626596397,
+      "combined_rounding_residual_kg": -1.506257514278641e-17,
+      "max_tick_residual_kg": 3.469446951953614e-18,
+      "parent_sub_ulp_kg": [
+        -1.4095134686807273e-08,
+        8.254662635940116e-09
+      ],
+      "tick_median_us": 964.25,
+      "tick_p95_us": 1213.1,
+      "encoded_bytes": 59639,
+      "final_sha256": "aa88142ca548fd2c9d99b66b3d05ef52a79bd9074535c60a58219936ecc5941c"
+    },
+    {
+      "rings": 24,
+      "cells": 1154,
+      "inlet": 601,
+      "outlet": 553,
+      "terrain_equivalent_m": 1.7471744501677378,
+      "capture": 0.003117805505867184,
+      "road_import_kg": 0.04502440068681968,
+      "road_export_kg": 1.2132573746706972,
+      "basin_import_kg": 0.02083873861550174,
+      "basin_export_kg": 0.01755491462370007,
+      "basin_air_kg": 0.00305811794663981,
+      "basin_deposit_kg": 0.00022570604516185808,
+      "basin_concentration_kg_m3": 1.7697441820832234e-07,
+      "basin_extinction_m_inv": 7.60989998295786e-05,
+      "basin_72m_direct_transmission": 0.9945358550568604,
+      "basin_uniform_medium_5pct_range_m": 39366.250282695466,
+      "combined_rounding_residual_kg": -8.409237221222287e-18,
+      "max_tick_residual_kg": 3.5236570605778894e-18,
+      "parent_sub_ulp_kg": [
+        2.8423008024882485e-09,
+        -1.873157836197563e-09
+      ],
+      "tick_median_us": 4622.35,
+      "tick_p95_us": 8089.4,
+      "encoded_bytes": 234075,
+      "final_sha256": "f3e6b7cca25f0e6e0d5fc79709bd918489778e60ee2dafb9a747683cc70ede1a"
+    }
+  ],
+  "coarse_roundoff_ablation": {
+    "uncorrected_residual_kg": 5.977090759935824e-07,
+    "uncorrected_peak_tick_kg": 1.3665418079940187e-07,
+    "compensated_residual_kg": 1.1974928291807671e-18
+  },
+  "scarcity": {
+    "available_kg": 0.001,
+    "requested_kg": [
+      1.301103521426904,
+      0.1903952434560246
+    ],
+    "granted_kg": [
+      0.0008723463619690163,
+      0.00012765363803098368
+    ],
+    "max_error_kg": 2.168404344971009e-19
+  },
+  "terrain_incidence": {
+    "stencil_halfwidth_m": [
+      0.25,
+      1.0,
+      4.0
+    ],
+    "road_east_north_grade": [
+      [
+        0.02898857116699194,
+        0.01552062988281211
+      ],
+      [
+        0.028988590240478507,
+        0.0155206489562989
+      ],
+      [
+        0.028988590240478507,
+        0.014219779968261737
+      ]
+    ],
+    "samples_per_rotation": 96,
+    "mean_flat": 0.31836670738624334,
+    "mean_road": 0.31819473318758085,
+    "max_road_flat_difference": 0.02897509289447074,
+    "max_opposite_synthetic_slope_difference": 0.46418424489857923
+  },
+  "existing_capture_sensitivity": {
+    "profiles": [
+      "exponential",
+      "top_hat",
+      "triangular"
+    ],
+    "scenarios": 18,
+    "min_import_kg": 0.003762068243,
+    "max_import_kg": 0.4445649471,
+    "max_min_ratio": 118.17035693788716
+  },
+  "legacy": {
+    "gain": {
+      "max_state_difference": 0.0,
+      "max_flux_difference_kg": 0.0
+    },
+    "loss": {
+      "max_state_difference": 0.0,
+      "max_flux_difference_kg": 0.0
+    }
+  },
+  "extended": {
+    "completed_ticks": 4096,
+    "elapsed_s": 61440,
+    "local_closure_kg": 5.684341886080802e-14,
+    "combined_exchange_residual_kg": -1.5409435134687045e-17,
+    "peak_tick_residual_kg": 3.5236570605778894e-18,
+    "last_parent_roundoff_kg": [
+      4.486455243337545e-09,
+      4.762832460185589e-09
+    ],
+    "road_import_export_kg": [
+      2.1232959597859558,
+      69.03224783022414
+    ],
+    "basin_import_export_kg": [
+      1.5268740835869161,
+      1.5054150131598987
+    ]
+  },
+  "fresh_process_sha256": "aa88142ca548fd2c9d99b66b3d05ef52a79bd9074535c60a58219936ecc5941c",
+  "rejected_or_recovered": [
+    "schema",
+    "body",
+    "config",
+    "duplicate_domain",
+    "invalid_timestamp",
+    "invalid_parent",
+    "negative_stock",
+    "ledger",
+    "nonfinite",
+    "invalid_roundoff",
+    "wrong_size",
+    "wrong_quantity",
+    "truncation",
+    "checksum",
+    "interrupted_write",
+    "older_slot"
+  ]
+}
