@@ -48,7 +48,7 @@ The default is 32 panels (64 extinction samples on a nonempty segment). The acce
 
 ## Claude's PR #10
 
-The contract below matches the fields in [PR #10](https://github.com/zhanbo1208/STAR-PROJECT/pull/10) at `ec79042`. That branch uses one planet-wide material instance and multiple placed local haze sites. Sample each site at its authored surface position, and update that site's local fog extinction using `RegionalHazeExcessPerM`. Its floor is in datum km. Its [0,.002]/m setting is a presentation clamp. Do not broadcast a camera's local excess, coverage or extinction multiplier to the whole planet.
+[PR #10](https://github.com/zhanbo1208/STAR-PROJECT/pull/10) at `ec79042` uses a single cloud material and individual haze sites. At `AtmosphereVisuals.cpp:325` the site floor is `Dir * (SurveyTerrain::GroundRadius(Dir) + Site.FloorKm * 1.e5)` in body-local centimetres. Its implementation measures `FloorKm` above local terrain, despite the datum wording in the header. Compute that floor before the visibility check and call `Sample(Meridian, Floor, S)` there. Use the successful sample’s `RegionalHazeExcessPerM` for the site's coefficient, applying the site's artistic weight and the configured [0,.002]/m range. The global sky already contains the mean aerosol. A full regional aerosol coefficient added again at each site would count that mean twice.
 
 For the global deck, include `SurveyAtmosphereVisualBridge.h` from PR #10's `AtmosphereVisuals.cpp`. Inside the visual component's normal tick, replace `Advance(Dt)` with:
 
@@ -67,6 +67,19 @@ The subsystem samples wind 5 km above a fixed body-frame anchor (unit direction 
 The bridge sets base, top, east/north wind, cloud texture displacement, absolute evolution phase and area-mean dust-driven cloud coverage/extinction. It scales the supplied authored coefficients each time. Per-position `CoverageProxy`, `CloudDensityMultiplier` and `RegionalHazeExcessPerM` remain available for regional materials. Keep the root adapter in sole control of global Mie scales by disabling #10's Mie setter and restoration while the provider is active.
 
 The root branch does not install the material from #9 or #10. A #10 integration build must cook `/Game/Survey/Atmosphere` and verify the cooked material and noise on Windows.
+
+## Visual-branch integration checks
+
+Read-only merge trials against environment commits `6fd87cb` and `d05d209` returned the same conflicts. [PR #10](https://github.com/zhanbo1208/STAR-PROJECT/pull/10) was at `ec79042`. [PR #9](https://github.com/zhanbo1208/STAR-PROJECT/pull/9) was at `4fd5ff9`.
+
+| Location on the visual revision | Integration action |
+|---|---|
+| #10 `SurveyWorld.cpp` include block | Keep both the environment subsystem and visual component includes. In `AtmosphereVisuals.cpp:229`, feed the authoritative forcing into the existing component's tick. Retain the sign change for `Wind` at line 290. Guard the global Mie setters at lines 307–308 and restoration at lines 185–188 while the subsystem owns them. |
+| #9 `SurveyWorld.cpp:83` and `PlanetProxyComponent.cpp:76` | #9 authors a −0.45 to 8 km Meridian volume. #10 uses the same component for its 3–7 km deck. Resolve the include block and choose the intended visual owner for that geometry. The orbital material's `Optical.A` is a local extinction amplitude multiplied by radius. Its separate `Weather` input carries authored layer opacity and motion. |
+| #9 `SurveyWorld.cpp:313` and `PlanetProxyComponent.cpp:133` | Proxy illumination is initialized once from the star actor. For a time-dependent proxy, map its profile ID to the existing body ID and update the material’s stellar direction from the matching planet at the current time, transformed into the shader’s expected axes. The authored gallery offsets supply placement. |
+| #9 `Config/DefaultGame.ini` | Preserve both cook directories for `/Game/Survey/Volcanic` and `/Game/Survey/Orbit`. When #10 is included, also cook its dynamically loaded `/Game/Survey/Atmosphere/M_MeridianCloud` and its referenced textures. |
+
+Neither visual branch has a material input for a whole-segment transmission. Use `SampleGreenPath` to compare the direct 550 nm beam on a selected body-fixed ray with a matching rendering diagnostic. Its dimensionless result already includes molecular and mineral extinction. Feeding it into `HazeExtinctionPerM`, `CloudExtinctionPerM` or `Optical.A` would change the units or count attenuation twice. Engine fog, cloud scattering and tone mapping also affect final pixel brightness.
 
 ## Engine validation
 
