@@ -1,0 +1,220 @@
+{
+  "schema": "star.phase2.replay-evidence/1",
+  "suite": "full",
+  "exit_code": 0,
+  "parallel_gates": 3,
+  "started_utc": "2026-12-03T01:37:32.053714+00:00",
+  "completed_utc": "2026-12-03T01:40:01.273025+00:00",
+  "platform": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "python": "3.13.5",
+    "node": "v24.19.0",
+    "cxx": {
+      "executable": "g++.exe",
+      "version": "g++.exe (Rev6, Built by MSYS2 project) 16.2.0"
+    }
+  },
+  "provenance": {
+    "local_git_head": "501e34a571500a4502b29bcb23eb30a84d8b4d28",
+    "manifest_files_at_start": 227,
+    "start_input_sha256": "529ffedba41dafc0392564a541bee33a81b490dc2c99881fb5a72b4116f04064",
+    "end_input_sha256": "4cb2afa192555bf2e8b12b2e3a3cfc2dbfd860df322bd88f040d667f2580acbd",
+    "changed_paths": [
+      "Tools/WeatherValidation/Observatory/browser_controls.py"
+    ],
+    "checked_suite_sources_and_fixtures_equal_at_start_and_end": true,
+    "note": "The separate Chromium controls driver was under development. None of the 19 gates invokes it. Git HEAD describes local ancestry; fingerprints cover the materialized source and fixtures."
+  },
+  "selected_gates_passed": 19,
+  "applied": [
+    {
+      "gate": "replay-driver",
+      "entry": "Tools/WeatherValidation/PhaseII/test_runner.py",
+      "seconds": 5.001,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "acceptance-driver",
+      "entry": "Tools/WeatherValidation/WindowsAcceptanceTest.py",
+      "seconds": 1.55,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "atlas-schema",
+      "entry": "Tools/WeatherValidation/Observatory/validate.cjs",
+      "seconds": 0.304,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "atlas-view",
+      "entry": "Tools/WeatherValidation/Observatory/view.test.cjs",
+      "seconds": 0.353,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "atlas-energy",
+      "entry": "Tools/WeatherValidation/Observatory/budgets.test.cjs",
+      "seconds": 0.389,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "atlas-local",
+      "entry": "Tools/WeatherValidation/Observatory/regional.test.cjs",
+      "seconds": 0.295,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "transport-records",
+      "entry": "Tools/WeatherValidation/run_phase2_transport.py",
+      "seconds": 0.431,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "checkpoint",
+      "entry": "Tools/WeatherValidation/Checkpoint/run.py",
+      "seconds": 9.762,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "thin-air",
+      "entry": "Tools/WeatherValidation/ThinAirStress.py",
+      "seconds": 8.406,
+      "status": "PASS",
+      "output_count": 2,
+      "output_manifest_sha256": "3a229edf94c6f62237c905da80b01211c790094ddc77e496ed02c8906b24c81c"
+    },
+    {
+      "gate": "atlas-grid",
+      "entry": "Tools/WeatherValidation/check_atlas_grid.py",
+      "seconds": 6.921,
+      "status": "PASS",
+      "output_count": 0
+    },
+    {
+      "gate": "minerals",
+      "entry": "Tools/WeatherValidation/LayeredMineral/run.py",
+      "seconds": 22.455,
+      "status": "PASS",
+      "output_count": 7,
+      "output_manifest_sha256": "5e18762d488358eb3754f88537335d25680db3719de419f13d0d4927378ff9c1"
+    },
+    {
+      "gate": "regional",
+      "entry": "Tools/WeatherValidation/RegionalDomains/run.py",
+      "seconds": 39.579,
+      "status": "PASS",
+      "output_count": 1,
+      "output_manifest_sha256": "844cbc6d262d227466863840be58784a1b0c7c67ad4017fac7d54a4634c681d6"
+    },
+    {
+      "gate": "explorer",
+      "entry": "Tools/WeatherValidation/Explorer/run.py",
+      "seconds": 20.668,
+      "status": "PASS",
+      "output_count": 4,
+      "output_manifest_sha256": "1fb177db01bb3ec741d1a9443e4e75179c59d23019e84dd241e449612531b674"
+    },
+    {
+      "gate": "regional-native",
+      "entry": "Tools/WeatherValidation/RegionalDomains/native_parity.py",
+      "seconds": 35.082,
+      "status": "PASS",
+      "output_count": 1,
+      "output_manifest_sha256": "8638946d1dd8c9dab970594919c7c3b40590999909595933baf9bbe79958f98f"
+    },
+    {
+      "gate": "atlas-export",
+      "entry": "Tools/WeatherValidation/Observatory/export.py",
+      "seconds": 8.412,
+      "status": "PASS",
+      "output_count": 1,
+      "output_manifest_sha256": "4a02d10b7de3344f3e59568b1ab4b08e3fe56f02a69b77586a9d668c34ae80f1"
+    },
+    {
+      "gate": "cost",
+      "entry": "Tools/WeatherValidation/phase_ii_cost.py",
+      "seconds": 10.089,
+      "status": "PASS",
+      "output_count": 1,
+      "output_manifest_sha256": "6cf54fefc0a30d92ac6cbf695d7e4f74267a786338960ca4f777ad1cbb13b212"
+    },
+    {
+      "gate": "climate",
+      "entry": "Tools/WeatherValidation/PhaseIIClimate.py",
+      "seconds": 20.503,
+      "status": "PASS",
+      "output_count": 4,
+      "output_manifest_sha256": "07cd237f55bf1c1d2f5238edd40d9e8dbe867b2fd50c1d8837c2360412ea444c"
+    },
+    {
+      "gate": "transport",
+      "entry": "Tools/WeatherValidation/run_phase2_transport.py",
+      "seconds": 65.603,
+      "status": "PASS",
+      "output_count": 12,
+      "output_manifest_sha256": "74db07a0bbc07d8fa74aaaa5ed3f2e436b4d6ec72b304d2c1df70defecae6651"
+    },
+    {
+      "gate": "reference-rotation",
+      "entry": "Tools/WeatherValidation/run.py",
+      "seconds": 79.548,
+      "status": "PASS",
+      "output_count": 34,
+      "output_manifest_sha256": "526b44aadfce545b3b902c363cb6d34bfd288f1ed8b4efb81c374c4a6f5ef3b3"
+    }
+  ],
+  "measured": {
+    "energy_panel_tests": 3,
+    "fresh_energy_budget_rows": 699,
+    "paired_layer_particle_restarts": 3,
+    "invalid_layer_particle_archives_rejected": 15,
+    "recovered_archive_tick": 87,
+    "horizontal_layer_cases": 8,
+    "horizontal_layer_max_relative_budget_error": 5.77315973e-15,
+    "horizontal_layer_max_native_normalized_column_difference": 2.99760217e-14
+  },
+  "excluded": [
+    {
+      "gate": "century",
+      "status": "NOT RUN",
+      "reason": "Outside selected gates"
+    },
+    {
+      "gate": "thermal-memory",
+      "status": "NOT RUN",
+      "reason": "Outside selected gates"
+    },
+    {
+      "gate": "native-unreal",
+      "status": "NOT RUN",
+      "reason": "Separate UE 5.8.4 native build, package, gameplay and restart acceptance"
+    },
+    {
+      "gate": "visual-composition",
+      "status": "NOT RUN",
+      "reason": "Requires the pinned PR #10 visual checkout and hydrated binary materials"
+    }
+  ],
+  "negative_controls": {
+    "unavailable_compiler": {
+      "checkpoint": "BLOCKED",
+      "atlas-schema": "PASS",
+      "exit_code": 1
+    },
+    "forced_timeout": {
+      "regional-native": "FAIL",
+      "exit_code": 1
+    },
+    "descendant_process_timeout": "PASS in final replay-driver",
+    "nonzero_exit_and_missing_artifact": "PASS in final replay-driver"
+  }
+}
