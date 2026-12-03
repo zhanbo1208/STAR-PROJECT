@@ -2,7 +2,10 @@
 from math import radians
 from pathlib import Path
 import bpy
+import runpy
 from mathutils import Vector
+
+architecture = runpy.run_path(str(Path(__file__).with_name("ModelFreightArchitecture.py")))
 
 out = Path(__file__).resolve().parents[1] / "ArtSource" / "Freight"
 out.mkdir(exist_ok=True)
@@ -31,38 +34,6 @@ def beam(a, b, w, d, mat):
     v = Vector(b)-Vector(a)
     item = part("Member", (Vector(a)+Vector(b))/2, (w,d,v.length), mat)
     item.rotation_euler = v.to_track_quat('Z','Y').to_euler()
-
-
-def cabin():
-    part("Skid", (0,0,.6), (12,6.7,1.2), "Steel")
-    part("Pressure housing", (0,0,3.15), (11.8,6.4,5.1), "Oxide")
-    part("Roof", (0,0,5.65), (12.4,6.9,.36), "Titanium")
-    for x in (-5.5,-2.75,0,2.75,5.5):
-        for y in (-3.22,3.22):
-            part("Portal rib",(x,y,3.05),(.29,.24,5.1),"Graphite")
-        part("Roof seam",(x,0,5.95),(.19,6.65,.2),"Graphite")
-    for x in (-3.9,-1.3,1.3,3.9):
-        part("Observation glass",(x,-3.26,3.6),(2.1,.12,1.05),"SolarRibbon")
-        part("Sheltered sill",(x,-3.42,3),(2.25,.46,.15),"Titanium")
-    for x in (-3,3):
-        part("Air handling unit",(x,1,6.25),(3.4,2.3,.85),"Graphite")
-        for j in range(8):
-            part("Louvre",(x-1.42+j*.41,1,6.71),(.18,2,.12),"Titanium")
-    part("Personnel hatch",(6.05,0,2.1),(.3,2.5,3),"Steel")
-    part("Canopy",(6.8,0,4), (2.2,3.4,.26),"Oxide")
-    for j in range(5):
-        part("Stair",(7.8-j*.32,0,.1+j*.12),(.34,2.4,.2),"Titanium")
-
-
-def container():
-    part("Container",(0,0,1.3),(6.05,2.44,2.55),"Oxide")
-    for side in (-1,1):
-        for i in range(13):
-            part("Corrugation",(-2.84+i*.47,side*1.23,1.31),(.12,.08,2.23),"Oxide")
-        for z in (.12,2.51):
-            part("Handling rail",(0,side*1.24,z),(6.13,.14,.16),"Titanium")
-        for y in (-1.14,-.33,.33,1.14):
-            part("Locking rod",(side*3.045,y,1.3),(.09,.08,2.46),"Graphite")
 
 
 def derrick():
@@ -123,7 +94,7 @@ def silo():
         part("Ladder rung",(3.83,0,1+j*.66),(.35,.88,.12),"Steel")
 
 
-for label, build in (("FieldCabin",cabin),("ISOBox",container),("Drill",derrick),
+for label, build in (("Drill",derrick),
                      ("Belt",conveyor),("Gantry",gantry),("Silo",silo)):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     build()
@@ -132,5 +103,22 @@ for label, build in (("FieldCabin",cabin),("ISOBox",container),("Drill",derrick)
     asset = bpy.context.object
     asset.name = "SM_"+label
     bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    mesh = asset.data
+    uv = mesh.uv_layers.active
+    roles = {"Oxide":"Clay","Graphite":"Frame","Steel":"Shell","Titanium":"Pipe","SolarRibbon":"Glass"}
+    for face in mesh.polygons:
+        finish = roles[mesh.materials[face.material_index].name]
+        normal = face.normal
+        right = Vector((-normal.y,normal.x,0)).normalized() if abs(normal.z)<.995 else Vector((1,0,0))
+        up = normal.cross(right).normalized()
+        coordinates = [(mesh.vertices[i].co.dot(right),mesh.vertices[i].co.dot(up)) for i in face.vertices]
+        for loop,pair in zip(face.loop_indices,architecture["Kit"].tile(coordinates,finish)):
+            uv.data[loop].uv = pair
+        face.material_index = 0
+    mesh.materials.clear()
+    mesh.materials.append(bpy.data.materials.new("FreightFinish"))
     bpy.ops.export_scene.fbx(filepath=str(out/(asset.name+".fbx")), bake_anim=False,
                              axis_forward="-Y", axis_up="Z", mesh_smooth_type="FACE")
+
+# Architecture has its own atlas and metre-scale mesh builder.
+architecture["build_architecture"]()

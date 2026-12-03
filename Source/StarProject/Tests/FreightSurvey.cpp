@@ -5,6 +5,8 @@
 #include "../SurveyTerrain.h"
 #include "Camera/CameraActor.h"
 #include "Engine/Engine.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
@@ -49,6 +51,30 @@ bool FFreightAudit::RunTest(const FString&)
         Check(Nearest>=Config.SeparationKm,TEXT("Minimum separation"));
         Network->Stream(S.Pad(),S.Pad());
         Check(Network->LoadedTier(I)==3,TEXT("Touchdown detail ready"));
+        if(S.Hub()){
+            for(double Lane:{-7.1,7.1}){
+                FHitResult Hit;
+                Check(!World->SweepSingleByChannel(Hit,S.At(Lane,72.,1.6),S.At(Lane,144.,1.6),S.Frame.GetRotation(),
+                    ECC_GameTraceChannel1,FCollisionShape::MakeCapsule(35.,84.)),TEXT("Refinery gate pedestrian lane"));
+                const bool Overhead=World->LineTraceSingleByChannel(Hit,S.At(Lane,82.,12.),S.At(Lane,82.,5.),ECC_GameTraceChannel1);
+                const auto* Lintel=Cast<UStaticMeshComponent>(Hit.GetComponent());
+                Check(Overhead && Lintel && Lintel->GetStaticMesh() && Lintel->GetStaticMesh()->GetFName()==TEXT("SM_RefineryGate"),
+                      TEXT("Signed gate lintel above open lane"));
+            }
+        }else{
+            const bool Medium=S.Scale==EFreightScale::Medium;
+            const double X=Medium?-15.:-7.,Y=Medium?42.:31.;
+            const FVector Base=S.At(X,Y);
+            for(double Offset:{-11.5,-9.,-7.,-6.1}){
+                const FVector Axis=FVector::VectorPlaneProject(S.Frame.GetUnitAxis(EAxis::Y),Base.GetSafeNormal()).GetSafeNormal();
+                const FVector Spot=Base+Axis*Offset*100.;
+                FHitResult Hit;
+                const bool Found=World->LineTraceSingleByChannel(Hit,Spot+S.Up*220.,Spot-S.Up*30.,ECC_GameTraceChannel1);
+                const auto* Mesh=Cast<UStaticMeshComponent>(Hit.GetComponent());
+                Check(Found && Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetFName()==TEXT("SM_FieldCabin") &&
+                      Hit.ImpactNormal.Dot(S.Up)>.95,TEXT("Personnel ramp tread and threshold support"));
+            }
+        }
         const auto Pads=S.Berths();
         for(int J=0;J<Pads.Num();++J)
         {
@@ -77,6 +103,8 @@ bool FFreightAudit::RunTest(const FString&)
     Manifest+=TEXT("\n]\n");
     TestTrue(TEXT("Manifest exported"),FFileHelper::SaveStringToFile(Manifest,*(Evidence()/TEXT("stations.json")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     AddInfo(FString::Printf(TEXT("Checked %d footprints, %d live berths, %d skid traces, %d full-hull sweeps; queried %d rock bounds."),Sites.Num(),Berths,4*Berths,Berths,Ground.Rocks.Num()));
+    AddInfo(FString::Printf(TEXT("Checked %d personnel ramp tread contacts and %d open pedestrian lanes beneath the signed refinery gateway."),
+        4*(Counts[1]+Counts[2]),2*Counts[0]));
     Network->Stream(P->GetActorLocation(),P->ShipPosition());
     return true;
 }
@@ -99,8 +127,9 @@ bool FFreightViews::RunTest(const FString&)
     for(int I:{N->ByCode(TEXT("RF-01")),N->ByCode(TEXT("R01-D1-S001")),N->ByCode(TEXT("R01-D1-M001")),Polar,Seam,Steep})
     {
         if(!Sites.IsValidIndex(I))continue;
-        const auto S=Sites[I];const double Size=S.Hub()?1450.:S.Scale==EFreightScale::Medium?88.:55.;
-        for(int View:{0,1,2}){
+        const auto S=Sites[I];const double Size=S.Hub()?1450.:S.Scale==EFreightScale::Medium?116.:61.;
+        for(int View:{0,1,2,3}){
+            if(View==3 && S.Region!=0)continue;
             After(.25,[=]{
                 const bool Air=View==0;
                 FVector Eye=Air?S.At(-Size*.63,-Size*1.32,Size*.94):S.At(S.Hub()?-27.:-13.,S.Hub()?-35.:-17.,2.);
@@ -109,10 +138,17 @@ bool FFreightViews::RunTest(const FString&)
                     Eye=S.Hub()?S.At(-1146.,56.,2.):S.Scale==EFreightScale::Medium?S.At(-54.,-75.,2.):S.At(18.,-29.,2.);
                     Aim=S.Hub()?S.At(-1094.,125.,13.):S.Scale==EFreightScale::Medium?S.At(-36.,-31.,6.):S.At(37.,1.,4.);
                 }
+                if(View==3){
+                    const bool Medium=S.Scale==EFreightScale::Medium;
+                    const double CX=Medium?-15.:-7.,CY=Medium?42.:31.;
+                    Eye=S.Hub()?S.At(2.,42.,2.05):S.At(CX-13.6,CY-18.7,2.05);
+                    Aim=S.Hub()?S.At(0.,97.,12.6):S.At(CX,CY-1.7,3.53);
+                }
                 P->SetActorLocation(Air?S.At(0,0,2.):Eye);N->Stream(P->GetActorLocation(),P->ShipPosition());
                 Camera->SetActorLocationAndRotation(Eye,FRotationMatrix::MakeFromXZ(Aim-Eye,S.Up).Rotator());PC->SetViewTarget(Camera);
             });
-            After(1.5,[=]{FScreenshotRequest::RequestScreenshot(Evidence()/(S.Code+(View==0?TEXT("-air.png"):View==1?TEXT("-ground.png"):TEXT("-berth.png"))),false,false);});
+            After(1.5,[=]{FScreenshotRequest::RequestScreenshot(Evidence()/(S.Code+(View==0?TEXT("-air.png"):View==1?TEXT("-ground.png"):
+                View==2?TEXT("-berth.png"):TEXT("-entry.png"))),false,false);});
         }
         AddInfo(TEXT("Rendered and visited ")+S.Code+FString::Printf(TEXT(" latitude %.3f, max slope %.3f, seam delta %.6f"),
             FMath::RadiansToDegrees(FMath::Asin(S.Up.Z)),S.MaxGrade,Edge(S.Up)));

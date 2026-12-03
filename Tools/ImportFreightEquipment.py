@@ -23,9 +23,64 @@ if not oxide:
     edit.connect_material_property(mix,"",u.MaterialProperty.MP_BASE_COLOR)
     constant(u.MaterialProperty.MP_ROUGHNESS,.56)
     constant(u.MaterialProperty.MP_METALLIC,.29)
-oxide.set_editor_property("used_with_instanced_static_meshes",True)
-edit.recompile_material(oxide)
-u.EditorAssetLibrary.save_loaded_asset(oxide,False)
+if not oxide.get_editor_property("used_with_instanced_static_meshes"):
+    oxide.set_editor_property("used_with_instanced_static_meshes",True)
+    edit.recompile_material(oxide)
+    u.EditorAssetLibrary.save_loaded_asset(oxide,False)
+# All new architecture shares one instancing-compatible draw section per LOD.
+def import_sheet(kind, compression, srgb):
+    name = "T_Freight_" + kind
+    task = u.AssetImportTask()
+    task.filename, task.destination_path = str(source/(name+".png")), folder
+    task.automated = task.replace_existing = True
+    tools.import_asset_tasks([task])
+    tex = u.load_asset(folder+"/"+name)
+    assert tex, name
+    tex.set_editor_property("compression_settings",compression)
+    tex.set_editor_property("srgb",srgb)
+    u.EditorAssetLibrary.save_loaded_asset(tex,False)
+    return tex
+
+sheets = [import_sheet("Color",u.TextureCompressionSettings.TC_DEFAULT,True),
+          import_sheet("Normal",u.TextureCompressionSettings.TC_NORMALMAP,False),
+          import_sheet("Masks",u.TextureCompressionSettings.TC_MASKS,False)]
+finish_path = folder+"/M_FreightFinish"
+finish = (u.load_asset(finish_path) if u.EditorAssetLibrary.does_asset_exist(finish_path)
+          else tools.create_asset("M_FreightFinish",folder,u.Material,u.MaterialFactoryNew()))
+def expression(cls,x,y,existing=None):
+    return existing if isinstance(existing,cls) else edit.create_material_expression(finish,cls,x,y)
+
+def prop_node(name):
+    return edit.get_material_property_input_node(finish,getattr(u.MaterialProperty,"MP_"+name))
+
+def connected(parent,cls):
+    return next((n for n in edit.get_inputs_for_material_expression(finish,parent) if isinstance(n,cls)),None)
+samples = []
+for i,(tex,sampler) in enumerate(zip(sheets,(u.MaterialSamplerType.SAMPLERTYPE_COLOR,
+        u.MaterialSamplerType.SAMPLERTYPE_NORMAL,u.MaterialSamplerType.SAMPLERTYPE_MASKS))):
+    node=expression(u.MaterialExpressionTextureSample,-650,280*i,prop_node(("BASE_COLOR","NORMAL","ROUGHNESS")[i]))
+    node.set_editor_property("texture",tex)
+    node.set_editor_property("sampler_type",sampler)
+    samples.append(node)
+color, normal, masks = samples
+for node, channel, prop in ((color,"RGB","BASE_COLOR"),(normal,"RGB","NORMAL"),
+                            (masks,"R","AMBIENT_OCCLUSION"),(masks,"G","ROUGHNESS"),(masks,"B","METALLIC")):
+    assert edit.connect_material_property(node,channel,getattr(u.MaterialProperty,"MP_"+prop))
+glow=expression(u.MaterialExpressionMultiply,-250,210,prop_node("EMISSIVE_COLOR"))
+edit.connect_material_expressions(color,"RGB",glow,"A")
+# SurveySystem's star is the only directional source. Match the low ambient
+# response of the civic materials while preserving contact darkening from the atlas.
+lit=expression(u.MaterialExpressionAdd,-370,515,connected(glow,u.MaterialExpressionAdd))
+ambient=expression(u.MaterialExpressionMultiply,-580,740,connected(lit,u.MaterialExpressionMultiply))
+ambient.set_editor_property("const_b",.36)
+edit.connect_material_expressions(masks,"R",ambient,"A")
+edit.connect_material_expressions(ambient,"",lit,"A")
+edit.connect_material_expressions(masks,"A",lit,"B")
+edit.connect_material_expressions(lit,"",glow,"B")
+edit.connect_material_property(glow,"",u.MaterialProperty.MP_EMISSIVE_COLOR)
+finish.set_editor_property("used_with_instanced_static_meshes",True)
+edit.recompile_material(finish)
+assert u.EditorAssetLibrary.save_loaded_asset(finish,False)
 mesh_editor = u.get_editor_subsystem(u.StaticMeshEditorSubsystem)
 u.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 for path in sorted(source.glob("*.fbx")):
@@ -34,6 +89,7 @@ for path in sorted(source.glob("*.fbx")):
     task.automated = task.replace_existing = True
     options = u.FbxImportUI()
     options.import_materials = options.import_textures = False
+    options.reset_to_fbx_on_material_conflict = True
     options.static_mesh_import_data.generate_lightmap_u_vs = True
     task.options = options
     tools.import_asset_tasks([task])
@@ -42,7 +98,7 @@ for path in sorted(source.glob("*.fbx")):
     for i, slot in enumerate(mesh.get_editor_property("static_materials")):
         name = str(slot.get_editor_property("imported_material_slot_name"))
         prefix = "/Game/Survey/Port/Transit/" if name in ("Graphite","Titanium") else "/Game/Survey/Port/"
-        mat = oxide if name == "Oxide" else u.load_asset(prefix+"M_"+name)
+        mat = finish if name == "FreightFinish" else oxide if name == "Oxide" else u.load_asset(prefix+"M_"+name)
         assert mat, name
         mesh.set_material(i,mat)
     # The crane portal, equipment legs and door recesses remain open to pedestrians.
@@ -56,5 +112,7 @@ for path in sorted(source.glob("*.fbx")):
     reduction.reduction_settings=levels
     reduction.auto_compute_lod_screen_size=False
     mesh_editor.set_lods(mesh,reduction)
+    assert mesh_editor.get_lod_count(mesh)==3, path.stem
+    print("FREIGHT_SECTIONS",path.stem,[mesh.get_num_sections(i) for i in range(3)],mesh.get_bounds().origin)
     assert u.EditorAssetLibrary.save_loaded_asset(mesh,False)
     print("FREIGHT_MESH",path.stem,mesh.get_bounds().box_extent)

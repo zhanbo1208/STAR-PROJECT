@@ -9,7 +9,7 @@
 
 ASurveyFreight::ASurveyFreight()
 {
-    for(const TCHAR* Name:{TEXT("Cube"),TEXT("Cylinder"),TEXT("FieldCabin"),TEXT("ISOBox"),TEXT("Drill"),TEXT("Silo"),TEXT("Belt"),TEXT("Gantry"),TEXT("BasaltBlock"),TEXT("BrokenSlab"),TEXT("Talus")})
+    for(const TCHAR* Name:{TEXT("Cube"),TEXT("Cylinder"),TEXT("FieldCabin"),TEXT("ISOBox"),TEXT("Drill"),TEXT("Silo"),TEXT("Belt"),TEXT("Gantry"),TEXT("ServiceRoad"),TEXT("ServicePod"),TEXT("Manifold"),TEXT("GrateRun"),TEXT("BerthPanels"),TEXT("RefineryGate"),TEXT("TransferHall"),TEXT("BasaltBlock"),TEXT("BrokenSlab"),TEXT("Talus")})
     {
         const FString N=Name;
         const FString Path=N==TEXT("Cube") || N==TEXT("Cylinder")?TEXT("/Engine/BasicShapes/")+N:
@@ -111,19 +111,25 @@ void ASurveyFreight::Build(int Index,int Tier)
             for(double X:{-1100.,1100.})
             {
                 // Warehouses and portal cranes identify the berth groups from orbit.
-                Slab(TEXT("ZincCladding"),X,Y+270.,390.,164.,34.);
-                Slab(TEXT("Oxide"),X,Y+270.,395.,169.,2.,34.);
+                for(int Bay=-2;Bay<=2;++Bay)
+                    Kit(TEXT("TransferHall"),X+Bay*78.,Y+270.,0.,90.,{1.84,1.047,1.14});
                 Kit(TEXT("Gantry"),X,Y+105.,0,0,FVector(2.4,2.4,2.1));
-                if(Tier>=2)for(int Door=-3;Door<=3;++Door)
-                {
-                    Form(TEXT("Cube"),TEXT("Steel"),X+Door*46.,Y+187.,12.,{28.,3.,24.});
-                    Form(TEXT("Cube"),TEXT("AmberLight"),X+Door*46.,Y+184.,23.,{22.,1.,.65},0,false);
-                }
+
             }
         }
         for(double X:{-1440.,1440.})for(double Y:{-1290.,1290.})Mast(X,Y,83.);
-        Kit(TEXT("FieldCabin"),50.,48.,0,0,{3.8,2.4,2.8});
-        Mast(60.,70.,63.);
+        Kit(TEXT("RefineryGate"),0.,92.,0.,90.);
+        Kit(TEXT("FieldCabin"),53.,49.,0.,90.);
+        if(Tier>=2){
+            Slab(TEXT("Asphalt"),0.,66.,34.,72.,.18);
+            for(int Segment=0;Segment<6;++Segment){
+                const double Y=36.+Segment*12.;
+                const FVector Along=(S.At(0,Y+6.)-S.At(0,Y-6.)).GetSafeNormal();
+                const FVector Across=(S.At(-8.,Y)-S.At(8.,Y)).GetSafeNormal();
+                Instance(TEXT("ServiceRoad"),NAME_None,S.At(0,Y,.22),
+                    FRotationMatrix::MakeFromXY(Along,Across).ToQuat(),{1.,1.97,1.},false);
+            }
+        }
         if(Tier>=2)
         {
             for(double Y:{-810.,0.,810.}){
@@ -147,7 +153,7 @@ void ASurveyFreight::Build(int Index,int Tier)
                     if(Tier==3){
                         for(int File=0;File<3;++File)for(int L=0;L<2+(Stack+Lane+File+S.Variant)%3;++L)
                             Kit(TEXT("ISOBox"),CX+File*6.5,CY+(Stack%2)*2.8,.2+L*2.62);
-                    }else Form(TEXT("Cube"),TEXT("Oxide"),CX,CY,4.,{6.1,2.5,8.});
+                    }else Form(TEXT("Cube"),TEXT("ZincCladding"),CX,CY,4.,{6.1,2.5,8.});
                 }
                 Kit(TEXT("Gantry"),X-220.,Y,0,90.,FVector(1.65));
             }
@@ -158,8 +164,14 @@ void ASurveyFreight::Build(int Index,int Tier)
         const bool M=S.Scale==EFreightScale::Medium;
         const double F=S.FaceX(),Side=S.Variant%2?1.:-1.;
         const bool Rubble=S.Commodity.Contains(TEXT("aggregate")),Slabs=S.Commodity.Contains(TEXT("slab")) || S.Commodity.Contains(TEXT("ejecta"));
-        Kit(TEXT("FieldCabin"),M?-15.:4.,M?41.:26.,0,S.Variant%3*90.);
-        Mast(M?6.:15.,M?42.:24.,M?23.:12.);
+        const double CabinX=M?-15.:-7., CabinY=M?42.:31.;
+        Kit(TEXT("FieldCabin"),CabinX,CabinY,0.,90.);
+        Kit(TEXT("ServicePod"),CabinX+8.9,CabinY+1.2,0.,0.);
+        if(M){
+            Kit(TEXT("FieldCabin"),6.,47.,0.,180.);
+            Kit(TEXT("ServicePod"),21.,48.,0.,90.);
+        }
+        Mast(M?18.:13.,M?42.:29.,M?13.:8.);
         Kit(Rubble || Slabs?TEXT("Belt"):TEXT("Drill"),F-6.,-3.,0,Slabs?25.:0.);
         if(M){
             for(int I=0;I<2+S.Variant%2;++I)Kit(TEXT("Silo"),42.+I*10.,28.);
@@ -168,6 +180,25 @@ void ASurveyFreight::Build(int Index,int Tier)
         }
         if(Tier>=2)
         {
+            // Short grating modules follow the actual ground from the ramp to the drill side.
+            auto Walkway=[&](FVector2D From,FVector2D To,double Lift){
+                const FVector2D Delta=To-From;
+                const double Length=Delta.Size();
+                const int Count=FMath::Max(1,FMath::RoundToInt(Length/4.));
+                const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(Delta.Y,Delta.X));
+                for(int J=0;J<Count;++J){
+                    const FVector2D Where=From+Delta*((J+.5)/Count);
+                    Kit(TEXT("GrateRun"),Where.X,Where.Y,Lift,Yaw,{Length/(4.*Count),1.,1.});
+                }
+            };
+            const double SpineY=M?27.:16.6;
+            Walkway({CabinX,CabinY-12.},{CabinX,SpineY},.19);
+            Walkway({CabinX,SpineY},{CabinX,13.},.19);
+            Walkway({CabinX,SpineY},{F-8.,SpineY},.19);
+            Walkway({F-8.,SpineY},{F-8.,4.},.18);
+            if(M)Walkway({18.,SpineY},{18.,47.},.19);
+            for(int J=0;J<(M?6:3);++J)
+                Kit(TEXT("Manifold"),F-14.+(J%3)*7.3,SpineY+5.4+(J/3)*7.2,0.,45.+S.Variant*15.);
             Slab(TEXT("Asphalt"),M?44.:30.,-3.,M?63.:29.,10.,.15);
             Slab(TEXT("Steel"),M?35.:24.,M?5.:-9.,3.8,M?49.:18.,.12);
             Slab(TEXT("Asphalt"),M?-14.:4.,M?30.:21.,M?60.:19.,M?23.:16.,.12);
@@ -229,6 +260,7 @@ void ASurveyFreight::Build(int Index,int Tier)
             Instance(TEXT("Cube"),Mat,P+Q.RotateVector(Local*100.),Q,Size,Solid);
         };
         OnDeck(TEXT("Asphalt"),{0,0,-1.},{W,D,2.},true);
+        if(Tier>=2)Instance(TEXT("BerthPanels"),NAME_None,P+U*.8,Q,{W/36.,D/26.,1.},false);
         const TCHAR* Stripe=S.District%3==1?TEXT("Oxide"):S.District%3==2?TEXT("Bronze"):TEXT("Paint");
         OnDeck(Stripe,{W*.5-1.,0,.026},{.5,D-3.,.05},false);
         if(Tier>=2)for(double Side:{-1.,1.})

@@ -22,7 +22,11 @@
 
 配置入口为 [DefaultGame.ini](../Config/DefaultGame.ini) 的 `[MeridianFreight]` 段。`Hubs`、`Small`、`Medium` 控制数量，`Seed` 控制候选序列，`SeparationKm` 指定站点间隔下限，`RegionSpacingKm` 指定货运站间隔下限。过大的间隔可能耗尽可用候选，游戏日志会记录实际数量。
 
-可编辑模型在 [ArtSource/Freight](../ArtSource/Freight)，已导入的网格、LOD 和涂层在 [Content/Survey/Freight](../Content/Survey/Freight)。[Blender 建模脚本](../Tools/ModelFreightEquipment.py) 与 [UE 导入脚本](../Tools/ImportFreightEquipment.py) 可重建六种设备模块。
+小矿站和中矿站的橙色分节作业舱架在独立千斤顶上。舱门前的长坡道接到黑钢格栅栈道，沿栈道可到采集歧管和矿面。货运站主泊位后方设有双塔处理楼，可从标有 REFINERY 和 SECURITY 的门洞通过。六组外围转运仓配有卷帘装卸口和门架。
+
+模型源文件在 [ArtSource/Freight](../ArtSource/Freight)，已导入的网格、三级 LOD 和表面材质在 [Content/Survey/Freight](../Content/Survey/Freight)。使用带 Pillow 和 NumPy 的 Python 运行 [材质图集生成脚本](../Tools/FreightFinishAtlas.py)，再用 Blender 运行 [设备建模脚本](../Tools/ModelFreightEquipment.py)。该脚本同时调用[建筑建模脚本](../Tools/ModelFreightArchitecture.py)。最后用完整 UE Editor 运行 [资产导入脚本](../Tools/ImportFreightEquipment.py)。图集中的颜色、切线空间法线和遮蔽／粗糙度／金属度／发光遮罩供 13 种网格共用。
+
+用 Blender 后台运行 [资产库脚本](../Tools/FreightBlenderLibrary.py)，在 `--` 后传入输出的 `.blend` 路径，即可把 13 个模型和三张贴图打入同一份可编辑文件。
 
 从仓库根目录运行以下 PowerShell 命令。验收驱动使用独立测试存档。显存采样通过 DirectX 的本地显存段获取游戏进程用量。安装 nvidia-smi 的机器还会记录整卡用量。
 
