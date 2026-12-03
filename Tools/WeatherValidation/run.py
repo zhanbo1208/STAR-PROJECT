@@ -56,6 +56,8 @@ def main():
                         help="Also sweep the supported dust diffusivity range with 50% active sources")
     parser.add_argument("--aerosol-residence", action="store_true",
                         help="Also sweep particle residence time with 50% active sources")
+    parser.add_argument("--particle-residence", action="store_true",
+                        help="Also invert quiet-air residence into particle-size bounds")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -116,6 +118,11 @@ def main():
             body_order = {"Meridian": 0, "Ferrum": 1, "Rime": 2}
             rows.sort(key=lambda row: (body_order[row.split(",", 1)[0]], float(row.split(",")[3])))
             (dest / "aerosol_residence.csv").write_text(base[0] + "\n" + "\n".join(rows) + "\n")
+        if args.particle_residence:
+            particle = Path(temp) / "ParticleResidence"
+            run(cxx, *flags, HERE / "ParticleResidence.cpp",
+                SOURCE / "SurveyAtmosphereModel.cpp", "-o", particle)
+            (dest / "particle_residence.csv").write_text(run(particle))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
         for probe, report in (
             ("RedbankPlume", "redbank_plume.csv"),

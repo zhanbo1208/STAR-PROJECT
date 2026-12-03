@@ -377,3 +377,33 @@ remain unchanged.
 
 [Method and decision boundary](EnvironmentValidation/AerosolResidence.md) ·
 [21-row century output](EnvironmentValidation/aerosol_residence.csv)
+
+### Particle-size feasibility after 43e359c
+
+The next checkpoint connected the numerical residence sweep to the unchanged authored
+planetary columns without changing gameplay. A quiet-air spherical settling calculation
+used the production pressure, temperature, density, gravity and optical dust height at
+the equal-area reference latitude. Particle density spanned 1,000–5,000 kg/m³ and the
+uncalibrated fictional-mixture viscosity was bracketed at 1.0e-5–2.0e-5 Pa s. The driver
+inverted 2-day, 1-year and 10-year residence under both the Davies and Allen–Raabe slip
+corrections.
+
+The ten-year Davies envelope was 0.287–1.026 µm on Meridian, 0.0109–0.0539 µm on Ferrum
+and 0.275–1.042 µm on Rime. The same assumptions mapped the authored two-day law to
+16.66–52.83, 4.527–14.824 and 18.39–58.36 µm respectively. Ferrum's ten-year Knudsen
+number reached 14.1–138, so its ultrafine result depends on the slip/free-molecule
+extrapolation and remains an order-of-magnitude constraint rather than calibration.
+
+All 72 inversions stayed below particle Reynolds number 0.03684 and reproduced target
+residence within 6.74e-16 relative. The two published slip fits differed in inferred
+diameter by at most 1.448%. Cinder's hypothetical ten-year range was only 0.584–2.919 nm,
+near molecular-cluster scale; moreover its evolving authored haze needs a sink, so the
+localized source premise does not apply there.
+
+This evidence rejects a universal ten-year gameplay constant. A production candidate
+needs world-specific size/composition classes, optical efficiency, vertical mixing and
+source/sink constraints before conservative multi-class transport or save schema changes
+are justified. Defaults and Claude-owned assets remain unchanged.
+
+[Method, sources and limits](EnvironmentValidation/ParticleResidence.md) ·
+[72-row inversion output](EnvironmentValidation/particle_residence.csv)
