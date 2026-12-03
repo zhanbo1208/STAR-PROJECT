@@ -1,0 +1,30 @@
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" StarProjectEditor Win64 Development -Project=<project>\StarProject.uproject -WaitMutex -UBARootDir=<evidence>\uba -Log=<evidence>\final-editor-ubt.log
+Log file: <evidence>\final-editor-ubt.log
+Determining max actions to execute in parallel (14 physical cores, 18 logical cores)
+  Executing up to 14 processes, one per physical core
+  Requested 1.5 GB memory per action, 15.52 GB available: limiting max parallel actions to 10
+Using 'git status' to determine working set for adaptive non-unity build (<project>).
+Invalidating makefile for StarProjectEditor (source file added)
+Building StarProjectEditor...
+===== Toolchain Information =====
+Using ISPC compiler (<UE_5.8>\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35230 toolchain (<VS2022>\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (<WindowsSDK>).
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 7 action(s)
+  CPU 14 physical cores, 18 logical cores
+  Memory 15.52 GB physical, 17.02 GB/37.52 GB committed
+  UBA Storage capacity 40 GB
+[1/7] Compile [x64] SurveyExplorerQuery.cpp
+[2/7] Compile [x64] RegionalExchange.cpp
+[3/7] Compile [x64] ExplorerEphemeris.cpp
+[4/7] Compile [x64] SurveyWeather.cpp
+[5/7] Link [x64] UnrealEditor-StarProject.lib
+[6/7] Link [x64] UnrealEditor-StarProject.dll
+[7/7] WriteMetadata StarProjectEditor.target [NoUba]
+Some action result store tasks did not succeed
+Total time in Unreal Build Accelerator local executor: 10.59 seconds
+Output binary: <UE_5.8>\Engine\Binaries\Win64\UnrealEditor.exe
+Result: Succeeded
+Total execution time: 16.64 seconds

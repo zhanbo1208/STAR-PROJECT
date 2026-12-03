@@ -1,0 +1,100 @@
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" StarProject Win64 Development -Project=<project>\StarProject.uproject -WaitMutex -UBARootDir=<evidence>\uba -Log=<evidence>\game-ubt.log
+Log file: <evidence>\game-ubt.log
+Determining max actions to execute in parallel (14 physical cores, 18 logical cores)
+  Executing up to 14 processes, one per physical core
+  Requested 1.5 GB memory per action, 15.52 GB available: limiting max parallel actions to 10
+Using 'git status' to determine working set for adaptive non-unity build (<project>).
+Creating makefile for StarProject (no existing makefile)
+UHT compiled-in object format Default
+UHT processed StarProject in 9.8287211 seconds (26 generated files written)
+Building StarProject...
+===== Toolchain Information =====
+Using ISPC compiler (<UE_5.8>\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35230 toolchain (<VS2022>\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (<WindowsSDK>).
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 75 action(s)
+  CPU 14 physical cores, 18 logical cores
+  Memory 15.52 GB physical, 17.54 GB/37.52 GB committed
+  UBA Storage capacity 40 GB
+[1/75] Copy D3D12Core.dll
+[2/75] Copy tbb12.dll
+[3/75] Copy tbbmalloc.dll
+[4/75] Copy d3d12SDKLayers.dll
+[5/75] Copy StarProject-Default.rc2
+[6/75] Copy DirectML.dll
+[7/75] Compile Resource [x64] StarProject-Default.rc2
+[8/75] Compile [x64] SharedPCH.Engine.Project.ValApi.ValExpApi.Cpp20.cpp
+[9/75] Compile [x64] AtmosphereColumn.cpp
+[10/75] Compile [x64] CityMaterialSurvey.cpp
+[11/75] Compile [x64] CivicJoinery.cpp
+[12/75] Compile [x64] BasinTraverse.cpp
+[13/75] Compile [x64] CockpitProjection.cpp
+[14/75] Compile [x64] CoordinateFrames.cpp
+[15/75] Compile [x64] DeveloperMenuActions.cpp
+[16/75] Compile [x64] DeveloperMenu.cpp
+[17/75] Compile [x64] EnvironmentCheckpoint.cpp
+[18/75] Compile [x64] DockArrival.cpp
+[19/75] Compile [x64] ExplorerEphemeris.cpp
+[20/75] Compile [x64] ExpressVisit.cpp
+[21/75] Compile [x64] GeologyTraverse.cpp
+[22/75] Compile [x64] InteriorTransit.cpp
+[23/75] Compile [x64] MaterialPass.cpp
+[24/75] Compile [x64] MeridianOrbit.cpp
+[25/75] Compile [x64] IndoorCity.cpp
+[26/75] Compile [x64] MeridianPort.cpp
+[27/75] Compile [x64] MeridianStationMesh.cpp
+[28/75] Compile [x64] MeridianTransit.cpp
+[29/75] Compile [x64] MetroPlatformRide.cpp
+[30/75] Compile [x64] MeridianTransitSurvey.cpp
+[31/75] Compile [x64] MetroService.cpp
+[32/75] Compile [x64] Module.StarProject.gen.cpp
+[33/75] Compile [x64] NavigationBook.cpp
+[34/75] Compile [x64] NavigationJourney.cpp
+[35/75] Compile [x64] MouseFlight.cpp
+[36/75] Compile [x64] PlanetEnvironment.cpp
+[37/75] Compile [x64] PlanetEnvironmentSubsystem.cpp
+[38/75] Compile [x64] QuarryBasaltOutcrop.cpp
+[39/75] Compile [x64] CityInteriors.cpp
+[40/75] Compile [x64] StarProject.cpp
+[41/75] Compile [x64] QuantumTrip.cpp
+[42/75] Compile [x64] RockLanding.cpp
+[43/75] Compile [x64] SettlementVisit.cpp
+[44/75] Compile [x64] SurveyAtmosphereModel.cpp
+[45/75] Compile [x64] SurfaceFlight.cpp
+[46/75] Compile [x64] SurveyAtmosphereVisual.cpp
+[47/75] Compile [x64] StationObservation.cpp
+[48/75] Compile [x64] StationPassages.cpp
+[49/75] Compile [x64] SurveyCoordinates.cpp
+[50/75] Compile [x64] SurveyCabin.cpp
+[51/75] Compile [x64] SurveyEnvironmentSave.cpp
+[52/75] Compile [x64] SurveyExplorerQuery.cpp
+[53/75] Compile [x64] SurveyFlightInstruments.cpp
+[54/75] Compile [x64] SurveyGeology.cpp
+[55/75] Compile [x64] SurveyJournal.cpp
+[56/75] Compile [x64] SurveyOrbitalStation.cpp
+[57/75] Compile [x64] SurveyMode.cpp
+[58/75] Compile [x64] SurveyNavigation.cpp
+[59/75] Compile [x64] SurveyQuantum.cpp
+[60/75] Compile [x64] SurveyPort.cpp
+[61/75] Compile [x64] SurveySettlement.cpp
+[62/75] Compile [x64] SurveyTerrain.cpp
+[63/75] Compile [x64] SurveySystem.cpp
+[64/75] Compile [x64] SurveyWeather.cpp
+[65/75] Compile [x64] SurveyWorld.cpp
+[66/75] Compile [x64] TerrainContact.cpp
+[67/75] Compile [x64] TerrainGroupSampling.cpp
+[68/75] Compile [x64] TerrainGroupContact.cpp
+[69/75] Compile [x64] TerrainGroups.cpp
+[70/75] Compile [x64] TerrainGroupSphere.cpp
+[71/75] Compile [x64] VolcanicMaterialPreview.cpp
+[72/75] Compile [x64] VesselMotion.cpp
+[73/75] Compile [x64] SurveyVessel.cpp
+[74/75] Link [x64] StarProject.exe
+[75/75] WriteMetadata StarProject.target [NoUba]
+Some action result store tasks did not succeed
+Total time in Unreal Build Accelerator local executor: 183.54 seconds
+Output binary: <project>\Binaries\Win64\StarProject.exe
+Result: Succeeded
+Total execution time: 198.13 seconds

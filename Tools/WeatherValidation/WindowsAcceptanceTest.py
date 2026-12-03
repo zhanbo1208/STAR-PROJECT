@@ -5,11 +5,25 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from WindowsAcceptance import EXPRESS_TEST, RESTART_CASES, check_express_route, check_restarts, check_suite, run_game_tests
+from WindowsAcceptance import EXPRESS_TEST, RESTART_CASES, check_express_route, check_restarts, check_suite, package_inputs, run_game_tests
 
 
 RUN = "0539eda1627b"
 SUCCESS = "LogAutomationController: Display: Test Completed. Result={Success} Name={ProcessRestart} Path={StarProject.Journal.ProcessRestart}"
+
+
+class PackageInputsTest(unittest.TestCase):
+    def test_missing_map_and_unhydrated_assets_are_separate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            content = root / "Content"
+            content.mkdir()
+            (content / "Noise.uasset").write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
+            (content / "Local.uasset").write_bytes(b"cooked-source-bytes")
+            tracked = b"Content/Map.umap\0Content/Noise.uasset\0Content/Notes.txt\0"
+            with patch("WindowsAcceptance.subprocess.check_output", return_value=tracked):
+                self.assertEqual(package_inputs(root), {"assets": 3, "missing": ["Content/Map.umap"],
+                                                        "lfs_pointers": ["Content/Noise.uasset"]})
 
 
 class RestartEvidenceTest(unittest.TestCase):

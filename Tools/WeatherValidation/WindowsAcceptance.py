@@ -109,16 +109,34 @@ def run_game_tests(game, dest, label, test_filter, profile, minutes, extra_optio
     return run_logged(command, dest / f"{label}-process.log", minutes)
 
 
+def package_inputs(root):
+    # Read the tracked inventory too: walking existing files alone silently skips a missing map.
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "Content"], cwd=root)
+    assets = {root / os.fsdecode(name) for name in tracked.split(b"\0") if name}
+    assets.update((root / "Content").rglob("*"))
+    assets = sorted(p for p in assets if p.suffix.lower() in {".umap", ".uasset"})
+    absent, pointers = [], []
+    for path in assets:
+        name = path.relative_to(root).as_posix()
+        if not path.is_file():
+            absent.append(name)
+            continue
+        with path.open("rb") as stream:
+            if stream.read(42).startswith(b"version https://git-lfs.github.com/spec/"):
+                pointers.append(name)
+    return {"assets": len(assets), "missing": absent, "lfs_pointers": pointers}
+
+
 def build_candidate(engine, powershell, dest, summary):
     version = json.loads((engine / "Engine/Build/Build.version").read_text(encoding="utf-8-sig"))
     summary["engine"] = version
     if [version[k] for k in ("MajorVersion", "MinorVersion", "PatchVersion")] != [5, 8, 4]:
         raise RuntimeError("The root project requires UE 5.8.4 (reference changelist 58902052)")
-    for file in (ROOT / "Content").rglob("*"):
-        if file.suffix.lower() in {".umap", ".uasset"}:
-            with file.open("rb") as stream:
-                if stream.read(42).startswith(b"version https://git-lfs.github.com/spec/"):
-                    raise RuntimeError(f"Unhydrated package input {file}. Run git lfs pull --include=\"Content/**\".")
+    inputs = package_inputs(ROOT)
+    summary["package_inputs"] = inputs
+    if inputs["missing"] or inputs["lfs_pointers"] or not inputs["assets"]:
+        raise RuntimeError(f"Cannot cook {inputs['assets']} package inputs: {len(inputs['missing'])} missing files, "
+                           f"{len(inputs['lfs_pointers'])} Git LFS pointers. See package_inputs in acceptance.json.")
     summary["editor_build_seconds"] = run_logged(
         [*powershell, ROOT / "BuildEditor.ps1", "-EngineRoot", engine], dest / "editor-build.log", 120)
     archive = dest / "Archive"
@@ -141,10 +159,16 @@ def main():
     run_id = uuid4().hex[:12]
     dest = args.output.resolve() / f"{datetime.now():%Y%m%d-%H%M%S}-{run_id}"
     dest.mkdir(parents=True)
-    summary = {"checkout": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-               "status": subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True),
-               "platform": platform.platform(), "mode": "existing-package" if args.game else "build-from-checkout",
+    summary = {"platform": platform.platform(), "mode": "existing-package" if args.game else "build-from-checkout",
                "result": "incomplete", "failures": {}}
+    for field, git_args in (("checkout", ["rev-parse", "HEAD"]), ("status", ["status", "--porcelain"])):
+        try:
+            result = subprocess.run(["git", *git_args], cwd=ROOT, text=True, errors="replace",
+                                    capture_output=True, check=True)
+            summary[field] = result.stdout.rstrip() if field == "checkout" else result.stdout
+        except (OSError, subprocess.CalledProcessError) as exc:
+            summary[field] = None
+            summary["failures"][f"git_{field}"] = getattr(exc, "stderr", None) or str(exc)
     ps = [str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"),
           "-NoProfile", "-NonInteractive", "-File"]
     try:
