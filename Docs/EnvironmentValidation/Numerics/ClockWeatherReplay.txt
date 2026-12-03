@@ -1,0 +1,1 @@
+PASS: four independent packed weather states identical after 1 h at 120x, 30 vs 144 FPS, 15 s hitch, pending-debt restart and pause/resume; all four profiles agree on sunset.

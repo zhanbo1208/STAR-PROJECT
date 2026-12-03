@@ -677,10 +677,7 @@ void ASurveyHUD::DrawHUD()
     if(Pilot->IsFlying())
     {
         DrawCockpit(*Pilot);
-        const FVector P=Pilot->GetActorLocation();
-        if(GetOwningPlayerController()->IsInputKeyDown(EKeys::V) &&
-            SurveyAtmosphere::Sample(SurveyAtmosphere::GetPlanet(0),(P.Size()-SurveyTerrain::MeanRadius)*.01,
-                FMath::Asin(P.GetSafeNormal().Z)).PressurePa>0.) DrawAtmosphereInstruments(*Pilot);
+        DrawAtmosphereInstruments(*Pilot);
         return;
     }
     DrawAtmosphereInstruments(*Pilot);

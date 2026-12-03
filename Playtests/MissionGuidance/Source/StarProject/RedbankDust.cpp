@@ -18,6 +18,30 @@ double FRedbankDust::CrosswindMS(double Elapsed,double RegionalNorthMS)
 }
 void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
 {
+    Advance(Seconds,Start,RegionalNorthMS,0.,0.,nullptr);
+}
+double FRedbankDust::InletCaptureFraction(double RoadDatumAltitudeM,double ParentDustScaleHeightM)
+{
+    if (!FMath::IsFinite(RoadDatumAltitudeM) || !FMath::IsFinite(ParentDustScaleHeightM) ||
+        ParentDustScaleHeightM<=0.) return 0.;
+    // Integrate exp(-z/H_parent)/H_parent against exp(-(z-road)/H_road)
+    // over z >= max(0,road). Both heights use the same datum in metres.
+    const double OffsetExponent = RoadDatumAltitudeM>=0.
+        ? -RoadDatumAltitudeM/ParentDustScaleHeightM : RoadDatumAltitudeM/DustHeight;
+    return DustHeight/(DustHeight+ParentDustScaleHeightM)*std::exp(OffsetExponent);
+}
+FRedbankDust::FBoundaryExchange FRedbankDust::StepOpen(double Seconds,double Start,double RegionalNorthMS,
+    double InletColumnKgM2,double AvailableKg)
+{
+    FBoundaryExchange Exchange;
+    if (FMath::IsFinite(Seconds) && FMath::IsFinite(Start) && FMath::IsFinite(RegionalNorthMS) &&
+        FMath::IsFinite(InletColumnKgM2) && InletColumnKgM2>=0. && FMath::IsFinite(AvailableKg) && AvailableKg>=0.)
+        Advance(Seconds,Start,RegionalNorthMS,InletColumnKgM2,AvailableKg,&Exchange);
+    return Exchange;
+}
+void FRedbankDust::Advance(double Seconds,double Start,double RegionalNorthMS,double InletColumnKgM2,
+    double AvailableKg,FBoundaryExchange* Exchange)
+{
     // The crusher discharges into its exposed loading trough once per conveyor cycle.
     // Settled fines recirculate when the belt returns to the loading plant.
     while (Seconds>1.e-9)
@@ -30,6 +54,12 @@ void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
         const double Settling=-std::expm1(-Dt/12.);
         // The wall and roof at y=4 m intercept dust moving into the crosswind shelter.
         double Incoming=0.;
+        if (Exchange)
+        {
+            Incoming=FMath::Min(AvailableKg,InletColumnKgM2*HalfLength*Drift*Dt);
+            AvailableKg-=Incoming;
+            Exchange->ImportedKg+=Incoming;
+        }
         for (int B=0; B<Bands; ++B)
         {
             const double Before=AirKg[B], Fall=Before*Settling;
@@ -39,7 +69,8 @@ void FRedbankDust::Step(double Seconds,double Start,double RegionalNorthMS)
             Incoming=Flow;
             if (B==17) {SettledKg+=.98*Incoming; Incoming*=.02;}
         }
-        SettledKg+=Incoming;
+        if (Exchange) Exchange->ExportedKg+=Incoming;
+        else SettledKg+=Incoming;
         const double Pulse=Phase>=7. && Phase<=54.?FMath::Square(std::sin(UE_DOUBLE_PI*.5*(Phase-7.)/47.)):0.;
         const double Released=FMath::Min(LoadKg,1.15*Dt*Pulse);
         LoadKg-=Released; AirKg[0]+=Released;
@@ -71,16 +102,29 @@ void FRedbankDust::Pack(TArray<double>& Out) const
 {
     Out.Add(LoadKg); Out.Add(SettledKg); Out.Append(AirKg,Bands);
 }
-bool FRedbankDust::ValidData(TConstArrayView<double> Values)
+namespace
 {
-    if (Values.Num()!=PackedCount) return false;
+bool MatchesInventory(TConstArrayView<double> Values,double ExpectedKg)
+{
+    if (Values.Num()!=FRedbankDust::PackedCount || !FMath::IsFinite(ExpectedKg) || ExpectedKg<0.) return false;
     double Sum=0.;
     for (double V:Values) {if (!FMath::IsFinite(V) || V<0.) return false; Sum+=V;}
-    return FMath::Abs(Sum-320.)<.001;
+    return FMath::Abs(Sum-ExpectedKg)<.001;
+}
+}
+bool FRedbankDust::ValidData(TConstArrayView<double> Values)
+{
+    return MatchesInventory(Values,320.);
 }
 bool FRedbankDust::Unpack(TConstArrayView<double> Values)
 {
-    if (!ValidData(Values)) return false;
+    return UnpackOpen(Values,{});
+}
+bool FRedbankDust::UnpackOpen(TConstArrayView<double> Values,const FBoundaryExchange& Cumulative)
+{
+    if (!FMath::IsFinite(Cumulative.ImportedKg) || Cumulative.ImportedKg<0. ||
+        !FMath::IsFinite(Cumulative.ExportedKg) || Cumulative.ExportedKg<0. ||
+        !MatchesInventory(Values,320.+(Cumulative.ImportedKg-Cumulative.ExportedKg))) return false;
     LoadKg=Values[0]; SettledKg=Values[1];
     FMemory::Memcpy(AirKg,Values.GetData()+2,sizeof(AirKg)); return true;
 }

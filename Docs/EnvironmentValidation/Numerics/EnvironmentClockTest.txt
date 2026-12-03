@@ -1,0 +1,1 @@
+PASS fixed clock, catch-up, pause/resume, restore, frame partitions, four rotations and solar geometry

@@ -2,6 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../SurveyWorld.h"
 #include "../SurveyTerrain.h"
+#include "../PlanetEnvironmentSubsystem.h"
 #include "SurveyFlightFixture.h"
 #include "Camera/CameraActor.h"
 #include "Components/VolumetricCloudComponent.h"
@@ -27,6 +28,26 @@ void Key(APlayerController* PC, FKey K, bool Down)
     PC->InputKey(FInputKeyEventArgs::CreateSimulated(K, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
 }
 
+// The paired captures vary one rendering control while holding physical conditions fixed.
+struct FFrozenBasinEnvironment
+{
+    explicit FFrozenBasinEnvironment(UWorld* World)
+        : Environment(World->GetSubsystem<UPlanetEnvironmentSubsystem>())
+    {
+        if (Environment.IsValid())
+        {
+            PreviousRate = Environment->Rate();
+            Environment->SetRate(0.);
+        }
+    }
+    ~FFrozenBasinEnvironment()
+    {
+        if (Environment.IsValid()) Environment->SetRate(PreviousRate);
+    }
+    TWeakObjectPtr<UPlanetEnvironmentSubsystem> Environment;
+    double PreviousRate = 1.;
+};
+
 // Same camera samples for every lighting configuration. Step through altitude
 // with continuous pitch and zero velocity at the ends of each cinematic leg.
 double PlaceCamera(ACameraActor* Camera, int Frame)
@@ -49,7 +70,7 @@ class FCloudRoute : public IAutomationLatentCommand
 {
 public:
     FCloudRoute(FAutomationTestBase* InTest,APlayerController* InPC,ASurveyPlanet* Planet)
-        : Test(InTest), PC(InPC), Cloud(Planet->Clouds), Original(InPC->GetViewTarget()),
+        : Climate(InPC->GetWorld()), Test(InTest), PC(InPC), Cloud(Planet->Clouds), Original(InPC->GetViewTarget()),
           Dir(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("CloudTraverse")))
     {
         Camera = PC->GetWorld()->SpawnActor<ACameraActor>();
@@ -91,6 +112,7 @@ public:
         return true;
     }
 private:
+    FFrozenBasinEnvironment Climate;
     FAutomationTestBase* Test;
     APlayerController* PC;
     UVolumetricCloudComponent* Cloud;
@@ -185,11 +207,12 @@ bool FBasinShadow::RunTest(const FString&)
     auto After=[](float Seconds,TFunction<void()> Action){
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDelayedFunctionLatentCommand>(MoveTemp(Action),Seconds));
     };
+    const auto Climate=MakeShared<FFrozenBasinEnvironment>(World);
     Apply(0.f);
     After(2.f,[=]{FScreenshotRequest::RequestScreenshot(Dir/TEXT("shadow_off.png"),false,false);});
     After(.3f,[=]{Apply(Strength);});
     After(2.f,[=]{FScreenshotRequest::RequestScreenshot(Dir/TEXT("shadow_on.png"),false,false);});
-    After(.3f,[=]{PC->SetViewTarget(Old); if(Hud) Hud->bShowHUD=Visible; Camera->Destroy();});
+    After(.3f,[=]{(void)Climate; PC->SetViewTarget(Old); if(Hud) Hud->bShowHUD=Visible; Camera->Destroy();});
     return true;
 }
 #endif

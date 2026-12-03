@@ -11,6 +11,16 @@ foreach ($name in 'Source','Config','Content','Plugins') {
         New-Item -ItemType Junction -Path $link -Target $original | Out-Null
     }
 }
+# Root weather forwarding headers use the same relative include paths in both
+# the checkout and UAT's staging tree. Expose only the shared module sources.
+$sharedModules = 'Playtests/MissionGuidance/Source'
+$stagedModules = Join-Path $stagingProject $sharedModules
+$stagedWeather = Join-Path $stagedModules 'StarProject'
+if (!(Test-Path -LiteralPath $stagedWeather)) {
+    New-Item -ItemType Directory -Path $stagedModules -Force | Out-Null
+    $sharedWeather = Join-Path (Join-Path $PSScriptRoot $sharedModules) 'StarProject'
+    New-Item -ItemType Junction -Path $stagedWeather -Target $sharedWeather | Out-Null
+}
 $project = Join-Path $stagingProject 'StarProject.uproject'
 Copy-Item (Join-Path $PSScriptRoot 'StarProject.uproject') $project -Force
 $archive = $ArchiveDirectory

@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyEnvironmentClock.h"
 #include "SurveyFieldDistrict.h"
 #include "SurveyWorld.h"
 #include "SurveyShip.h"
@@ -10,7 +11,7 @@
 namespace
 {
 constexpr int32 PerBody=SurveyWeather::FGlobe::Count*SurveyWeather::FGlobe::ValuesPerColumn;
-constexpr double ClimateStep=15.;
+constexpr double ClimateStep=SurveyEnvironment::FClock::StepSeconds;
 }
 FText ASurveyPawn::WeatherText(FName Key) { return FText::FromStringTable(TEXT("SurveyWeather"),Key.ToString()); }
 
@@ -79,8 +80,8 @@ void ASurveyPawn::TickWeather(double FrameDt)
     }
     const int Body=int32(BodyFrame);
     const FVector Center=SurveySystem::CentreM(BodyFrame)*100.;
-    const double Period=SurveyAtmosphere::GetPlanet(Body).RotationHours*3600.;
-    if (SourceStar) SourceStar->IlluminateAt(Center,-360.*FMath::Fmod(WeatherElapsed,Period)/Period);
+    const double PeriodHours=SurveyAtmosphere::GetPlanet(Body).RotationHours;
+    if (SourceStar) SourceStar->IlluminateAt(Center,-SurveyEnvironment::RotationDegrees(WeatherElapsed,PeriodHours));
     const auto Reading=WeatherHere();
     for (TActorIterator<ASurveyPlanet> Planet(GetWorld());Planet;++Planet)
     {
@@ -166,7 +167,7 @@ double ASurveyPawn::VisibilityM() const
     const auto Surface=SurveyAtmosphere::Sample(Planet,0.,Lat);
     const double Altitude=P.Size()*.01-Planet.RadiusKm*1000.;
     const auto Reading=WeatherHere();
-    const double DustH=.12*Surface.ScaleHeightM;
+    const double DustH=SurveyAtmosphere::DustToGasScaleHeight*Surface.ScaleHeightM;
     const double Dust=Reading.DustDepth/DustH*FMath::Exp(-FMath::Clamp(Altitude/DustH,-1.,60.));
     const auto& G=Planet.Gas;
     const double Sigma=1.e-31*(5.6*G.Nitrogen+4.93*G.Oxygen+14.1*G.CarbonDioxide+4.82*G.Argon);

@@ -130,8 +130,7 @@ FText ASurveyFieldDistrict::Copy(ESurveyBody Body,const TCHAR* Suffix)
 double ASurveyFieldDistrict::FloorM(double East,double North) const
 {
     const FVector World=GetActorTransform().TransformPosition(FVector(East,North,0.)*100.);
-    const FVector Dir=SurveySystem::LocalCm(Body,World).GetSafeNormal();
-    const FVector Surface=SurveySystem::WorldCm(Body,Dir*SurveyTerrain::GroundRadius(Dir,Body));
+    const FVector Surface=SurveyTerrain::GroundPointWorldCm(Body,World);
     return .01*GetActorTransform().InverseTransformPosition(Surface).Z;
 }
 

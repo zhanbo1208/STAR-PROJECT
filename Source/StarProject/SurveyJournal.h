@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "SurveyEnvironmentSave.h"
 #include "SurveyJournal.generated.h"
 
 USTRUCT()
@@ -26,6 +27,9 @@ class USurveyJournal : public USaveGame
 {
     GENERATED_BODY()
 public:
+    static constexpr int32 EnvironmentVersion = 3;
+    static FString EnvironmentSlot(const FString& Profile, int32 Index);
+    static USurveyJournal* ReadCheckpoint(const FString& Profile, bool Previous, int64& LatestGeneration);
     UPROPERTY() int32 Version=1;
     UPROPERTY() FString Planet=TEXT("Survey-01");
     UPROPERTY() int64 Generation=0;
@@ -46,5 +50,6 @@ public:
     UPROPERTY() bool VesselLanded=true;
     UPROPERTY() TArray<FSurveyMark> Marks;
     UPROPERTY() int32 Destination=0;
+    UPROPERTY() FSurveyEnvironmentSave Environment;
     bool Valid() const;
 };
