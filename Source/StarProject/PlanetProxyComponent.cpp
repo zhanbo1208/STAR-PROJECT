@@ -53,7 +53,8 @@ FLinearColor MeridianAlbedo(const FVector& Radial, const FVector& Normal, double
 }
 }
 
-UPlanetProxyComponent::UPlanetProxyComponent()
+UPlanetProxyComponent::UPlanetProxyComponent(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.TickGroup = TG_PostUpdateWork;

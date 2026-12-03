@@ -35,7 +35,7 @@ class UPlanetProxyComponent : public UProceduralMeshComponent
     GENERATED_BODY()
 
 public:
-    UPlanetProxyComponent();
+    UPlanetProxyComponent(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
     bool Initialize(const PlanetOrbit::FProfile& Profile, bool bAtmosphere);
     bool RefreshEnvironment(const UPlanetEnvironmentSubsystem& Environment);
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* TickFunction) override;
