@@ -3,6 +3,10 @@
 UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的恒星，以及一颗基准半径 1,500 公里的岩石行星，基准球面面积约 2,827 万平方公里。赤道上的子午港（Meridian Port）是出生地。
 
 
+## 四行星开发版
+
+[打开四行星工程与构建说明](Playtests/OrbitsAndFlight/README.md)。这个 UE 5.8.4 工程包含动态轨道、跨行星飞行、徒步登船和护航任务。下载 Git LFS 资源后可在 Windows 上自行构建。
+
 ## Windows 试玩
 
 [Mission Guidance 试玩版](Playtests/MissionGuidance/README.md)包含新的任务引导界面和修复后的宇航员模型。下载 Windows 包并完整解压，再运行 `StarProject.exe`。
@@ -122,6 +126,12 @@ Windows Development 中的 `StarProject.Orbit.DockArrival` 会从机库按正常
 ## 更新0.7.0
 
 优化城市建筑安排，材质以及建筑风格。大气系统更新，添加云雾。
+
+## 更新0.8.0
+
+空间站：添加离地200km的轨道空间站，配备一个停机坪
+主城及交通：进一步细化主城材质，更改轨道交通模型，列车模型，以及站台风格
+飞船和操控：细化了飞船材质，添加飞船内部空间以及舱门动作，滚转以及操控进一步优化
 
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
