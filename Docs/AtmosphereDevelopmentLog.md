@@ -328,3 +328,26 @@ gameplay defaults and Claude-owned visual assets remain unchanged.
 
 [Method and interpretation](EnvironmentValidation/AerosolCoverage.md) ·
 [27-row century output](EnvironmentValidation/aerosol_coverage.csv)
+
+### Supported horizontal mixing range after 9c2dd27
+
+The next experiment retained the 50%-coverage farthest-point source map and swept the
+production globe's complete supported dust-diffusivity range. The API clamps the input
+at 1.0e6 m²/s, so the six tested coefficients were 800, 8,000, 80,000, 400,000,
+800,000 and 1,000,000 m²/s. Requests above the cap were not misreported as new cases.
+
+After 100 rotations, the default 800 m²/s cases reproduced the prior coverage output.
+The maximum supported coefficient reduced spatial RMS error from 98.53% to 13.73% on
+Meridian, 95.10% to 50.56% on Ferrum and 99.41% to 21.68% on Rime. It did not homogenize
+any world. Final local ranges at the cap were 0.739–1.405, 0.310–1.969 and 0.624–1.573
+times the authored target respectively. Ferrum's free-diffusion RMS length covered only
+12.0% of its circumference over its shorter 100-rotation duration.
+
+All 18 cases supplied the ideal source budget with no stock shortfall. Maximum relative
+total-dust error was 1.27e-14 and winds remained below the 6 m/s lifting threshold. The
+result rules out fixing the tested localized steady source merely by selecting a larger
+coefficient already accepted by the API. It does not justify lifting the cap or changing
+the default without residence-time, particle and local-opacity constraints.
+
+[Method and decision boundary](EnvironmentValidation/AerosolMixing.md) ·
+[18-row century output](EnvironmentValidation/aerosol_mixing.csv)

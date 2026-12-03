@@ -52,6 +52,8 @@ def main():
                         help="Also measure Ferrum night-side heat transport for 32 rotations at three resolutions")
     parser.add_argument("--aerosol-coverage", action="store_true",
                         help="Also sweep sparse and near-global active aerosol source coverage")
+    parser.add_argument("--aerosol-mixing", action="store_true",
+                        help="Also sweep the supported dust diffusivity range with 50% active sources")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -97,6 +99,11 @@ def main():
             body_order = {"Meridian": 0, "Ferrum": 1, "Rime": 2}
             rows.sort(key=lambda row: (body_order[row.split(",", 1)[0]], float(row.split(",")[4])))
             (dest / "aerosol_coverage.csv").write_text(sparse[0] + "\n" + "\n".join(rows) + "\n")
+        if args.aerosol_mixing:
+            mixing = Path(temp) / "AerosolMixing"
+            run(cxx, *flags, HERE / "AerosolMixing.cpp", SOURCE / "SurveyWeather.cpp",
+                SOURCE / "SurveyAtmosphereModel.cpp", "-o", mixing)
+            (dest / "aerosol_mixing.csv").write_text(run(mixing, args.rotations))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
         for probe, report in (
             ("RedbankPlume", "redbank_plume.csv"),
