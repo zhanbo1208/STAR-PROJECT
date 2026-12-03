@@ -159,8 +159,13 @@ int main(int argc,char** argv)
         Stress(Mode=="stress-dust" ? EDustAdvection::FluxCorrected : EDustAdvection::DonorCell);
         return 0;
     }
+    if (Mode=="stress-linear-upwind" || Mode=="stress-linear-centred")
+    {
+        Stress(Mode=="stress-linear-upwind" ? EDustAdvection::LinearUpwind : EDustAdvection::LinearCentred);
+        return 0;
+    }
     if (Mode=="cost" || Mode=="cost-dust") { Cost(Mode=="cost-dust"); return 0; }
-    if (Mode!="transport") throw std::runtime_error("Expected transport, stress, stress-dust, cost or cost-dust");
+    if (Mode!="transport") throw std::runtime_error("Expected transport, stress, stress-dust, stress-linear-upwind, stress-linear-centred, cost or cost-dust");
     std::puts("rings,face_rule,flow,uniform_error_or_dimensionless_divergence,tracer_rms,mass_relative_drift");
     for (int R : {6,12,24})
     {

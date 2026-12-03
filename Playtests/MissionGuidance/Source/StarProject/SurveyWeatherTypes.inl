@@ -33,7 +33,7 @@ namespace SurveyWeather
         IntegratedRotation
     };
 
-    enum class EDustAdvection { DonorCell, FluxCorrected };
+    enum class EDustAdvection { DonorCell, FluxCorrected, LinearUpwind, LinearCentred };
 
     class FGlobe
     {
@@ -73,6 +73,17 @@ namespace SurveyWeather
         // Allocated only for the opt-in transport experiment.
         TArray<FDustBounds> DustBounds;
         TArray<double> DustCorrections;
+        struct FDustFaceGeometry
+        {
+            FVector GradientWeightA, GradientWeightB;
+            FVector OffsetA, OffsetB;
+        };
+        TArray<FDustFaceGeometry> DustFaceGeometry;
+        TArray<FVector> DustGradients;
+        bool bCentredDust = false;
+        void BuildDustGeometry();
+        void ComputeDustGradients();
+        double ReconstructedDustCorrection(int32 FaceIndex, double Volume, double HalfStepOverRadius) const;
         void LimitDustFluxes();
         void BuildWindStencils();
         int32 Index(int32 Ring, int32 Sector) const;

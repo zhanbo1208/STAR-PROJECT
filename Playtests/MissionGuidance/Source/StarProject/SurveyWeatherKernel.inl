@@ -135,6 +135,8 @@ void FGlobe::BuildWindStencils()
     }
 }
 
+#include "SurveyDustReconstruction.inl"
+
 void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, bool bExchangeDust, EFaceWind FaceWind, EDustAdvection DustAdvection)
 {
     RingCount = FMath::Clamp(LatitudeRings, 4, 48);
@@ -180,7 +182,12 @@ void FGlobe::Initialize(int32 Body, int32 LatitudeRings, double DiffusivityM2S, 
             Face(Index(R,S),R+1==RingCount?CellTotal-1:Index(R+1,S),Radius*std::sqrt(1.-Top*Top)*SectorAngle);
         }
     }
-    const bool bLimitDust = DustAdvection == EDustAdvection::FluxCorrected;
+    const bool bReconstruct = DustAdvection == EDustAdvection::LinearUpwind || DustAdvection == EDustAdvection::LinearCentred;
+    bCentredDust = DustAdvection == EDustAdvection::LinearCentred;
+    DustFaceGeometry.Reset();
+    DustGradients.SetNum(bReconstruct ? CellTotal : 0);
+    if (bReconstruct) BuildDustGeometry();
+    const bool bLimitDust = bReconstruct || DustAdvection == EDustAdvection::FluxCorrected;
     DustBounds.SetNum(bLimitDust ? CellTotal : 0);
     DustCorrections.SetNum(bLimitDust ? Faces.Num() : 0);
     Stencils.Reset();
@@ -278,8 +285,12 @@ void FGlobe::LimitDustFluxes()
         const auto& A = DustBounds[Face.A];
         const auto& B = DustBounds[Face.B];
         const double Correction = DustCorrections[I];
-        const double Accepted = Correction * (Correction >= 0.
+        double Accepted = Correction * (Correction >= 0.
             ? FMath::Min(A.Loss, B.Gain) : FMath::Min(B.Loss, A.Gain));
+        // Multiplying a subnormal request by the ratio can round it up. Cap the
+        // paired transfer by the donor actually remaining after earlier faces.
+        if (!DustGradients.IsEmpty())
+            Accepted = FMath::Clamp(Accepted, -Next[Face.B].AirDust, Next[Face.A].AirDust);
         Next[Face.A].AirDust -= Accepted;
         Next[Face.B].AirDust += Accepted;
     }
@@ -297,6 +308,8 @@ void FGlobe::Step(double Seconds,const FVector& Sun)
         const double Dt=FMath::Min(StepLimit,Seconds);
         Seconds-=Dt;
         Next=Columns;
+        const double HalfStepOverRadius = .5 * Dt / (1000. * P.RadiusKm);
+        if (!DustGradients.IsEmpty()) ComputeDustGradients();
         for (int I=0; I<CellTotal; ++I)
         {
             const auto& C=Columns[I];
@@ -335,7 +348,9 @@ void FGlobe::Step(double Seconds,const FVector& Sun)
             if (!DustCorrections.IsEmpty())
             {
                 const double Courant = FMath::Abs(Volume);
-                DustCorrections[FaceIndex] = .5*Courant*(1.-Courant)*(B.AirDust-A.AirDust);
+                DustCorrections[FaceIndex] = DustGradients.IsEmpty()
+                    ? .5*Courant*(1.-Courant)*(B.AirDust-A.AirDust)
+                    : ReconstructedDustCorrection(FaceIndex, Volume, HalfStepOverRadius);
             }
             const double Mixing=DustDiffusivity*Dt*F.LengthOverArea/F.ArcM*(A.AirDust-B.AirDust);
             NA.AirDust-=Mixing; NB.AirDust+=Mixing;
