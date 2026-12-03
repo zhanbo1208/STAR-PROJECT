@@ -8,6 +8,7 @@ class UDirectionalLightComponent;
 class USkyAtmosphereComponent;
 class UVolumetricCloudComponent;
 class UStaticMeshComponent;
+class UAtmosphereVisualComponent;
 
 // Fixed fine boundaries on both LODs keep neighbouring tiles watertight.
 UCLASS()
@@ -24,6 +25,7 @@ public:
     void ApplyMeanAerosol(double RelativeColumn);
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<USkyAtmosphereComponent> Atmosphere;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UVolumetricCloudComponent> Clouds;
+    UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UAtmosphereVisualComponent> Visuals;
     // Vertical extinction optical depth of suspended dust at the reference surface.
     UPROPERTY(EditAnywhere, Category="Atmosphere", meta=(ClampMin="0", UIMax="1"))
     float DustOpticalDepth = .075f;
@@ -52,4 +54,5 @@ public:
 private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> DistantStars;
     UPROPERTY() TObjectPtr<UMaterialInterface> LegacySkyMaterial;
+    void BuildOrbitProxies();
 };

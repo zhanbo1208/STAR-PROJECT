@@ -11,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
+#include "Materials/Material.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -135,7 +136,8 @@ bool FBasinTraverse::RunTest(const FString&)
     if (!Planet || !Star) {AddError(TEXT("Missing survey world"));return false;}
     auto* Cloud=Planet->Clouds.Get();
     if (!TestNotNull(TEXT("Volume and shadow material"),Cloud ? Cloud->GetMaterial() : nullptr)) return false;
-    TestTrue(TEXT("Uses authored volume"),Cloud->GetMaterial()->GetPathName().Contains(TEXT("M_BasinCloud")));
+    TestTrue(TEXT("Uses integrated authored volume"), Cloud->GetMaterial()->GetBaseMaterial()
+        && Cloud->GetMaterial()->GetBaseMaterial()->GetName() == TEXT("M_MeridianCloud"));
     TestTrue(TEXT("Casts cloud shadows on terrain"),Star->Sunlight->bCastCloudShadows && Star->Sunlight->CloudShadowOnSurfaceStrength>0);
     TestTrue(TEXT("3 to 7 km above datum"),Cloud->LayerBottomAltitude==5.f && Cloud->LayerHeight==4.f);
     ADD_LATENT_AUTOMATION_COMMAND(FCloudRoute(this,World->GetFirstPlayerController(),*Planet));

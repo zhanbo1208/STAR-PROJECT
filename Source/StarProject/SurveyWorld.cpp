@@ -1,4 +1,5 @@
 #include "SurveyWorld.h"
+#include "AtmosphereVisuals.h"
 #include "PlanetEnvironmentSubsystem.h"
 #include "SurveyAtmosphereModel.h"
 #include "SurveyTerrain.h"
@@ -11,6 +12,9 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
+#include "PlanetProxyComponent.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -54,6 +58,7 @@ ASurveyPlanet::ASurveyPlanet()
     Clouds->SetupAttachment(RootComponent);
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> CloudMaterial(TEXT("/Game/Survey/Atmosphere/M_BasinCloud"));
     if (CloudMaterial.Succeeded()) Clouds->SetMaterial(CloudMaterial.Object);
+    Visuals = CreateDefaultSubobject<UAtmosphereVisualComponent>(TEXT("AtmosphereVisuals"));
     PrimaryActorTick.bCanEverTick=true;
     PrimaryActorTick.TickInterval=.1f;
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Game/Survey/M_Regolith"));
@@ -280,6 +285,48 @@ void ASurveyStar::BeginPlay()
             Environment->BindMeridianSky(*this, **Planet);
     Sunlight->SetAtmosphereSunLight(true);
     Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
+    BuildOrbitProxies();
+}
+
+void ASurveyStar::BuildOrbitProxies()
+{
+    const bool bGallery = FParse::Param(FCommandLine::Get(), TEXT("OrbitProxyGallery"));
+    if (!bGallery) return; // No gallery materials, meshes or state changes in normal gameplay.
+    ASurveyPlanet* Meridian = nullptr;
+    for (TActorIterator<ASurveyPlanet> It(GetWorld()); It; ++It)
+    {
+        Meridian = *It;
+        break;
+    }
+    const FVector OriginCm = Meridian ? Meridian->GetActorLocation() : FVector::ZeroVector;
+    for (const auto& Profile : PlanetOrbit::Profiles())
+    {
+        const bool bMeridian = Profile.BodyId == FName(TEXT("meridian"));
+        const FString Id = Profile.BodyId.ToString();
+        auto* Surface = NewObject<UPlanetProxyComponent>(this, FName(*(Id + TEXT("_OrbitSurface"))));
+        auto* Shell = NewObject<UPlanetProxyComponent>(this, FName(*(Id + TEXT("_OrbitAtmosphere"))));
+        if (!Surface->Initialize(Profile, false) || !Shell->Initialize(Profile, true))
+        {
+            Surface->DestroyComponent();
+            Shell->DestroyComponent();
+            UE_LOG(LogTemp, Warning, TEXT("Orbit proxy unavailable for %s; generate the Orbit materials before cooking."), *Id);
+            continue;
+        }
+        for (auto* Component : {Surface, Shell})
+        {
+            AddInstanceComponent(Component);
+            Component->SetWorldLocation(OriginCm + Profile.DemoCenterM * 100.);
+            Component->RegisterComponent();
+            if (const auto* Env = GetWorld()->GetSubsystem<UPlanetEnvironmentSubsystem>())
+                Component->RefreshEnvironment(*Env);
+        }
+        if (bMeridian && Meridian)
+        {
+            Meridian->SetActorHiddenInGame(true);
+            Meridian->Atmosphere->SetVisibility(false);
+            Meridian->Clouds->SetVisibility(false);
+        }
+    }
 }
 void ASurveyStar::SetApparentPosition(const FVector& WorldCm, const FVector& DirectionToSun, const FQuat& SkyRotation)
 {
