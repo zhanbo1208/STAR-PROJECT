@@ -1,0 +1,47 @@
+{
+  "manufactured_cases": 1000,
+  "worst_absolute_share_error_kg": 6.122218617482522e-16,
+  "benchmark_cells": 32,
+  "benchmark_faces": 128,
+  "reserve_and_book_median_ns": 6242.1875,
+  "reserve_and_book_p95_ns": 8267.1875,
+  "scratch_bytes": 2816,
+  "parity": [
+    {
+      "rings": 6,
+      "steps": 72,
+      "parent_scaled_max_error": 0.0,
+      "local_stock_max_error_kg": 0.0,
+      "carry_max_error_kg": 0.0,
+      "ledger_max_error_kg": 0.0,
+      "exact_state": true
+    },
+    {
+      "rings": 11,
+      "steps": 72,
+      "parent_scaled_max_error": 0.0,
+      "local_stock_max_error_kg": 0.0,
+      "carry_max_error_kg": 0.0,
+      "ledger_max_error_kg": 0.0,
+      "exact_state": true
+    },
+    {
+      "rings": 12,
+      "steps": 1024,
+      "parent_scaled_max_error": 0.0,
+      "local_stock_max_error_kg": 0.0,
+      "carry_max_error_kg": 0.0,
+      "ledger_max_error_kg": 0.0,
+      "exact_state": true
+    },
+    {
+      "rings": 24,
+      "steps": 72,
+      "parent_scaled_max_error": 0.0,
+      "local_stock_max_error_kg": 0.0,
+      "carry_max_error_kg": 0.0,
+      "ledger_max_error_kg": 0.0,
+      "exact_state": true
+    }
+  ]
+}

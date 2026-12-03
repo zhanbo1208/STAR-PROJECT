@@ -1,0 +1,13 @@
+metric,value,unit
+two_layer_rk4_max_error,1.364242052659392e-12,K
+single_layer_rk4_max_error,23.25484604303767,K
+weighted_mean_max_relative_error,0,1
+pressure_interface_max_relative_error,1.110223024625157e-16,1
+tracer_mix_max_relative_error,1.444447458290427e-16,1
+mineral_rk4_linf_dt60,5.060073581879265e-05,kg/m2
+mineral_rk4_linf_dt30,1.265473187603283e-05,kg/m2
+mineral_rk4_linf_dt15,3.163967366132114e-06,kg/m2
+mineral_rk4_linf_dt5,3.515612921611844e-07,kg/m2
+open_mineral_max_relative_ledger_error,2.868076146948321e-14,1
+coarse_to_fine_settling_speed,28.56695185478005,1
+fine_to_coarse_equal_mass_optical_depth,6,1

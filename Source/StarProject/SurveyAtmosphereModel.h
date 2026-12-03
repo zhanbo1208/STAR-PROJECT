@@ -32,6 +32,7 @@ namespace SurveyAtmosphere
         double DensityKgM3 = 0.0;
         double TemperatureK = 0.0;
         double ScaleHeightM = 0.0;
+        double SurfaceWindWeight = 0.0; // Retained fraction of a surface wind perturbation.
         double EastWindMS = 0.0;
         double NorthWindMS = 0.0;
     };
@@ -46,6 +47,8 @@ namespace SurveyAtmosphere
         double Red, Green, Blue; // Molecular scattering in inverse km at 680, 550 and 440 nm.
         double DustExtinction; // Aerosol extinction amplitude in inverse km.
         double GasHeightKm, DustHeightKm;
+        double TopKm() const { return 8. * GasHeightKm; } // Geometric optical cutoff above datum.
+        double GreenExtinctionPerKm() const;
         double GreenTransmission(double DistanceKm) const;
     };
     FOptics SampleOptics(const FPlanet& Planet, double AltitudeM, double DustOpticalDepth);

@@ -1,0 +1,304 @@
+Build.bat is already running, waiting for existing script to terminate...
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" StarProjectEditor Win64 Development -Project=<integrated>\StarProject.uproject -WaitMutex -UBARootDir=<evidence>\uba -Log=<evidence>\visual-editor-ubt.log
+Log file: <evidence>\visual-editor-ubt.log
+Determining max actions to execute in parallel (14 physical cores, 18 logical cores)
+  Executing up to 14 processes, one per physical core
+  Requested 1.5 GB memory per action, 15.52 GB available: limiting max parallel actions to 10
+Using 'git status' to determine working set for adaptive non-unity build (<integrated>).
+Creating makefile for StarProjectEditor (no existing makefile)
+UHT compiled-in object format Default
+UHT processed StarProjectEditor in 5.2743156 seconds (28 generated files written)
+Building StarProjectEditor...
+===== Toolchain Information =====
+Using ISPC compiler (<UE_5.8>\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35230 toolchain (<VS2022>\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (<WindowsSDK>).
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 74 action(s)
+  CPU 14 physical cores, 18 logical cores
+  Memory 15.52 GB physical, 17.84 GB/37.52 GB committed
+  UBA Storage capacity 40 GB
+[1/74] Compile Resource [x64] Default.rc2
+[2/74] Compile [x64] SharedPCH.UnrealEd.Project.ValApi.ValExpApi.Cpp20.cpp
+[3/74] Compile [x64] AtmosphereColumn.cpp
+[4/74] Compile [x64] AtmosphereVisualConfig.cpp
+<integrated>\Source\StarProject\Tests\AtmosphereVisualConfig.cpp(64,36): warning C4996: 'UMaterial::bUsedWithVolumetricCloud': Always use the GetUsageByFlag() accessor. - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
+        && Cloud->GetBaseMaterial()->bUsedWithVolumetricCloud);
+                                   ^
+[5/74] Compile [x64] AtmosphereVisuals.cpp
+[6/74] Compile [x64] BasinTraverse.cpp
+[7/74] Compile [x64] AtmosphereViews.cpp
+[8/74] Compile [x64] CivicJoinery.cpp
+<integrated>\Source\StarProject\CivicJoinery.cpp(76,43): warning C4305: 'argument': truncation from 'double' to 'float'
+    Light->SetLightColor(FLinearColor(.77,.91,1.));
+                                          ^
+<integrated>\Source\StarProject\CivicJoinery.cpp(76,39): warning C4305: 'argument': truncation from 'double' to 'float'
+    Light->SetLightColor(FLinearColor(.77,.91,1.));
+                                      ^
+[9/74] Compile [x64] CityMaterialSurvey.cpp
+<integrated>\Source\StarProject\Tests\CityMaterialSurvey.cpp(111,18): warning C4305: 'argument': truncation from 'double' to 'float'
+    Leg(EKeys::W,1.1,TEXT("bay-forward"));
+                 ^
+<integrated>\Source\StarProject\Tests\CityMaterialSurvey.cpp(112,18): warning C4305: 'argument': truncation from 'double' to 'float'
+    Leg(EKeys::D,.28,TEXT("bay-side"));
+                 ^
+<integrated>\Source\StarProject\Tests\CityMaterialSurvey.cpp(113,18): warning C4305: 'argument': truncation from 'double' to 'float'
+    Leg(EKeys::S,.9,TEXT("bay-return"));
+                 ^
+[10/74] Compile [x64] CockpitProjection.cpp
+[11/74] Compile [x64] CoordinateFrames.cpp
+[12/74] Compile [x64] DeveloperMenu.cpp
+[13/74] Compile [x64] DeveloperMenuActions.cpp
+[14/74] Compile [x64] DockArrival.cpp
+<integrated>\Source\StarProject\Tests\DockArrival.cpp(347,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    Later(.8,[=]{FScreenshotRequest::RequestScreenshot(TEXT("DockInspectionFace.png"),false,false);});
+          ^
+<integrated>\Source\StarProject\Tests\DockArrival.cpp(348,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    Later(.4,[=]{Place({417.65,166.75,91.77});});
+          ^
+<integrated>\Source\StarProject\Tests\DockArrival.cpp(349,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    Later(.8,[=]{FScreenshotRequest::RequestScreenshot(TEXT("DockInspectionBevel.png"),false,false);});
+          ^
+<integrated>\Source\StarProject\Tests\DockArrival.cpp(350,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    Later(.4,[=]{PC->SetViewTarget(Previous);PC->GetHUD()->bShowHUD=HUD;Camera->Destroy();});
+          ^
+[15/74] Compile [x64] EnvironmentCheckpoint.cpp
+[16/74] Compile [x64] ExplorerEphemeris.cpp
+[17/74] Compile [x64] GeologyTraverse.cpp
+[18/74] Compile [x64] ExpressVisit.cpp
+[19/74] Compile [x64] IndoorCity.cpp
+[20/74] Compile [x64] InteriorTransit.cpp
+<integrated>\Source\StarProject\InteriorTransit.cpp(28,96): warning C4305: 'argument': truncation from 'double' to 'float'
+            Rows->AddSlot().AutoHeight()[SNew(STextBlock).ColorAndOpacity(FLinearColor(.44,.84,.82))
+                                                                                               ^
+<integrated>\Source\StarProject\InteriorTransit.cpp(28,92): warning C4305: 'argument': truncation from 'double' to 'float'
+            Rows->AddSlot().AutoHeight()[SNew(STextBlock).ColorAndOpacity(FLinearColor(.44,.84,.82))
+                                                                                           ^
+<integrated>\Source\StarProject\InteriorTransit.cpp(28,88): warning C4305: 'argument': truncation from 'double' to 'float'
+            Rows->AddSlot().AutoHeight()[SNew(STextBlock).ColorAndOpacity(FLinearColor(.44,.84,.82))
+                                                                                       ^
+[21/74] Compile [x64] MaterialPass.cpp
+[22/74] Compile [x64] MeridianOrbit.cpp
+[23/74] Compile [x64] MeridianPort.cpp
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(127,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.18,[=,this]{Key(EKeys::F,false);TestTrue(TEXT("Board for port approach"),Pawn->IsFlying()); Pawn->SetActorLocation(Port->PadPosition(2)+FVector::XAxisVector*1800.);Key(EKeys::LeftControl,true);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(128,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.95,[=,this]{Key(EKeys::LeftControl,false);TestTrue(TEXT("Touch down on north pad"),FMath::IsNearlyEqual(Pawn->SurfaceClearance(),220.,2.)); Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(129,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.18,[=,this]{Key(EKeys::F,false);TestFalse(TEXT("Step out onto north pad"),Pawn->IsFlying());});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(130,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.12,[=]{Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(131,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.18,[=]{Key(EKeys::F,false);Key(EKeys::SpaceBar,true);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(132,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.6,[=,this]{Key(EKeys::SpaceBar,false);TestTrue(TEXT("Lift off from the port"),Pawn->IsFlying() && Pawn->SurfaceClearance()>500.);Pawn->SetActorLocation(Port->PadPosition(0)+FVector::XAxisVector*220.);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(133,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(134,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{Key(EKeys::F,false);Pawn->TeleportDeveloper(Original);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(158,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{Frame(Local(10400,-4400,3080),Local(15100,0,40));});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(159,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.8,[]{FScreenshotRequest::RequestScreenshot(TEXT("MeridianOverview.png"),false,false);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(160,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{Frame(Local(14600,-800,170),Local(15000,80,155));});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(161,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.8,[]{FScreenshotRequest::RequestScreenshot(TEXT("MeridianOutskirts.png"),false,false);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(162,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{Frame(Local(540,-610,425),Local(-230,0,0));});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(163,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.8,[]{FScreenshotRequest::RequestScreenshot(TEXT("MeridianArrivals.png"),false,false);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(164,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{Frame(Local(1200,-290,112),Local(5200,-650,35));});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(165,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.8,[]{FScreenshotRequest::RequestScreenshot(TEXT("MeridianBoulevard.png"),false,false);});
+          ^
+<integrated>\Source\StarProject\Tests\MeridianPort.cpp(166,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=]{PC->SetViewTarget(Previous);PC->GetHUD()->bShowHUD=HUD;Camera->Destroy();});
+          ^
+[24/74] Compile [x64] MeridianStationMesh.cpp
+[25/74] Compile [x64] MeridianTransit.cpp
+[26/74] Compile [x64] MeridianTransitSurvey.cpp
+[27/74] Compile [x64] CityInteriors.cpp
+<integrated>\Source\StarProject\CityInteriors.cpp(290,77): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-1.85,-2.85,1.75),FLinearColor(.72,.86,1.),95.f);
+                                                                            ^
+<integrated>\Source\StarProject\CityInteriors.cpp(290,73): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-1.85,-2.85,1.75),FLinearColor(.72,.86,1.),95.f);
+                                                                        ^
+<integrated>\Source\StarProject\CityInteriors.cpp(291,72): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(Map+FVector(4.9,-1.2,3.8),FLinearColor(1.,.84,.68));
+                                                                       ^
+<integrated>\Source\StarProject\CityInteriors.cpp(291,68): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(Map+FVector(4.9,-1.2,3.8),FLinearColor(1.,.84,.68));
+                                                                   ^
+<integrated>\Source\StarProject\CityInteriors.cpp(311,71): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(E+FVector(23.,-36.,4.15),FLinearColor(.80,1.,.92));
+                                                                      ^
+<integrated>\Source\StarProject\CityInteriors.cpp(311,64): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(E+FVector(23.,-36.,4.15),FLinearColor(.80,1.,.92));
+                                                               ^
+<integrated>\Source\StarProject\CityInteriors.cpp(343,75): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-36.,2.,4.),FLinearColor(.72,.98,.89));
+                                                                          ^
+<integrated>\Source\StarProject\CityInteriors.cpp(343,71): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-36.,2.,4.),FLinearColor(.72,.98,.89));
+                                                                      ^
+<integrated>\Source\StarProject\CityInteriors.cpp(343,67): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-36.,2.,4.),FLinearColor(.72,.98,.89));
+                                                                  ^
+<integrated>\Source\StarProject\CityInteriors.cpp(344,75): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-161.,2.,4.),FLinearColor(1.,.89,.76));
+                                                                          ^
+<integrated>\Source\StarProject\CityInteriors.cpp(344,71): warning C4305: 'argument': truncation from 'double' to 'float'
+            EntranceLamp(S.Local+FVector(-161.,2.,4.),FLinearColor(1.,.89,.76));
+                                                                      ^
+[28/74] Compile [x64] MetroPlatformRide.cpp
+[29/74] Compile [x64] MetroService.cpp
+[30/74] Compile [x64] Module.StarProject.gen.cpp
+[31/74] Compile [x64] NavigationBook.cpp
+<integrated>\Source\StarProject\NavigationBook.cpp(27,101): warning C4305: 'argument': truncation from 'double' to 'float'
+        Form->AddSlot().AutoHeight().Padding(0,4)[SNew(STextBlock).ColorAndOpacity(FLinearColor(.42,.88,1)).Text_Lambda([this]{
+                                                                                                    ^
+<integrated>\Source\StarProject\NavigationBook.cpp(27,97): warning C4305: 'argument': truncation from 'double' to 'float'
+        Form->AddSlot().AutoHeight().Padding(0,4)[SNew(STextBlock).ColorAndOpacity(FLinearColor(.42,.88,1)).Text_Lambda([this]{
+                                                                                                ^
+<integrated>\Source\StarProject\NavigationBook.cpp(48,63): warning C4305: 'argument': truncation from 'double' to 'float'
+            .BorderBackgroundColor(FLinearColor(.035,.065,.09,.99)).Padding(18)[Form]]];
+                                                              ^
+<integrated>\Source\StarProject\NavigationBook.cpp(48,59): warning C4305: 'argument': truncation from 'double' to 'float'
+            .BorderBackgroundColor(FLinearColor(.035,.065,.09,.99)).Padding(18)[Form]]];
+                                                          ^
+<integrated>\Source\StarProject\NavigationBook.cpp(48,54): warning C4305: 'argument': truncation from 'double' to 'float'
+            .BorderBackgroundColor(FLinearColor(.035,.065,.09,.99)).Padding(18)[Form]]];
+                                                     ^
+<integrated>\Source\StarProject\NavigationBook.cpp(48,49): warning C4305: 'argument': truncation from 'double' to 'float'
+            .BorderBackgroundColor(FLinearColor(.035,.065,.09,.99)).Padding(18)[Form]]];
+                                                ^
+[32/74] Compile [x64] NavigationJourney.cpp
+[33/74] Compile [x64] MouseFlight.cpp
+[34/74] Compile [x64] PerModuleInline.gen.cpp
+[35/74] Compile [x64] PlanetEnvironment.cpp
+[36/74] Compile [x64] PlanetEnvironmentSubsystem.cpp
+[37/74] Compile [x64] QuantumTrip.cpp
+[38/74] Compile [x64] QuarryBasaltOutcrop.cpp
+[39/74] Compile [x64] RockLanding.cpp
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(42,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=,this]{Key(EKeys::SpaceBar,false);TestTrue(TEXT("Jump from a slab"),Pawn->GetActorLocation().Size()>Surface.Size()+200.);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(45,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.45,[=,this]{Key(EKeys::W,false);TestTrue(TEXT("Walk on the slab"),FVector::VectorPlaneProject(Pawn->GetActorLocation()-Surface,Up).Size()>90.);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(46,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.1,[=]{FSurveyFlightFixture::AtSeat(Pawn);Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(47,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.15,[=,this]{Key(EKeys::F,false);TestTrue(TEXT("Board for slab approach"),Pawn->IsFlying());Pawn->SetActorLocation(Surface+Up*700.);Key(EKeys::LeftControl,true);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(48,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.65,[=]{Key(EKeys::LeftControl,false);Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(49,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.2,[=,this]{Key(EKeys::F,false);TestFalse(TEXT("Exit a ship landed on a raised rock"),Pawn->IsFlying());TestTrue(TEXT("Exit places feet on raised rock"),Pawn->GetActorLocation().Size()>Base.Size()+240.);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(50,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.1,[=]{Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(51,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.15,[=,this]{Key(EKeys::F,false);TestTrue(TEXT("Reboard from rock"),Pawn->IsFlying());Pawn->SetActorLocation(Previous.GetSafeNormal()*(SurveyTerrain::GroundRadius(Previous)+220.));});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(52,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.15,[=]{Key(EKeys::F,true);});
+          ^
+<integrated>\Source\StarProject\Tests\RockLanding.cpp(53,11): warning C4305: 'argument': truncation from 'double' to 'float'
+    After(.15,[=]{Key(EKeys::F,false);Rock->Destroy();Pawn->TeleportDeveloper(Previous);});
+          ^
+[40/74] Compile [x64] SettlementVisit.cpp
+[41/74] Compile [x64] StarProject.cpp
+[42/74] Compile [x64] StationObservation.cpp
+[43/74] Compile [x64] SurfaceFlight.cpp
+[44/74] Compile [x64] SurveyAtmosphereModel.cpp
+[45/74] Compile [x64] StationPassages.cpp
+[46/74] Compile [x64] SurveyCoordinates.cpp
+[47/74] Compile [x64] SurveyAtmosphereVisual.cpp
+[48/74] Compile [x64] SurveyEnvironmentSave.cpp
+[49/74] Compile [x64] SurveyCabin.cpp
+[50/74] Compile [x64] SurveyExplorerQuery.cpp
+[51/74] Compile [x64] SurveyFlightInstruments.cpp
+[52/74] Compile [x64] SurveyGeology.cpp
+[53/74] Compile [x64] SurveyJournal.cpp
+[54/74] Compile [x64] SurveyOrbitalStation.cpp
+<integrated>\Source\StarProject\SurveyOrbitalStation.cpp(42,50): warning C4305: 'argument': truncation from 'double' to 'float'
+    TaskLight->SetLightColor(FLinearColor(1.,.84,.65));
+                                                 ^
+<integrated>\Source\StarProject\SurveyOrbitalStation.cpp(42,46): warning C4305: 'argument': truncation from 'double' to 'float'
+    TaskLight->SetLightColor(FLinearColor(1.,.84,.65));
+                                             ^
+[55/74] Compile [x64] SurveyMode.cpp
+<integrated>\Source\StarProject\SurveyMode.cpp(685,34): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                 ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,30): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                             ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,56): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                                       ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,52): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                                   ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,48): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                               ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,81): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                                                                ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,77): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                                                            ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,73): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                                                        ^
+<integrated>\Source\StarProject\SurveyMode.cpp(685,68): warning C4305: 'argument': truncation from 'double' to 'float'
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+                                                                   ^
+[56/74] Compile [x64] SurveyNavigation.cpp
+[57/74] Compile [x64] SurveyPort.cpp
+[58/74] Compile [x64] SurveyQuantum.cpp
+[59/74] Compile [x64] SurveySystem.cpp
+[60/74] Compile [x64] SurveySettlement.cpp
+[61/74] Compile [x64] SurveyTerrain.cpp
+[62/74] Compile [x64] SurveyWeather.cpp
+[63/74] Compile [x64] SurveyWorld.cpp
+[64/74] Compile [x64] TerrainContact.cpp
+[65/74] Compile [x64] TerrainGroupSampling.cpp
+[66/74] Compile [x64] TerrainGroupContact.cpp
+[67/74] Compile [x64] TerrainGroupSphere.cpp
+[68/74] Compile [x64] SurveyVessel.cpp
+[69/74] Compile [x64] TerrainGroups.cpp
+[70/74] Compile [x64] VolcanicMaterialPreview.cpp
+[71/74] Compile [x64] VesselMotion.cpp
+[72/74] Link [x64] UnrealEditor-StarProject.lib
+[73/74] Link [x64] UnrealEditor-StarProject.dll
+[74/74] WriteMetadata StarProjectEditor.target [NoUba]
+Some action result store tasks did not succeed
+Total time in Unreal Build Accelerator local executor: 205.49 seconds
+Output binary: <UE_5.8>\Engine\Binaries\Win64\UnrealEditor.exe
+Result: Succeeded
+Total execution time: 251.25 seconds

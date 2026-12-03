@@ -1,0 +1,552 @@
+{
+  "engineering_base": "501e34a571500a4502b29bcb23eb30a84d8b4d28",
+  "final_source_sha256": "9030f80d996e23d74a2eb8d00d1338a419723dc0e734c7419d1d1d9655b8ab47",
+  "source_manifest": "SourceManifest.json",
+  "source_files": 109,
+  "engine": {
+    "MajorVersion": 5,
+    "MinorVersion": 8,
+    "PatchVersion": 4,
+    "Changelist": 58902052,
+    "CompatibleChangelist": 55116800,
+    "IsLicenseeVersion": 0,
+    "IsPromotedBuild": 1,
+    "BranchName": "++UE5+Release-5.8"
+  },
+  "toolchain": {
+    "msvc": "14.44.35230",
+    "windows_sdk": "10.0.26100.0",
+    "dxgi_adapter": "Intel(R) Arc(TM) Graphics",
+    "dedicated_vram_bytes": 134217728,
+    "shared_bytes": 8333195264
+  },
+  "builds": {
+    "BaselineEditor": {
+      "elapsed_s": 308.92,
+      "log": "BaselineEditor.log.txt",
+      "actions": 71,
+      "status": "linked",
+      "binary_sha256": "7c5e32e9b7277e8929e14c5da84bc89688d295cb8be1ffdf65142b9bd01de336"
+    },
+    "DevelopmentGame": {
+      "elapsed_s": 198.13,
+      "log": "DevelopmentGame.log.txt",
+      "actions": 75,
+      "status": "linked",
+      "binary_sha256": "50fe812b13e76c7e8df9fb2c357830299eefdbf17cb52cffeafd84d7c65c9007"
+    },
+    "IntegratedVisualEditor": {
+      "elapsed_s": 251.25,
+      "log": "IntegratedVisualEditor.log.txt",
+      "actions": 74,
+      "status": "linked",
+      "binary_sha256": "c7b7889855868734a78644439873bfbf2d5767600242ab60a0fed22af39a6e14"
+    },
+    "FinalEditor": {
+      "elapsed_s": 16.64,
+      "log": "FinalEditor.log.txt",
+      "actions": 7,
+      "status": "linked",
+      "binary_sha256": "ca57a46b7ccdec1db5f14412a50f58b6e04bad74d1dbf86aa6a849490960e756"
+    },
+    "FinalGame": {
+      "elapsed_s": 33.7,
+      "log": "FinalGame.log.txt",
+      "actions": 4,
+      "status": "linked",
+      "binary_sha256": "32d24cd9a0b5674361ab220eabd28501a4572a0287e20fe87967a72f9a1f1daa"
+    },
+    "CombinedGalleryEditor": {
+      "elapsed_s": 58.09,
+      "log": "CombinedGalleryEditor.log.txt",
+      "actions": 7,
+      "status": "linked",
+      "binary_sha256": "fba621b8f3a75f5b4938009c37d9dc18ed3f6945436411d12c1cfd8fac998d60",
+      "initial_uht_generated_files": 30,
+      "incremental_uht_generated_files": 3,
+      "initial_failure": "MSVC C2512 in PlanetProxyComponent.cpp. UProceduralMeshComponent requires FObjectInitializer.",
+      "correction": "The derived constructor forwards the Unreal object initializer to Super."
+    }
+  },
+  "visual_pr10": "ec7904283bb7a7c71fc7a1b28ab175e3182624c3",
+  "visual_editor_uht_files": 28,
+  "content_lfs": {
+    "required": 122,
+    "sha256_verified": 47,
+    "missing_bytes": 174432639,
+    "missing": [
+      {
+        "path": "Content/Survey/OrbitalStation/M_DockService.uasset",
+        "sha256": "0b3560aa73c232bd5449fd7883fae1d45d50d0e60b74bfa8d827669d3a2d7151",
+        "bytes": 8435,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/M_DockSign.uasset",
+        "sha256": "542faf89d7a3821e4658b83a30fe519a792b3a144654d9b8c9605e291dfb1481",
+        "bytes": 6109,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/M_DockWayfinding.uasset",
+        "sha256": "54217217e4100a41f4b4b6a9cd802256cc39d5d67177489a4392df922d238a40",
+        "bytes": 6145,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/M_StationDetail.uasset",
+        "sha256": "ec5da03afc21bf245b454ff0a09715b0e1eceea72a65d9ae30e011002add53a2",
+        "bytes": 12401,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/M_StationPlate.uasset",
+        "sha256": "bd52ee19f71c35cbcff9be9737aee745a3c9635e83af239f321c80bab86c3f7a",
+        "bytes": 8697,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_DockService.uasset",
+        "sha256": "a05a89ae4b84b15e30464809dcaa3b03caad9be8fd5ab44cdf3282cd5122098b",
+        "bytes": 2279377,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_DockServiceNormal.uasset",
+        "sha256": "190c8a5b3ca7c85c507e05d6efd5efc37973044b435084d5b585ad00cc26f687",
+        "bytes": 27152,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_DockServiceRough.uasset",
+        "sha256": "1c575d40a22a319ad6ea94ee7f4048421d3f16aefaa47b70576d14d312668a6b",
+        "bytes": 1587408,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_DockSigns.uasset",
+        "sha256": "d6bec5536e215d073ac63e95e74123be9be48b202b745eeb3f6efb6797978d98",
+        "bytes": 44011,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_DockWaymarks.uasset",
+        "sha256": "3cbad5b63ea916d4dab45c83cc5ad912f26622ff145be95e04a16c815c27eb1b",
+        "bytes": 63314,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_Plate.uasset",
+        "sha256": "1a8e2a3a93d125038e81188868c38029f83447f431368333a883844bfd908d78",
+        "bytes": 852194,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_PlateNormal.uasset",
+        "sha256": "e405f9a25327338da32119f453bdbf8e9725ac4d320bc386d9b5f2130907f85d",
+        "bytes": 21758,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/OrbitalStation/T_PlateRough.uasset",
+        "sha256": "5beaf4ce082ccc5da3939b5fabbf53b9dca142a9179af8b2c59427899777138b",
+        "bytes": 1029316,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Alloy.uasset",
+        "sha256": "afb1d415acf11cb938ccec47b0a923467f628f090d0b9aec9b65caf9d6e10d3a",
+        "bytes": 21329,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_ArcadeGlass.uasset",
+        "sha256": "fbe3b7781bedcf3d0f7dec28b9f356689aea63fd1de5906cac4efe6cf04abf41",
+        "bytes": 12192,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_ArcadePaving.uasset",
+        "sha256": "76ef1370ffbdfae3799cf8d71ea926c00fc1f6c1225e088969fd327e25c3536f",
+        "bytes": 21382,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Bronze.uasset",
+        "sha256": "4ce0a74a6e90076745122354513bb11b6fe66b9e943e9f9f9997e8c1c0088b62",
+        "bytes": 22646,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_CastStone.uasset",
+        "sha256": "afa190c0448837e59a2c49f4c172d58bc87633b75d81c705f1f1174fd3e2723d",
+        "bytes": 21399,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_CivicFacade.uasset",
+        "sha256": "200d2d3a912c61ee404103c089a1fec22ab69336b336feacbdbc961dbc51056c",
+        "bytes": 21371,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_CurtainGlass.uasset",
+        "sha256": "bc256f35f6401f7615264c860b3694ddd603125ce29952bb0211e75dc7f8b76d",
+        "bytes": 12199,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Enamel.uasset",
+        "sha256": "d69469c689637769efa16e47b405b02892f36b4fa975fadc806b2146b8b069df",
+        "bytes": 21336,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Pane.uasset",
+        "sha256": "bb52a77decbd358d849f1a4c7988d3a7fd373dbd51f51912c59487410d87f79f",
+        "bytes": 12270,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Plaza.uasset",
+        "sha256": "b0c0e48affedd7e43698d4b038b3febfd943745d09cc010e0c0c31381fc84163",
+        "bytes": 21329,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_PolarCeramic.uasset",
+        "sha256": "8a1c8cfb0ac47f0bc594575769cbd14fbfc10f8193c09bde7709d2ee54c65a90",
+        "bytes": 21378,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Rubber.uasset",
+        "sha256": "c32f64e4acfa7ed24552bc5fa6f1570318bec8c4c414a85d2bfc6be6b6f1a2f9",
+        "bytes": 21307,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_SolarRibbon.uasset",
+        "sha256": "b9232b3533ac19bcb9687dae31a0222969f4124da77eb93bc081837451088bb7",
+        "bytes": 21371,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Steel.uasset",
+        "sha256": "3bfc98cab4cc8796c4603aafeaf3f003e490e9a8063d9aee8fbfcf79495f1f90",
+        "bytes": 22639,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_Terrazzo.uasset",
+        "sha256": "f133e60bc26864946dd5743ecd69c700a4210a25d35182dbb512566f931f5805",
+        "bytes": 21354,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/M_ZincCladding.uasset",
+        "sha256": "b87774abb4da19e8b9805c98c33e7f22ee821bb10e1b7340f0746253634cd333",
+        "bytes": 21420,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/SM_MeridianGallery.uasset",
+        "sha256": "961f4a34b6a3a384bd65c953ea4252677524e4d1f7fddf8b6d633d75b7792a15",
+        "bytes": 48370,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/SM_MeridianLantern.uasset",
+        "sha256": "42fedb19c9b184c6cd577d76527eaf6e38cada0fa845e7dde3daf1faa5f6749c",
+        "bytes": 83270,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/SM_MeridianObservatory.uasset",
+        "sha256": "ca5af5b6a565ba849716cedaccd0a937f88fba32ed571e0efa238cbb0f8fcce6",
+        "bytes": 68269,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/T_CivicAggregate.uasset",
+        "sha256": "bd812df32a188d826f89c59386c66d0fe0beeda9db2adbaca8901032c9c370b4",
+        "bytes": 384285,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/T_CivicBrushed.uasset",
+        "sha256": "f55c8d2b6386bba2ba45c055dd858c5ccfa382b4237667f92bbb19e13c59e910",
+        "bytes": 370737,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/T_CivicCoating.uasset",
+        "sha256": "8bd52f33ed4da39cd05470ffd3aaf7dd7986e38f70818049a901828106cfc2dc",
+        "bytes": 476477,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/T_CivicMineral.uasset",
+        "sha256": "807b79d90d73dc4d41be4b542c1cc3ff1d000d892614f7a736c0bb1e517900be",
+        "bytes": 486739,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/T_CivicRebate.uasset",
+        "sha256": "79d7ee541f89bbdfb8e19fb902c184d6a070bf9053b4db08662a2737f3b19904",
+        "bytes": 29373,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Azure.uasset",
+        "sha256": "9d1763848f6f0ce046258ae39ba593302fb8e81749cfa4c78e980ca4cc34d601",
+        "bytes": 7672,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Clear.uasset",
+        "sha256": "0afe11087ef71bb09716623b765e61c75d44f5caba670bc33cc470e43ed0855d",
+        "bytes": 9722,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Courtesy.uasset",
+        "sha256": "3c4d4f89d898675693fed98b570aea66f0bf4ce9a4f763d7818ce2da45098892",
+        "bytes": 7690,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Diffuser.uasset",
+        "sha256": "19acd19fc16ffa7547d2c5214826f5494cde90a5d185214e172e4979b63fad11",
+        "bytes": 7690,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Foliage.uasset",
+        "sha256": "cb860f7bd874a4e72af1cb54f1b359585eb44b0243973648d24359a8f930decc",
+        "bytes": 7684,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Graphite.uasset",
+        "sha256": "6e216dcdd503bbffb9cd8c104f49da9d4577827d3b1b362f28d9a02d0241307d",
+        "bytes": 10427,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Iris.uasset",
+        "sha256": "209322b69591383c0f9d8a31275e5361d2031c1809eb63a918af1cdc2e8003cc",
+        "bytes": 7666,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_LineLight.uasset",
+        "sha256": "3d3d2405e51d0a914aac28eb12b6b2d7b267192c09a812a40c4587e5fc753e85",
+        "bytes": 7696,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Porcelain.uasset",
+        "sha256": "3be48f46285f8b6df9dd432c22b3847b40f77cf445e332e5a3e11af016608fd2",
+        "bytes": 10427,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_SafetyGrip.uasset",
+        "sha256": "7268bde39e72d88502e776fc3e469fc3a3a156ee39175d97a17b0a22786ece49",
+        "bytes": 7702,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Titanium.uasset",
+        "sha256": "5a0c13458fa6ebf55062f731a633ca53cdfb94a5ba1a5e4f7245229f66f40a90",
+        "bytes": 10421,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/M_Upholstery.uasset",
+        "sha256": "d3a58c0e4b3356df68d6526e4da2a4a3b1e6a56e3fe0e515d876157e311abe25",
+        "bytes": 9809,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_BoardingSill.uasset",
+        "sha256": "ad5f42a790cf92b959433c7a439744a12a61a8d311e67806ba43c8bcffb6c2ff",
+        "bytes": 23119,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_DistrictCoach.uasset",
+        "sha256": "0978d5c600fe606ecac91513f22cf1147ce618cc4cb888e8072eff8513392e2c",
+        "bytes": 249056,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_DistrictThroat.uasset",
+        "sha256": "11dc9c8a3d2f4224987501e24af13e48d306648a0ee9a706a471715ace8e37d8",
+        "bytes": 63916,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_ExpressCoach.uasset",
+        "sha256": "f469b84205e8a589bbe4546db253ae61bb6bbedf91b71401f0c03f7664ee2c90",
+        "bytes": 218484,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_ExpressThroat.uasset",
+        "sha256": "f42a2d61bc74ad7e26df2cd13a5fb6ec027ff188d93037587be38779c5d9363b",
+        "bytes": 63713,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_SlidingLeaf.uasset",
+        "sha256": "a64f9f477eefa01e406ed7b3dd663cf9e4cf7018752f4f34e416748c19d8946b",
+        "bytes": 23239,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_TransitBore.uasset",
+        "sha256": "0bb9d03f9c5691144fc8709c7d5786609d896249dde86898242c55b2cadfb8de",
+        "bytes": 46574,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_TransitBuffer.uasset",
+        "sha256": "3ec4f599d5dfeaf406347f09999412fc721bbbbe4549bfa425a640abaaf5cb19",
+        "bytes": 26996,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_TransitGuideRail.uasset",
+        "sha256": "a61b102fa15429a3f41c1d05ee9da1d1992af7b86bc865cbb7394bd6d13ca5f2",
+        "bytes": 28977,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_TransitPlatform.uasset",
+        "sha256": "8418797ba5c86e9723657728ff13c57c706096ddad6dfe25e41910ac6896b175",
+        "bytes": 546075,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Port/Transit/SM_TransitViaduct.uasset",
+        "sha256": "a227ee94bc2ca9edd3185e96579e10134d888b47e484d000926ae9803ec4917d",
+        "bytes": 39310,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/SurveySystem.umap",
+        "sha256": "8c3546b0e5015025d9381f76d86f61fd0a96d29219ee2394f39039da24fa80e7",
+        "bytes": 161335290,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_CanopyCoat.uasset",
+        "sha256": "1151927318848e3bbdf62b3953954fa0dd140d6bce970cee8348c7e1f30e2515",
+        "bytes": 6429,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_CockpitDisplay.uasset",
+        "sha256": "be72f053a57effd1ce5b4b7c6be8dabf44d4458c52f4eda4f583b47df6f6069b",
+        "bytes": 5973,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_HullEnamel.uasset",
+        "sha256": "21dcb42c6d11877e3201e5c6fa82f7ff5e0acebf29eda4f256b0fedaf078c6de",
+        "bytes": 8385,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_MouldedRubber.uasset",
+        "sha256": "e0f8c7ca618c7bef680cc9bc9a8dce4f1d228177549bcb3421aa17f4898be9b9",
+        "bytes": 6915,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_PressureGlass.uasset",
+        "sha256": "4dfed2b0885664c6e6758735afb3397275f7a0a0a8a935dad4a02e0c95b98ff3",
+        "bytes": 8104,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_ServiceCover.uasset",
+        "sha256": "ee876dde7ceecfcdbfb47d87280f5047fd346e4835ffa2df421edeb5ad8c7795",
+        "bytes": 6876,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_ServicePaint.uasset",
+        "sha256": "10c8a67376b5b746b5cd540d3f4f6cf567927291699181ef540865d4d7dfc2ff",
+        "bytes": 6657,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/M_ServiceStencil.uasset",
+        "sha256": "63885942e72803a5e6e6d781dcc16edc18849ce4726c6bd1c6268d0bb1d9de13",
+        "bytes": 6669,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/T_AccessStencil.uasset",
+        "sha256": "c079593af5a0655145fa378542f7b0262a3a1bd24f0af58dd7c39b0f1751872e",
+        "bytes": 16352,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/T_ServiceAlloy.uasset",
+        "sha256": "6a96fb1c98da13800a477179473ea6656ac08079dc0dc5ef54de0912c2aef30d",
+        "bytes": 713918,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/T_ServiceCover.uasset",
+        "sha256": "5fe89b4cb2ad7e5c8f3d934a164465d5cdbdad8d7b5cb50e92e88dc80afe4bcc",
+        "bytes": 346595,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/T_ServiceCoverMasks.uasset",
+        "sha256": "8748b8b03732970782b8072772cece1d18bd130176f8538cebe3edd9dfd89425",
+        "bytes": 454486,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/T_ServiceCoverNormal.uasset",
+        "sha256": "a701e722ab78304f93f6cb688fe427832b81eb96e99b6807d55ec31b2996d844",
+        "bytes": 1184585,
+        "hydrated": false
+      },
+      {
+        "path": "Content/Survey/Vessel/T_ServiceRoughness.uasset",
+        "sha256": "fe30357ef4d005b3b5afb392b5eddd3f07a2290f64128b7cc939e3f0e0af736b",
+        "bytes": 680581,
+        "hydrated": false
+      }
+    ],
+    "additional_search": {
+      "project_and_work_files": 13366,
+      "local_git_objects": 2720,
+      "zip_archives": 14,
+      "additional_verified_payloads": 0
+    }
+  },
+  "packaged_acceptance": {
+    "status": "blocked_before_cook",
+    "driver": "Tools/WeatherValidation/WindowsAcceptance.py",
+    "git_lfs_fetch": "GitHub LFS batch hostname did not resolve in this shell.",
+    "suite": null,
+    "journal_process_restarts": null,
+    "on_foot_flight_train": null,
+    "hardware_visual_inspection": null
+  },
+  "entry_map_editor_automation": {
+    "status": "no_report",
+    "game_map": "/Engine/Maps/Entry",
+    "mode": "-game -nullrhi",
+    "startup": "An instrumented editor launch exited with 0xC0000005 in UnrealEditor-Core before automation initialized. The startup trace includes Windows SetStoredValue and GetMachineId; ordinary unattended launches returned zero without producing an engine log or test report.",
+    "registry_probe": "Opening the Unreal Engine Identifiers key for either read or write in this Windows session returned access denied (WinError 5)."
+  }
+}

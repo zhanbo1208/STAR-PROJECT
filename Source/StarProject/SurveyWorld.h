@@ -21,6 +21,7 @@ public:
     virtual void Tick(float Dt) override;
     void SelectDetail(const FVector& Viewer);
     int32 FineCount() const;
+    void ApplyMeanAerosol(double RelativeColumn);
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<USkyAtmosphereComponent> Atmosphere;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UVolumetricCloudComponent> Clouds;
     // Vertical extinction optical depth of suspended dust at the reference surface.
@@ -47,6 +48,7 @@ public:
     UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="1", Units="cm")) double Radius = 126000000.;
     UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="0", Units="lux")) float Illuminance = 12.f;
     static FVector InitialPosition();
+    void SetApparentPosition(const FVector& WorldCm, const FVector& DirectionToSun, const FQuat& SkyRotation);
 private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> DistantStars;
     UPROPERTY() TObjectPtr<UMaterialInterface> LegacySkyMaterial;

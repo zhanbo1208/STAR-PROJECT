@@ -1,0 +1,277 @@
+# Four-planet environment development log
+
+## Mission and baseline
+
+Continue the owner's dynamic planetary environment mission on `codex/dynamic-planetary-environment`. The acceptance target is a single authoritative simulator in the main UE project, shared with the standalone expedition's weather implementation, with deterministic time, four body states, regional sampling, optical output, preservation of existing checkpoints, measurements, and a verified Windows build when available. Claude owns cloud materials and visual direction. The owner retains merge authority.
+
+Starting upstream `c1f23bcf846ee7434c0ff124ebc315e0a0a1fd71`, latest release tag `v0.8.0`; clean checkout before this mission. Both other upstream heads are ancestors of main (`1b505b1` atmosphere/geology and `65147f9` Mission Guidance). The atlas remains an independent HTML application. PR #9 targets orbital proxies and regional dust; #10 adds wind-driven visual state on its own branch. The full-scale volcanic sample was already validated on `6672899` and archived at `1878dee` in the collaborating fork.
+
+### Runtime audit
+
+The root scene places Meridian at the origin, uses an authored station and quantum route, a four-skid landing check, and body-relative flight controls. Its V instrument reads the equilibrium column; sample lockers use regulated pressure. Root stable celestial IDs begin at 1; expedition planet indexes begin at 0. The expedition has an independent Unreal project under Playtests/MissionGuidance with four dynamic globes, a fixed 15 s climate update, species exchange, local Redbank mine dust, and flight instruments tied to local air. The initial root does not run these globes. Import the solver while preserving each game's existing authored baseline and save semantics. Keep local weather sampling separate from global sky optics.
+
+### Verification environment
+
+Linux, GNU C++ 14.2, Git LFS 3.6.1. The repository lists 1,323 LFS paths. The initial checkout holds pointers, including the basin cloud material. No UE 5.8.4 Editor, UHT, Windows SDK or Windows packaging target was available on this runner. No baseline native game suite, visual travel, or six-process save test could be executed here. The legacy Three.js preview smoke passed before changes. Current root tests include DockArrival, QuantumTrip, MouseFlight, VesselMotion, BasinTraverse, station/transport and checkpoint coverage. They are separate from playable expedition tests. Preserve default input, travel times and authored station coordinates. Reuse Windows test commands in the handoff.
+
+### First portable checks
+
+The high-latitude zonal wave experiment exercises the production face-flux solver under a prescribed solid rotation. Cases cover the seam, a zonally constant field, explicit settling into the surface reservoir, and three grid resolutions. See Tools/WeatherValidation and the measured CSV under Docs/EnvironmentValidation. No renormalization is applied.
+
+## Published checkpoints and next gate
+
+| Published commit | Reviewable result | Checks or remaining gate |
+|---|---|---|
+| `d4eebaa`, `b4d7ef3` | Share the expedition kernel and add environment clock/solar geometry | Portable four-planet rotation, pole, restore and rate tests |
+| `866080b` | Bound finite-volume step, upgrade momentum and perturbed hydrostatic reconstruction | Warm-column residual below 8e-10, polar pulse mass residual below 7e-15 |
+| `dbb60bc`, `d09e96a` | Connect weather/sky/HUD and persisted cloud phase to the root game; typed PR #10 visual adapter | Host replay and bridge tests pass; integrated material cook and rendered gameplay pending |
+| `988efa3` | Schema-2 snapshot and schema-1 migration | Exact four-body host process replay, six invalid-state cases rejected |
+| `0e7337d`, `6a6c1a8` | 100 rotations, resolution/timestep runs, perturbation and cost data | 3 million steps, max species/dust inventory drift below 7e-13 |
+| `87cc0bd` | Four-world physical maps and CSV exporter | 1,160 samples in the one-rotation run |
+| `7f7bb03`, `630b7e3` | Win64 packaging staging, acceptance driver and fixed-light cloud benchmark | Windows build, 37 declared root automation cases and 6 restart processes pending |
+| `28b2831` | Optional face-integrated velocity stencil | Tilted solid rotation, nonlinear flow, four 10-rotation stress trials and paired timings; default policy unchanged |
+
+Review [PR #13](https://github.com/zhanbo1208/STAR-PROJECT/pull/13). Branch source trees were compared at every published checkpoint. The task stays open for native acceptance and combined artistic integration. If a matching Windows runner is available, start with the package and independent restart checks in the [handoff](AtmosphereDevelopmentHandoff.md). A Linux continuation can investigate higher-order monotone reconstruction using the compact-bell and nonlinear divergence tests; keep alternatives opt-in and record accuracy, positivity, memory and cost. Verify current heads and existing experiments before duplicating any work.
+
+### Four-body thermal closure from checkpoint 7060cd6
+
+The portable suite now includes an independent ledger for the default 290-cell solver. Run
+`python3 Tools/WeatherValidation/run.py /tmp/star-budget --rotations 1` and compare
+`thermal_budget.csv` with the [committed result](EnvironmentValidation/thermal_budget.csv).
+Each world takes 15 s midpoint-sun steps for its own first rotation. Before each step the
+ledger integrates absorbed sunlight, prescribed downward IR and emitted ground radiation.
+It compares their net input with the measured change in equal-area mean thermal storage
+(air enthalpy plus skin and condensate sensible heat, minus the latent heat of condensate).
+Horizontal transport cancels in the global sum. Sensible exchange and phase transfers are
+internal. Wind kinetic energy and its dissipation are outside this thermal model.
+
+All four worlds cooled during spin-up. Net storage change ranged from −17.25 kJ/m² (Rime)
+to −698.53 kJ/m² (Ferrum). Maximum absolute cumulative residual was 2.75e-7 J/m² or less,
+and maximum single-step residual was below 8.82e-8 J/m². A temporary negative control that
+credited only 99% of the sensible heat to the air failed the closure assertion. This establishes
+global bookkeeping for the specified forcing, leaving regional flux accuracy, long-term
+thermal equilibrium, and Windows gameplay acceptance open.
+
+### Regional enthalpy transport from checkpoint db68ac5
+
+The [regional heat experiment](../Tools/WeatherValidation/RegionalHeat.cpp) starts a pair
+of production globes with identical ground, gas inventory and solid-body zonal winds.
+One receives an air-enthalpy perturbation with exact cell means of
+`A cos(latitude) cos(longitude − π/4)`, with longitude measured from the test region's
+west edge. The region spans longitudes 0 to π and every nonpolar ring. Each polar cap
+has zero longitudinal mean perturbation. The amplitude is 1% of the smallest baseline
+air enthalpy on that grid. Over one step the paired ground radiation inputs agree.
+The shared storage calculation includes both surface and air, so local sensible and phase
+exchange cancel and the change in the regional difference measures horizontal transport.
+
+The independent reference integrates the cosine translated by `equatorial speed × dt / radius`
+over exactly the same strip. Rates are per square metre of the entire planet. Across four
+worlds and both wind directions, absolute relative errors were 21.48–29.86% on 6 rings,
+13.10–13.20% on 12, 6.18–6.96% on 24 and 3.03–3.52% on 48. All 32 cases produced the
+correct sign. In a temporary build omitting only the air-heat face transfer, the four-body
+global thermal ledger passed and the regional check failed. This test measures the response
+to one smooth wave over five seconds; sustained day-to-night heat redistribution under
+evolving winds still requires a separate experiment.
+
+Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-regional --rotations 1`.
+Compare `regional_heat.csv` to the [committed output](EnvironmentValidation/regional_heat.csv).
+
+### First-rotation day/night transport from checkpoint 3c83e7f
+
+The [terminator diagnostic](../Tools/WeatherValidation/DayNightHeat.cpp) advances each
+world with its default dynamics and a rotating sun for one full rotation at 6, 12 and
+24 rings. Each step uses the same midpoint sun as the weather kernel. The probe sums
+the signed donor-column air enthalpy carried by winds across faces whose cell centres
+lie on opposite sides of the terminator. It independently estimates net import from
+the change in night-side thermal storage less net infrared input; nightside direct
+sunlight is zero. It holds the night mask fixed across each step, then recomputes it
+for the next step. This excludes heat reclassified when dawn or dusk passes a cell.
+The discrete boundary follows mesh faces, including those around the polar caps.
+
+[Rates](EnvironmentValidation/day_night_heat.csv) are first-rotation time averages per
+square metre of **total planetary surface**. Default 12-ring net imports into night
+are +1.492, −1.033, +0.0864 and +2.359 W/m² for Meridian, Ferrum, Rime and Cinder.
+Meridian's gross day-to-night and reverse rates are 212.245 and 210.753 W/m².
+Signs agree at all three resolutions; Ferrum shifts to −0.933 W/m² at 24 rings.
+The largest single-step discrepancy between face flux and storage was below
+5.53e-9 W/m². A temporary build that reduced only enthalpy transport by 1% failed
+the per-step closure assertion. These measurements cover spin-up from the authored
+atmospheres. Convergence to a late-time climate and physical accuracy of the winds
+require further evidence.
+
+Run `python3 Tools/WeatherValidation/run.py /tmp/star-terminator --rotations 1`
+and compare its `day_night_heat.csv` with the tracked output.
+
+### Ferrum heat transport over 32 continuous rotations from f67be7d
+
+The terminator probe can now retain evolving weather and absolute solar time across
+rotation boundaries while resetting only the flux accumulators. Run the extended case
+with `python3 Tools/WeatherValidation/run.py /tmp/star-ferrum --rotations 1 --ferrum-heat-series`.
+The extra switch runs Ferrum for 32 of its 19-hour rotations on each of the 6-, 12-
+and 24-ring grids. The standard one-rotation output retains its original format.
+
+All [96 rotation means](EnvironmentValidation/ferrum_heat_series.csv) show net air
+enthalpy export from the night side. On the default grid, export increased from 1.033
+W/m² in rotation 1 to 1.616 W/m² in rotation 32. The final coarse and fine values
+were 1.516 and 1.546 W/m². The independent storage/radiation budget agreed with the
+face sum to within 4.93e-10 W/m² on every step, normalized by total planetary area.
+
+For interpretation, the probe splits donor air enthalpy into column heat capacity
+times the authored equatorial reference (310 K) and the remainder associated with
+the donor temperature departure from that reference. On the default grid in rotation
+32 these fluxes were −1.751 and +0.135 W/m² respectively (positive into night).
+The first term measures transport of gas heat capacity across the discrete moving
+night boundary with the mask held fixed during each step. Both terms depend on the
+chosen reference. The persistent sign describes total model enthalpy transport;
+it does not establish export of a warm anomaly or a steady-state climate.
+
+### Redbank walking-scale mineral plume from c5b0eab
+
+The [Redbank host probe](../Tools/WeatherValidation/RedbankPlume.cpp) compiles the
+expedition's own globe, atmosphere profile and road dust implementation. It drives the
+24 two-metre road bands with sampled north wind at Ferrum's authored landing direction
+(−X), refreshing climate at 15 s under a reproducible test sun. Each run covers ten
+108 s crusher cycles. The road and gallery sample positions are 12 m apart at 1.75 m
+eye height. The closed 320 kg mine inventory is distributed across the loading plant,
+airborne bands and deposited stock. The global wind supplies forcing only.
+
+The [four timestep runs](EnvironmentValidation/redbank_plume.csv) bound inventory drift
+below 1e-11 kg. At fine resolution (0.025 s), road peak extinction was 0.43954/m; at
+that instant the sheltered gallery measured 0.00534/m. The timestep differences in
+mean road extinction approximately halved at each refinement. At 40 s into each cycle
+the probe independently integrates the spatial extinction field over its horizontal
+support and the lowest 45 m, dividing by 430 m²/kg to recover suspended mass.
+The relative deficit of 0.02896% is consistent with midpoint quadrature on 0.25 m
+vertical intervals and the omitted exponential tail above 15 scale heights. A temporary
+1% reduction in the extinction coefficient failed the check while leaving the mass
+equations intact. These data measure local dust extinction alone; total in-game
+visibility also uses the background gas and global aerosol field.
+
+Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-redbank --rotations 1`
+and compare `redbank_plume.csv` with the committed output. A two-way globe/patch mass
+budget and a packaged Windows road traversal remain separate acceptance items.
+
+### Two-way Redbank exchange from f88fa33
+
+The expedition dust field now exposes an optional open-boundary step. North-edge
+inflow equals the prescribed shallow dust column (kg/m²) times the effective 29 m
+strip width, crosswind speed and substep duration, limited by the parent stock
+available at the start of the interval. Airborne mass leaving the last band is
+reported as export. Gallery capture, settling and crusher recovery operate as
+before. The existing gameplay step retains its closed stock of 320 kg.
+
+The [host driver](../Tools/WeatherValidation/RedbankExchange.cpp) debits imports
+and credits exports to one Ferrum cell in kg/m² every 15 s before advancing its
+weather. It uses the nearest cell centre to the landing direction; wind uses the
+interpolated site sample. The test measures the actual rounded change in the
+parent column times its area before the climate step. Adding those changes to
+the mine inventory change isolates the exchange residual from planetary transport
+and deposition. A separate depleted-donor case caps inflow at 1 gram.
+
+Across ten crusher cycles, three grid sizes and three prescribed inlet fractions,
+the largest cumulative exchange residual was below 8e-8 kg; the largest local
+15 s residual was below 6.1e-13 kg. On 12 rings with 1% of the parent column
+available to the shallow layer, the mine imported 0.14438 kg and exported 1.21376 kg.
+Using the entire column as a stress case reversed the net flow: the mine gained
+13.15152 kg. The fractions are experimental inputs. The parent represents background
+dust and the mine starts with a separate mineral stock. A physical near-surface
+mixing model, footprint weights, and restart support for a changing local inventory
+are still required before enabling open exchange in the game. The current mine
+journal intentionally validates a closed 320 kg inventory.
+
+Reproduce with `python3 Tools/WeatherValidation/run.py /tmp/star-exchange --rotations 1`
+and compare [redbank_exchange.csv](EnvironmentValidation/redbank_exchange.csv).
+
+### Redbank boundary ownership from 67b5900
+
+The previous probe booked both fluxes to the nearest cell centre to the landing site.
+The district frame in SurveyFieldDistrict.cpp places road east along −Y and road north
+along +Z on Ferrum's equator (landing normal −X). The 24 two-metre bands extend from
++40 m north to −8 m. Their triangular along-road profile spans east coordinates 76 to
+134 m. Inflow crosses the north face; suspended outflow crosses the south face. Each
+edge lies wholly inside one parent cell on the four tested grids, so its full flux
+belongs to that cell. Interior footprint area does not enter this boundary flux integral.
+
+The probe projects both endpoints of each edge using the nominal Ferrum radius and the
+district tangent plane. At this site the endpoints bound each edge's latitude and
+longitude; an edge whose endpoints resolve to different cells is rejected. This is
+specific to the authored footprint. The shared globe lookup uses the finite-volume
+ring boundaries, longitude sector edges and both polar caps. All cell centres on each
+tested grid map back to their own cell.
+
+On the default 12-ring grid, cell 157 supplies the inlet and cell 133 receives outflow.
+The 11-ring control places both edges inside cell 122. At 1% accessible column on the
+default grid, 0.144382 kg entered the mine and 1.213764 kg left it over ten crusher
+cycles. Across all twelve cases the maximum absolute cumulative exchange residual was
+6.78e-7 kg. Each distinct cell's signed change is also checked every 15 s. Redirecting
+outflow to the inlet in a temporary build failed that check, even though both transfers
+were still booked to the globe. Open exchange remains confined to the numerical driver.
+
+Run `python3 Tools/WeatherValidation/run.py /tmp/star-footprint --rotations 1` and compare
+[redbank_exchange.csv](EnvironmentValidation/redbank_exchange.csv). Variable-inventory
+save/restore and near-surface mixing calibration remain open.
+
+### Open-inventory restart from 11d1777
+
+The Redbank field now accepts an explicitly open inventory when restoring its two
+reservoirs and 24 airborne bands. The expected mass is the original 320 kg plus
+cumulative imports minus cumulative exports; the caller stores both totals alongside
+the parent weather state. Restoration validates finite nonnegative reservoirs and
+flux totals and the existing 1 g mass tolerance before applying any field. The normal
+expedition reader continues to validate the original closed-stock payload.
+
+The 12-ring [host replay](../Tools/WeatherValidation/RedbankExchange.cpp) writes a
+versioned numerical fixture at 555 s after the parent exchange and climate tick.
+It includes the accessible-column fraction, simulated time, both flux totals, every
+Ferrum weather column and the local inventory. The writer continues uninterrupted to
+1080 s. A separate process loads the fixture and advances the remaining 525 s.
+The two final round-trip-precision state files must match byte for byte. Cases cover
+1% accessible column (net loss) and 100% (net gain). Invalid cumulative fluxes, an
+inconsistent ledger and a negative band are rejected without changing the live mine.
+The legacy closed-stock reader rejects each open checkpoint in these two scenarios.
+
+Run `python3 Tools/WeatherValidation/run.py /tmp/star-redbank-replay --rotations 1`.
+The [results](EnvironmentValidation/redbank_replay.csv) include final mine mass and
+the SHA-256 of each continuous final state. Compare hashes on the same numerical
+toolchain. This exercises fresh-process reconstruction with the production solver;
+the fixture is specific to the Ferrum test geometry and tick schedule. Coupled
+Unreal slot serialization, corruption detection for the full record and native
+restart acceptance are still pending.
+
+### Four-planet continuation from published a2e0cec
+
+The local environment checkout was clean at 7060cd6. The upstream review branch was eight commits ahead. Development resumed at a2e0cec after a fast-forward. Remote main remained c1f23bc. The four original remote heads and the existing session-only checkpoint were retained. A separate clean archive of the starting source passed the 10-rotation suite, all 12 temporal refinements, the independent polar transport oracle, checkpoint replay and preview smoke. A second baseline run completed 100 rotations of each planet. Git LFS 3.6.1 and GCC 14.2 were available on Linux x86-64.
+
+| Published milestone | Evidence and result |
+|---|---|
+| 724a6d8 · Packaged restart evidence | Six copies of a successful unphased no-op passed the old host check. Each of Port, Field and Orbit now needs exactly one matching write marker and read marker under the run-specific profile, with a successful engine result. |
+| 0957418, 6fd87cb · Stellar forcing in weather saves | Reproduced divergent four-body continuation when reopening a schema-2 save with a different map sun. Persisted the fixed stellar forcing direction in schema 3, kept old formats readable, and replayed a changed-map save in a separate process. Golden CRCs generated by the previous implementation check both legacy encodings. |
+| d7d6f27 · Polar thermal benchmark | Coupled prescribed thermal advection and sensible exchange against an analytic rotating dipole. Eleven cases tested spatial refinement, timestep halving, bounds and stationary relaxation. |
+| 5d50eb0, 1e31036 · Ferrum inlet | Replaced an arbitrary fraction in the opt-in experiment with an explicitly assumed vertical overlap. Sampled the source that places the ore road to determine the inlet height. At 928 points the highest floor/terrain mismatch was 2.01 µm. |
+| e33061c · Express route | Require a dedicated game process with route auditing, the UE report and six ordered milestones in its per-frame data. The combined Windows evidence-parser suite passed ten host tests. |
+| b7f5982 · Bounded dust transport | All 18 full-turn runs remained nonnegative. The optional limiter improved peak retention and L1 error, but increased medium-grid quarter-turn centroid error. All four bodies completed ten additional rotations under the option and reproduced the next step after packing and restoring. |
+| ee9518b, caef510 · Regional sightline | Root subsystem API and shared numerical helper use the same current grid and optical profile. Compared four bodies in 48 radial/limb runs and measured CPU query cost. |
+| 684f3a2, 829cc9a · Reproduction and pursuit | Generated the polar transport figure from committed data and preserved the complete 30-section assignment in `Docs/AtmosphereMission.md`. |
+| 17c3feb · Claude interface | Rechecked PRs #9 and #10, corrected the terrain-relative haze sampling position and mapped the different material units. The visual adapter compiled against the current #10 declaration with a host stub. Native compositing and asset cooking remain open. |
+
+The complete candidate replay used `python3 Tools/WeatherValidation/run.py /tmp/star-atmosphere-final-terrain --rotations 100 --ferrum-heat-series`. At default resolution the four worlds reproduced all the physical columns of the original century dataset at their published precision, across 3,000,000 simulated steps. The maximum relative inventory drift was 6.9733484098e−13. Nineteen deterministic diagnostic files matched the corresponding committed files byte for byte. This includes the new thermal, optical, compact plume and terrain probes. Runtime timings are measurements and are excluded from byte comparisons. [Candidate century rows](EnvironmentValidation/century_replay.csv) · [A–L report and reproduction](AtmosphereDevelopmentHandoff.md)
+
+The Linux preview and fresh-process native-kernel replay passed. The Win64 driver was invoked and reported its missing Windows/graphics dependency before build. The host carried 122 LFS pointer files under root Content. No UHT, Windows cook, packaged game run or player-controlled flight was available here. The next runtime gate is one exact-candidate UE 5.8.4 build with the complete automation suite, six journal processes, the dedicated transit route and an actual Meridian surface-to-station traversal. An independent research continuation can test whether the Redbank import conclusion survives alternative admissible vertical capture profiles before adding a coupled, versioned expedition journal. The complete assignment remains open.
+
+### Matched Redbank capture profiles after 1c9ca89
+
+The next Linux checkpoint bounded the unresolved Redbank capture closure without changing gameplay.
+Three nonnegative vertical efficiency profiles were assigned the same integrated reach and tested at
+0.25, 0.5, 1, 3, 10 and 30 m. Every case used the 928-point authored inlet terrain, the production
+Ferrum globe, evolving winds and the two-way inventory ledger.
+
+At a fixed depth, profile-shape spread ranged from 0.013% to 1.534%. Changing the depth across the
+scenario range changed import by a factor of 118.17. The road remained a net exporter in all 18
+cases. Terrain reduced every captured fraction by 0.1823% relative to datum because the parent
+vertical density is exponential and the same sampled heights apply to every matched kernel. The
+largest combined parent/road residual was 1.68e-7 kg. Analytic fractions agreed with independent
+midpoint integration within 1.66e-8 relative. GCC undefined-behavior sanitization reproduced the
+optimized CSV exactly, and the full one-rotation host runner completed with the new report.
+
+[Derivation and interpretation](EnvironmentValidation/RedbankSensitivity.md) ·
+[18-row output](EnvironmentValidation/redbank_sensitivity.csv)

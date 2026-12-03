@@ -3,6 +3,8 @@
 UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的恒星，以及一颗基准半径 1,500 公里的岩石行星，基准球面面积约 2,827 万平方公里。赤道上的子午港（Meridian Port）是出生地。
 
 
+四行星动态大气的源码、数值验证和 Windows 验收入口见[行星环境说明](Docs/DynamicPlanetaryEnvironment.md)。
+
 ## Windows 试玩
 
 [Mission Guidance 试玩版](Playtests/MissionGuidance/README.md)包含新的任务引导界面和修复后的宇航员模型。下载 Windows 包并完整解压，再运行 `StarProject.exe`。

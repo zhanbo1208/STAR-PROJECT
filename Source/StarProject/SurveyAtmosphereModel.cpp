@@ -100,9 +100,9 @@ namespace SurveyAtmosphere
         constexpr double Drag = 1. / (6. * 3600.);
         const double Balance = Drag * Drag + Coriolis * Coriolis;
         // Restrict this lower-atmosphere closure to the appreciable gas layer.
-        const double WindWeight = std::clamp((7. - GeopotentialHeight / SurfaceH) / 3., 0., 1.);
-        Result.EastWindMS = WindWeight * NorthAcceleration * Coriolis / Balance;
-        Result.NorthWindMS = WindWeight * NorthAcceleration * Drag / Balance;
+        Result.SurfaceWindWeight = std::clamp((7. - GeopotentialHeight / SurfaceH) / 3., 0., 1.);
+        Result.EastWindMS = Result.SurfaceWindWeight * NorthAcceleration * Coriolis / Balance;
+        Result.NorthWindMS = Result.SurfaceWindWeight * NorthAcceleration * Drag / Balance;
         return Result;
     }
 
@@ -115,7 +115,7 @@ namespace SurveyAtmosphere
         Optics.GasHeightKm = Surface.ScaleHeightM / 1000.;
         Optics.DustHeightKm = .12 * Optics.GasHeightKm;
         const double HeightKm = std::max(-.01 * Planet.RadiusKm, AltitudeM / 1000.);
-        if (HeightKm >= 8. * Optics.GasHeightKm) return Optics;
+        if (HeightKm >= Optics.TopKm()) return Optics;
         const FGasMix& Gas = Planet.Gas;
         // Molecular cross sections at 525.07 nm, Jordan et al. (2019), Table 1.
         const double Sigma = 1.e-31 * (5.60 * Gas.Nitrogen + 4.93 * Gas.Oxygen
@@ -130,11 +130,16 @@ namespace SurveyAtmosphere
         return Optics;
     }
 
+    double FOptics::GreenExtinctionPerKm() const
+    {
+        return Green + DustExtinction * (.93 * .95 + .07);
+    }
+
     double FOptics::GreenTransmission(double DistanceKm) const
     {
         // Beer-Lambert along a local constant-altitude path. Green aerosol
         // scattering and absorption use the same spectral weights as the renderer.
-        return std::exp(-std::max(0., DistanceKm) * (Green + DustExtinction * (.93 * .95 + .07)));
+        return std::exp(-std::max(0., DistanceKm) * GreenExtinctionPerKm());
     }
 
     double PressureDifferencePa(double InteriorPressurePa, const FSample& Exterior)

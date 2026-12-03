@@ -1,0 +1,49 @@
+{
+  "archive_schema": 1,
+  "configuration": 1,
+  "paired_restarts": [
+    {
+      "body": 0,
+      "rings": 6,
+      "checkpoint_tick": 87,
+      "end_tick": 270,
+      "archive_bytes": 12480,
+      "end_sha256": "27a1a479b22efb954f18c501cd9c84786fd9bb92e75acaf7793cff3484a884e8"
+    },
+    {
+      "body": 1,
+      "rings": 12,
+      "checkpoint_tick": 87,
+      "end_tick": 270,
+      "archive_bytes": 48768,
+      "end_sha256": "a1aa4b9e9662657b96645e2923bfa86b1b386a0931a03041c8be25dc111b189e"
+    },
+    {
+      "body": 2,
+      "rings": 24,
+      "checkpoint_tick": 87,
+      "end_tick": 270,
+      "archive_bytes": 193920,
+      "end_sha256": "fc2b725649d30ed4cbfb53b2027372b08ebe374c6353415000d2afe46e4fc11f"
+    }
+  ],
+  "atomic_rejections": [
+    "truncated",
+    "trailing_data",
+    "corrupt_checksum",
+    "wrong_schema",
+    "unknown_configuration",
+    "incorrect_body",
+    "incorrect_shape",
+    "epoch_out_of_range",
+    "different_epoch_same_parent",
+    "parent_fingerprint",
+    "invalid_gas_after_rebinding",
+    "invalid_temperature_contrast",
+    "nonfinite_wind",
+    "negative_grain_stock",
+    "nonfinite_grain_stock"
+  ],
+  "recovered_from_tick": 87,
+  "recovered_sha256": "a1aa4b9e9662657b96645e2923bfa86b1b386a0931a03041c8be25dc111b189e"
+}

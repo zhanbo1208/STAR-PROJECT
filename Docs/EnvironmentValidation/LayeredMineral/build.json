@@ -1,0 +1,17 @@
+{
+  "os": "Windows",
+  "machine": "AMD64",
+  "python": "3.13.5",
+  "compiler": "Microsoft (R) C/C++ Optimizing Compiler Version 19.44.35230 for x64",
+  "build_flags": [
+    "/std:c++20",
+    "/O2",
+    "/EHsc",
+    "/utf-8"
+  ],
+  "executable_sha256": {
+    "verify": "e463b500f991381992f1508dadb3904d86377fa7ca9845e20a4dfe3e228946a9",
+    "globe": "e3d2885f2da086488ffbc00321d3f1b0917af25246fcb1066fd0d61cc88e5f93",
+    "archive": "407cbae5faff20e937b666d953b838256a6df41c03bd0003a3a9a58afce1dfe7"
+  }
+}

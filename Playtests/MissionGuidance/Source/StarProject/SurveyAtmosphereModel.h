@@ -5,6 +5,8 @@
 namespace SurveyAtmosphere
 {
     constexpr int32 PlanetCount = 4;
+    // Authored mineral aerosol scale height, relative to the datum gas scale height.
+    constexpr double DustToGasScaleHeight = .12;
 
     // Volume (mole) fractions for a well-mixed, dry ideal gas.
     struct FGasMix

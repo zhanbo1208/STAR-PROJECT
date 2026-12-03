@@ -1,0 +1,9 @@
+{
+  "Source/StarProject/PlanetProxyComponent.cpp": "644132fafb39386e61def133e1f59cba8f832b7f",
+  "Source/StarProject/PlanetProxyComponent.h": "bc89ab6d0c841ba0a54bf25eec317e3e89030942",
+  "Source/StarProject/PlanetProxyProfiles.inl": "20d26452625d416d6df01a004a3b4853017a267a",
+  "Source/StarProject/Tests/PlanetOrbit.cpp": "a3f6197463eef5eac1a5f0054e453ed6d3040b66",
+  "Tools/CreatePlanetProxyMaterials.py": "28da2a0749c9c5a98a99250d2c047e0912052165",
+  "Tools/SurfaceShaders/PlanetProxy.ush": "6f81b495fe09fff9adbfcda7e0d94c95ac46bf30",
+  "Tools/SurfaceShaders/PlanetWeather.ush": "b1a440122c38053cbb66946f59978b9c29299198"
+}

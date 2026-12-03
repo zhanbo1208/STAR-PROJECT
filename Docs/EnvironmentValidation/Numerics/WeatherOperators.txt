@@ -1,0 +1,7 @@
+Body 0 warmed hydrostatic maximum relative residual 7.82489629e-11
+Body 1 warmed hydrostatic maximum relative residual 7.81798404e-10
+Body 2 warmed hydrostatic maximum relative residual 9.1775032e-11
+Body 3 warmed hydrostatic maximum relative residual 1.96721084e-10
+Polar momentum 0 analytical error 7.5395079e-09 m/s
+Polar momentum 289 analytical error 7.5395079e-09 m/s
+4610-cell polar plume after 6000 s: minimum 1.48316601e-66 kg/m2, relative residual -6.10622664e-15

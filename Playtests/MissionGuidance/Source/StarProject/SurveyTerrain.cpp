@@ -266,6 +266,12 @@ double SurveyTerrain::GroundRadius(const FVector& Direction,ESurveyBody Body)
     return Plane.Dot(A)/Plane.Dot(N);
 }
 
+FVector SurveyTerrain::GroundPointWorldCm(ESurveyBody Body,const FVector& WorldPointCm)
+{
+    const FVector Direction=SurveySystem::LocalCm(Body,WorldPointCm).GetSafeNormal();
+    return SurveySystem::WorldCm(Body,Direction*GroundRadius(Direction,Body));
+}
+
 void SurveyTerrain::NearbyDetailTiles(ESurveyBody Body,const FVector& Direction,TArray<FIntVector>& OutTiles)
 {
     OutTiles.Reset();

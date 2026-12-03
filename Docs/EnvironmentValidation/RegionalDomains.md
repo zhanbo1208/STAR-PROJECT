@@ -1,0 +1,49 @@
+# Two local mineral domains coupled to Ferrum
+
+At the 290-cell reference resolution, the authored Redbank road exported 1.2132573 kg and imported 0.0450156 kg over ten 108-second crusher cycles. A synthetic sheltered basin drew 0.0208341 kg from the same donor and returned 0.0175514 kg. Its deposited stock was 0.00022566 kg. Both sites kept independent stocks and survived an exact fresh-process restart. This opt-in host experiment compiles the expedition's actual weather, road and triangulated terrain sources. Its journal is a research format. Native game saving and gameplay integration remain separate release gates.
+
+## Experiment and reproduction
+
+Run from the repository root. Windows requires an x64 Visual Studio developer shell with the C++ toolchain initialized. Linux uses a C++20 compiler selected by `CXX`. The Python code uses the standard library.
+
+```sh
+python Tools/WeatherValidation/RegionalDomains/run.py --output regional-results.json
+```
+
+The driver builds the native bridge, the original open-boundary experiment and the original capture-sensitivity experiment in a temporary directory. It runs the twelve existing boundary cases, all 18 terrain-profile cases, migrated gain and loss replays, four coupled grids, a scarce-donor test, incidence verification, 16 failure/recovery cases and a 4,096-tick experiment. Numerical evidence was obtained on Windows using Python 3.13.5 and MSVC 19.44.35230 with /O2. Production dependencies were read at `501e34a571500a4502b29bcb23eb30a84d8b4d28`. The JSON includes per-grid timings and same-toolchain state digests. [Measured results](regional_domains_phase2.json) · [Experiment source](../../Tools/WeatherValidation/RegionalDomains/run.py)
+
+## Local physics and the parent operator
+
+The parent grid stores suspended mineral in kg/m². Each site stores kg. The model initializes only the distinct 320 kg crusher load on the road. The new basin starts empty. Transferring parent dust into a local domain removes it from the parent reservoir. Deactivation freezes a site's stocks and ledgers. On each fixed 15-second tick the site still records the synchronized clock. The test deactivates the basin over ticks 15–40 and resumes it at tick 41.
+
+1. Sample both sites from the same pre-exchange Ferrum state. The 58 m road face uses the existing triangular width weights, 928 terrain samples and the existing exponential inlet closure. Its capture fraction is 0.0031178055 at the effective datum altitude 1.74717 m. The solver retains the road's 24 airborne bands, geological load and settled stock.
+2. Let each active domain request its unconstrained gross inlet mass. Group requests by their donor cell. If the total exceeds available kg, scale all requests by the same ratio, in stable domain-ID order with a remainder cap. Re-evaluate any limited local solve with its reserved amount. Newly exported mass becomes available on the next tick. In the manufactured scarcity case both solvers requested more than the entire 0.001 kg donor and received 0.0008723464 and 0.0001276536 kg, agreeing with proportional allocation to $2.17\times10^{-19}$ kg.
+3. Accumulate gross imports and exports by physical face owner. Convert the signed net kg once per parent cell and step the production global solver with its established mid-interval illumination. Validate the resulting planet, domain identities, clocks, nonnegative stocks and matching ledgers before replacing the public state. The 244-cell grid puts both road faces in a single cell. The 74-, 290- and 1,154-cell grids put them in distinct cells.
+
+The second site is a synthetic 72 × 30 × 8 m well-mixed basin at a 6 m datum altitude. Its two faces open into the same coarse control volume. Its prescribed 0.7 m/s drainage wind and 0.35 exposure to the absolute large-scale wind are sensitivity assumptions. Capture integrates the parent exponential density over the lowest 8 m above the floor. Its airborne mass $A$ obeys $dA/dt=I-(u/L+v_s/H)A$ with constant inlet rate $I$, along-basin wind $u$, length $L$, settling speed $v_s=0.001$ m/s and depth $H$. The exact constant-forcing solution divides removed mass between outflow and deposition in proportion to those rates. An independent 100,000-step Euler calculation agreed within 0.00000169 kg in a controlled interval. For the reference grid, the final airborne stock implies a concentration of $1.77\times10^{-7}$ kg/m³ and a direct transmission of 0.99454 over the 72 m basin. The 5% homogeneous-medium optical range provided in the JSON extrapolates this local concentration well beyond the site. [WMO optical-range convention](https://space.oscar.wmo.int/variables/view/meteorological_optical_range_mor_surface)
+
+The general transfer operator uses donor IDs, face owners, time, gross requests and granted exchanges. New site models can implement the local stock/flux calculation and register stable stock layout, face map, initial inventory and migration rules. The present topology gives each site one inlet and one outlet, with either a common or separate parent cell. A face spanning several parent cells needs geometric weights. Direction reversal in the synthetic basin currently enters through speed magnitude. The experiment does not resolve local turbulence, variable wind direction inside the basin or multiple simultaneous inflows into one site. The implementation stages copies and performs full-grid validation on every tick. At 290 cells and 72 intervals, measured median and 95th percentile were 964 and 1,213 µs for this Python-hosted transaction including the global step. [Finite-volume flux accounting](https://www.clawpack.org/riemann_book/html/Approximate_solvers.html)
+
+## Precision and extended run
+
+On the coarse grid, ordinary binary64 column booking accumulated $5.98\times10^{-7}$ kg of exchange residual in 72 ticks. That is $1.87\times10^{-9}$ of the 320 kg initial road stock. The small increments often approach one representable step of the planet-scale donor column. The compensated configuration retains a signed rounding remainder $r$ in kg for each participating parent. For target change $d = m_{out}-m_{in}+r$, it stores the rounded new column $q'$ and carries $r'=d-(q'-q)S$, where $S$ is the parent cell area. The next tick's available stock includes this remainder. A saved journal carries it across process restart. The uncorrected configuration remains available for controlled comparison.
+
+The 74-cell cumulative exchange residual fell to $1.20\times10^{-18}$ kg. At 290 cells, 61,440 simulated seconds produced 69.03225 kg of road export and 2.12330 kg of import. The largest independent difference between a site's final stock and its initial stock plus cumulative net flux was $5.69\times10^{-14}$ kg. The cumulative parent/local transfer residual was $1.55\times10^{-17}$ kg. These measures isolate the coupling operation. The global weather solver's own transport/deposition errors are tested by its existing regressions.
+
+## Terrain sensitivity
+
+The previous 18-scenario comparison was rebuilt and rerun with MSVC. The modeled inlet imported 0.0037621–0.444565 kg, spanning a factor of 118.17, and the road remained a net exporter throughout. At a 1 m centered stencil, the actual road floor rose 0.0290 m/m eastward and 0.0155 m/m northward. Over 96 mid-interval samples of one rotation, this altered the direct solar incidence factor by at most 0.0290 relative to the tangent plane. Two synthetic opposite east/west grades of 0.25 differed by up to 0.4642 with equal daily averages. The model clips direct light below the planetary horizon. It omits surrounding-ridge shadowing and thermal feedback on the parent. The 4 m stencil showed the northward slope averaging down to 0.0142 across multiple terrain triangles. [Earlier sensitivity derivation and individual comparisons](RedbankSensitivity.md)
+
+## Persistence and compatibility
+
+The experimental schema 1 envelope stores one complete Ferrum parent state, configured stable IDs, in/out kg by parent face owner and by site, per-site activity and tick, stock vectors and the sub-ULP correction. A SHA-256 digest covers canonical JSON. Validation checks exact schema/configuration/body pairing, duplicate or unknown identities, timestamps, parent and local state, per-site inventory closure, and correspondence of parent and domain ledgers.
+
+A single writer stages a complete record beside the destination, flushes the file, and replaces the older of two committed slots. Recovery selects the newest valid tick, ignores partial temporary files and can fall back after a truncated replacement. There is no concurrent-writer or full filesystem power-loss guarantee. Exact same-host replay starts a second Python process, loads tick 37 and reproduces tick 72 digest `aa88142ca548fd2c9d99b66b3d05ef52a79bd9074535c60a58219936ecc5941c`. Both legacy `RedbankReplay1` gain and loss fixtures migrate with their original capture setting and the new basin dormant. The simulation continues to exactly the old ten-cycle result, including the cumulative exchange fields.
+
+| Gate | Status | Evidence or next action |
+|---|---|---|
+| Shared-cell scarcity, nonnegativity, signed face booking, stock continuity | PASS | Manufactured donor plus actual Ferrum runs and active/dormant transitions |
+| Analytic basin, actual Redbank capture and terrain | PASS | Independent ODE integration, 18 capture cases, four grids, solar-aspect symmetry |
+| Versioned persistence and rollback | PASS | Fresh process; unmodified legacy writer; 16 rejected or recovered cases |
+| Scientific calibration of synthetic terrain trapping, exposure and deposition | NOT RUN | Measure or author independent constraints before selecting production parameters |
+| Game journal and frame-loop integration | NOT RUN | Port the transaction to the synchronous native owner, version any introduced root fields, replay actual game saves and rerun packaged acceptance |
