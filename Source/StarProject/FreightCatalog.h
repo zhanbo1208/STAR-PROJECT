@@ -46,6 +46,7 @@ struct FFreightGround
 };
 namespace FreightCatalog
 {
+    inline const FVector2D InterchangeOffset(62.,-396.);
     double DistanceKm(const FVector& A,const FVector& B);
     double Bearing(const FVector& A,const FVector& B);
     bool Validate(FFreightSite& Site,const FFreightGround& Ground);

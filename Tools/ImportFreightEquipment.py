@@ -1,4 +1,5 @@
 """Bind freight mesh finishes and build distance LODs using the full Unreal Editor."""
+import os
 from pathlib import Path
 import unreal as u
 source = Path(__file__).resolve().parents[1] / "ArtSource" / "Freight"
@@ -83,7 +84,10 @@ edit.recompile_material(finish)
 assert u.EditorAssetLibrary.save_loaded_asset(finish,False)
 mesh_editor = u.get_editor_subsystem(u.StaticMeshEditorSubsystem)
 u.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
+selected=set(filter(None,os.environ.get("MERIDIAN_FREIGHT_MESHES","").split(",")))
 for path in sorted(source.glob("*.fbx")):
+    if selected and path.stem not in selected:
+        continue
     task = u.AssetImportTask()
     task.filename, task.destination_path = str(path),folder
     task.automated = task.replace_existing = True

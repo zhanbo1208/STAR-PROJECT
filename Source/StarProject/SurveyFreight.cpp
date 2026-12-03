@@ -2,6 +2,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -17,6 +18,8 @@ ASurveyFreight::ASurveyFreight()
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*Path);
         Meshes.Add(Name,Asset.Object);
     }
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Center(TEXT("/Game/Survey/Freight/Center/SM_LogisticsCenter.SM_LogisticsCenter"));
+    Meshes.Add(TEXT("LogisticsCenter"),Center.Object);
     for(const TCHAR* Name:{TEXT("Asphalt"),TEXT("Alloy"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("ZincCladding"),TEXT("SolarRibbon"),TEXT("Bronze"),TEXT("Steel"),TEXT("Oxide")})
     {
         const FString N=Name,Prefix=N==TEXT("Oxide")?TEXT("/Game/Survey/Freight/M_"):TEXT("/Game/Survey/Port/M_");
@@ -118,6 +121,26 @@ void ASurveyFreight::Build(int Index,int Tier)
             }
         }
         for(double X:{-1440.,1440.})for(double Y:{-1290.,1290.})Mast(X,Y,83.);
+        // The interchange fits between the main berth and the southern cargo bank.
+        const FVector2D Center=FreightCatalog::InterchangeOffset;
+        Kit(TEXT("LogisticsCenter"),Center.X,Center.Y);
+        if(Tier==3){
+            const FVector Anchor=S.At(Center.X,Center.Y);
+            const FQuat Basis=FRotationMatrix::MakeFromZX(Anchor.GetSafeNormal(),XAxis).ToQuat();
+            auto Flood=[&](FVector Mount,FVector Aim,FLinearColor Color,float Lumens,float Range){
+                auto* Light=NewObject<USpotLightComponent>(A);
+                Light->SetupAttachment(Root);Light->RegisterComponent();
+                Light->SetWorldLocationAndRotation(Anchor+Basis.RotateVector(Mount*100.),Basis*(Aim-Mount).Rotation().Quaternion());
+                Light->SetIntensityUnits(ELightUnits::Lumens);Light->SetIntensity(Lumens);Light->SetLightColor(Color);
+                Light->SetInnerConeAngle(22.f);Light->SetOuterConeAngle(48.f);Light->SetAttenuationRadius(Range*100.f);
+                Light->SetCastShadows(false);Light->SetSourceRadius(65.f);Light->SetSpecularScale(.12f);Light->MaxDrawDistance=85000.f;
+            };
+            for(double Side:{-1.,1.}){
+                Flood({43.5,-1.45+Side*4.7,63.2},{43.5,-1.45+Side*2.2,50.},FLinearColor(1.f,.80f,.53f),6700.f,32.f);
+                Flood({-7.,Side*19.,23.},{-17.,Side*31.,7.},FLinearColor(1.f,.82f,.60f),4600.f,42.f);
+                Flood({-34.,Side*54.,13.},{-17.,Side*65.,5.},FLinearColor(.64f,.80f,1.f),3600.f,36.f);
+            }
+        }
         Kit(TEXT("RefineryGate"),0.,92.,0.,90.);
         Kit(TEXT("FieldCabin"),53.,49.,0.,90.);
         if(Tier>=2){
@@ -196,9 +219,25 @@ void ASurveyFreight::Build(int Index,int Tier)
             Walkway({CabinX,SpineY},{CabinX,13.},.19);
             Walkway({CabinX,SpineY},{F-8.,SpineY},.19);
             Walkway({F-8.,SpineY},{F-8.,4.},.18);
-            if(M)Walkway({18.,SpineY},{18.,47.},.19);
+            if(M){
+                Walkway({18.,SpineY},{18.,47.},.19);
+                // The orange cabin court and the pump rows share a continuous
+                // grating loop, as seen from the air in the outpost reference.
+                Walkway({23.,SpineY},{23.,54.},.19);
+                Walkway({23.,54.},{F-8.,54.},.19);
+                Walkway({F-8.,54.},{F-8.,SpineY},.19);
+            }
             for(int J=0;J<(M?6:3);++J)
                 Kit(TEXT("Manifold"),F-14.+(J%3)*7.3,SpineY+5.4+(J/3)*7.2,0.,45.+S.Variant*15.);
+            if(M){
+                for(int Row=0;Row<2;++Row)for(int Col=0;Col<3;++Col)
+                    Kit(TEXT("Manifold"),42.+Col*8.,43.+Row*6.,0.,45.+Row*90.);
+                // A smaller armoured service apron opens off the cabin court.
+                // The registered ship berth and its approach corridor stay clear.
+                Slab(TEXT("Asphalt"),-34.,46.,22.,16.,.16);
+                Kit(TEXT("BerthPanels"),-34.,46.,.19,0.,{.60,.60,1.});
+                Walkway({-29.,SpineY},{-29.,38.},.19);
+            }
             Slab(TEXT("Asphalt"),M?44.:30.,-3.,M?63.:29.,10.,.15);
             Slab(TEXT("Steel"),M?35.:24.,M?5.:-9.,3.8,M?49.:18.,.12);
             Slab(TEXT("Asphalt"),M?-14.:4.,M?30.:21.,M?60.:19.,M?23.:16.,.12);
