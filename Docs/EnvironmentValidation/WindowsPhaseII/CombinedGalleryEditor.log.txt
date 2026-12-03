@@ -1,0 +1,47 @@
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" StarProjectEditor Win64 Development -Project=<gallery>\StarProject.uproject -WaitMutex -UBARootDir=<evidence>\uba -Log=<evidence>\gallery-editor-fixed-ubt.log
+Log file: <evidence>\gallery-editor-fixed-ubt.log
+Determining max actions to execute in parallel (14 physical cores, 18 logical cores)
+  Executing up to 14 processes, one per physical core
+  Requested 1.5 GB memory per action, 5.28 GB available: limiting max parallel actions to 3
+Using 'git status' to determine working set for adaptive non-unity build (<gallery>).
+UHT compiled-in object format Default
+UHT processed StarProjectEditor in 12.5501711 seconds (3 generated files written)
+Building StarProjectEditor...
+===== Toolchain Information =====
+Using ISPC compiler (<UE_5.8>\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35230 toolchain (<VS2022>\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (<WindowsSDK>).
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 7 action(s)
+  CPU 14 physical cores, 18 logical cores
+  Memory 15.52 GB physical, 17.53 GB/37.52 GB committed
+  UBA Storage capacity 40 GB
+[1/7] Compile [x64] PlanetProxyComponent.cpp
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(4,1): warning C4305: 'argument': truncation from 'double' to 'float'
+PLANET_PROXY(meridian, Meridian, 0, 0, 0,        .112, .099, .076, .265, .250, .211, .003, 1.10, .74, .019, 0, .52, .51, 21000, 4700)
+^
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(4,1): warning C4305: 'initializing': truncation from 'double' to 'float'
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(5,1): warning C4305: 'argument': truncation from 'double' to 'float'
+PLANET_PROXY(ferrum, Ferrum, 12400000, -9800000, 1400000,   .12, .023, .010, .46, .16, .062, .003, 1.23, 1.05, .017, 1, .89, .94, 17000, 14000)
+^
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(5,1): warning C4305: 'initializing': truncation from 'double' to 'float'
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(6,1): warning C4305: 'argument': truncation from 'double' to 'float'
+PLANET_PROXY(rime, Rime, -9800000, -6100000, 5400000,      .032, .061, .090, .56, .68, .75, .005, 1.16, 1.25, .013, 2, 1., .58, 24000, 9000)
+^
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(6,1): warning C4305: 'initializing': truncation from 'double' to 'float'
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(7,1): warning C4305: 'argument': truncation from 'double' to 'float'
+PLANET_PROXY(cinder, Cinder, -7200000, -3400000, -5200000,  .019, .017, .016, .22, .135, .045, .002, 1.28, 1.45, .012, 3, .91, .37, 31000, 26000)
+^
+<gallery>\Source\StarProject\PlanetProxyProfiles.inl(7,1): warning C4305: 'initializing': truncation from 'double' to 'float'
+[2/7] Compile [x64] Module.StarProject.gen.cpp
+[3/7] Compile [x64] PlanetOrbit.cpp
+[4/7] Compile [x64] SurveyWorld.cpp
+[5/7] Link [x64] UnrealEditor-StarProject.lib
+[6/7] Link [x64] UnrealEditor-StarProject.dll
+[7/7] WriteMetadata StarProjectEditor.target [NoUba]
+Some action result store tasks did not succeed
+Total time in Unreal Build Accelerator local executor: 41.41 seconds
+Output binary: <UE_5.8>\Engine\Binaries\Win64\UnrealEditor.exe
+Result: Succeeded
+Total execution time: 58.09 seconds

@@ -6,6 +6,8 @@ Normal flight and city play create no gallery meshes. With `-OrbitProxyGallery`,
 
 Each proxy samples the area-mean aerosol and stellar direction of its identified physical body. The material's normal and view input are in world axes, so the component rotates the body-fixed stellar direction into world axes before setting `ToStar`. The aerosol input is mean extinction per km times the physical radius in km. The authored visual layer opacity and colour stay independent. The geometry is gallery presentation, not a physical ephemeris. The material's `WeatherTime` scalar receives absolute saved simulation seconds at a 0.1 s presentation tick. It holds under pause and is read again after load. The shader's current scalar precision limits subsecond motion at late epochs. It has no independent integration or feedback path.
 
+The combined PR 9 and PR 10 Win64 Development Editor module compiled and linked in Unreal Engine 5.8.4. A fresh application of this recipe reproduced all eleven integration inputs byte-for-byte after line-ending normalization. Both SM6 shader entry points compiled independently. Material generation, cooking and the rendered eight-proxy test still require an operational editor. [Native build log](../../../Docs/EnvironmentValidation/WindowsPhaseII/CombinedGalleryEditor.log.txt)
+
 ## Reproduce
 
 Run the following from the engineering source. Use two fresh worktrees. A previously prepared Meridian integration may be used as the second worktree.

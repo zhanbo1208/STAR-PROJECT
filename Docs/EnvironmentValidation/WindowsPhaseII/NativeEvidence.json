@@ -55,6 +55,17 @@
       "actions": 4,
       "status": "linked",
       "binary_sha256": "32d24cd9a0b5674361ab220eabd28501a4572a0287e20fe87967a72f9a1f1daa"
+    },
+    "CombinedGalleryEditor": {
+      "elapsed_s": 58.09,
+      "log": "CombinedGalleryEditor.log.txt",
+      "actions": 7,
+      "status": "linked",
+      "binary_sha256": "fba621b8f3a75f5b4938009c37d9dc18ed3f6945436411d12c1cfd8fac998d60",
+      "initial_uht_generated_files": 30,
+      "incremental_uht_generated_files": 3,
+      "initial_failure": "MSVC C2512 in PlanetProxyComponent.cpp. UProceduralMeshComponent requires FObjectInitializer.",
+      "correction": "The derived constructor forwards the Unreal object initializer to Super."
     }
   },
   "visual_pr10": "ec7904283bb7a7c71fc7a1b28ab175e3182624c3",
@@ -514,7 +525,13 @@
         "bytes": 680581,
         "hydrated": false
       }
-    ]
+    ],
+    "additional_search": {
+      "project_and_work_files": 13366,
+      "local_git_objects": 2720,
+      "zip_archives": 14,
+      "additional_verified_payloads": 0
+    }
   },
   "packaged_acceptance": {
     "status": "blocked_before_cook",
@@ -529,6 +546,7 @@
     "status": "no_report",
     "game_map": "/Engine/Maps/Entry",
     "mode": "-game -nullrhi",
-    "startup": "An instrumented editor launch exited with 0xC0000005 in UnrealEditor-Core before automation initialized. The startup trace includes Windows SetStoredValue and GetMachineId; ordinary unattended launches returned zero without producing an engine log or test report."
+    "startup": "An instrumented editor launch exited with 0xC0000005 in UnrealEditor-Core before automation initialized. The startup trace includes Windows SetStoredValue and GetMachineId; ordinary unattended launches returned zero without producing an engine log or test report.",
+    "registry_probe": "Opening the Unreal Engine Identifiers key for either read or write in this Windows session returned access denied (WinError 5)."
   }
 }
