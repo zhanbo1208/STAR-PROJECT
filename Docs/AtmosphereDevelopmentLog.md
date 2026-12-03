@@ -483,3 +483,28 @@ extinction or scattering. Game defaults and Claude-owned assets remain unchanged
 
 [Method and decision boundary](EnvironmentValidation/ParticleDistribution.md) ·
 [144-row distribution output](EnvironmentValidation/particle_distribution.csv)
+
+### Altitude-dependent visibility envelope after 63f99df
+
+The next independent checkpoint converted all 144 ten-year particle-distribution cases
+into locally uniform aerosol visibility at 0, 3 and 7 km while retaining the column mass
+implied by each world's unchanged authored optical depth and 430 m²/kg game coefficient.
+The resulting 432 rows report local extinction, 2%-contrast range, 10 km horizontal
+transmission and the analytic remaining vertical optical depth.
+
+At the surface, the diagnostic 2%-contrast ranges were 7.65–92.44 km on Meridian,
+20.14–1,752 km on Ferrum and 38.03–433.35 km on Rime, compared with unchanged 430-based
+ranges of 149.20, 29.47 and 690.22 km. At 7 km, the diagnostic ranges became
+88.42–1,068 km, 46,472–4,043,403 km and 535.62–6,102.95 km. Ferrum's very large upper
+range follows from its 0.904 km dust scale height, not from a claim of infinite total
+atmospheric visibility.
+
+The column-depth and inverse-visibility scaling identities both closed within 2e-11
+relative. The report now specifies a native Windows test at the three altitudes with
+logged column mass, scale height, coefficient, local extinction, transmission and range;
+runtime recomputation must agree within 1e-5 relative. These are aerosol-only diagnostics.
+No composition was selected, no default changed and no Claude-owned renderer asset was
+modified.
+
+[Method, result and native gate](EnvironmentValidation/ParticleVisibility.md) ·
+[432-row visibility output](EnvironmentValidation/particle_visibility.csv)

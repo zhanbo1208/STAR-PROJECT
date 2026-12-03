@@ -63,6 +63,8 @@ def main():
                         help="Also map residence-compatible spheres to 550 nm extinction")
     parser.add_argument("--particle-distribution", action="store_true",
                         help="Also integrate ten-year settling and optics over lognormal modes")
+    parser.add_argument("--particle-visibility", action="store_true",
+                        help="Also convert distribution optics into altitude visibility bounds")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -140,6 +142,15 @@ def main():
                 residence_csv = HERE.parents[1] / "Docs" / "EnvironmentValidation" / "particle_residence.csv"
             (dest / "particle_distribution.csv").write_text(run(
                 sys.executable, HERE / "ParticleDistribution.py", residence_csv))
+        if args.particle_visibility:
+            residence_csv = dest / "particle_residence.csv"
+            if not residence_csv.exists():
+                residence_csv = HERE.parents[1] / "Docs" / "EnvironmentValidation" / "particle_residence.csv"
+            distribution_csv = dest / "particle_distribution.csv"
+            if not distribution_csv.exists():
+                distribution_csv = HERE.parents[1] / "Docs" / "EnvironmentValidation" / "particle_distribution.csv"
+            (dest / "particle_visibility.csv").write_text(run(
+                sys.executable, HERE / "ParticleVisibility.py", distribution_csv, residence_csv))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
         for probe, report in (
             ("RedbankPlume", "redbank_plume.csv"),
