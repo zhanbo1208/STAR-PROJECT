@@ -351,3 +351,29 @@ the default without residence-time, particle and local-opacity constraints.
 
 [Method and decision boundary](EnvironmentValidation/AerosolMixing.md) ·
 [18-row century output](EnvironmentValidation/aerosol_mixing.csv)
+
+### Particle residence sensitivity after cf6fe37
+
+The next checkpoint retained the production 800 m²/s dust diffusivity and the same
+50%-coverage active source, then replaced only the two-day mineral phase exchange with
+an exact first-order settling law. Residence times were 2, 7, 30, 100, 365, 1,000 and
+3,650 days. Each local transfer reconstructed its receiving reservoir from the
+pre-transfer total so that sub-ulp deposits into a much larger surface stock did not
+create diagnostic drift. The conservation threshold remained unchanged.
+
+The two-day rows reproduced the preceding coverage experiment at printed precision.
+One-year residence left spatial RMS errors of 19.77% on Meridian, 10.30% on Ferrum and
+31.64% on Rime. Ten years was the first tested residence below 5% on all three worlds:
+3.26%, 3.87% and 4.43%, respectively. That setting still left local ranges of
+0.950–1.140, 0.953–1.235 and 0.933–1.126 times the authored target. It required only
+0.0548% of the two-day support rate.
+
+All 21 century cases supplied the ideal source budget without exhausting active stock.
+Maximum relative total-dust error was 1.26e-14 and winds stayed below the lifting
+threshold. This sensitivity does not justify a ten-year gameplay default: particle
+size, composition, world-specific sources and acceptable local optical depth remain
+unspecified. The production settling law, initial haze, diffusivity and visual assets
+remain unchanged.
+
+[Method and decision boundary](EnvironmentValidation/AerosolResidence.md) ·
+[21-row century output](EnvironmentValidation/aerosol_residence.csv)
