@@ -7,6 +7,7 @@
 #include "SurveyAtmosphereModel.h"
 #include "SurveySettlement.h"
 #include "SurveyPort.h"
+#include "SurveyRover.h"
 #include "Engine/Canvas.h"
 #include "Engine/GameViewportClient.h"
 #include "SurveyTerrain.h"
@@ -216,6 +217,20 @@ void ASurveyPawn::BeginPlay()
     Ship->SetActorRotation(FRotationMatrix::MakeFromZX(Ship->GetActorLocation().GetSafeNormal(),Heading).Rotator());
     SurveyVessel::Build(*Ship,LadderStages,HatchDoor,HatchArmour,Wings,LandingSkids);
     UpdateVesselMechanisms(0.f);
+    if (Port)
+    {
+        // The south wall of Hangar 01 is 49 m from its centre. Park on the
+        // outdoor ground beyond it, clear of the ship and its approach.
+        const FVector GroundDir = (Port->PadPosition(0) - Port->GetActorRightVector() * 8500.).GetSafeNormal();
+        const FVector Ground = GroundDir * SurveyTerrain::GroundRadius(GroundDir);
+        Rover = GetWorld()->SpawnActor<ASurveyRover>();
+        if (Rover && !Rover->ParkNear(Ground, Port->GetActorForwardVector(), *this))
+        {
+            Rover->Destroy();
+            Rover = nullptr;
+            UE_LOG(LogTemp, Warning, TEXT("TR-06 could not find clear ground outside Hangar 01."));
+        }
+    }
     LandingScreen=NewObject<UTextRenderComponent>(Ship,TEXT("LandingScreen"));
     LandingScreen->SetupAttachment(Ship->GetRootComponent());
     LandingScreen->SetRelativeLocationAndRotation(FVector(637.,0.,23.),FRotator(20.,180.,0.));
@@ -253,6 +268,11 @@ void ASurveyPawn::Tick(float Dt)
     if(bFirstTick){bFirstTick=false;ContinueCheckpoint();}
     if(Freight) Freight->Stream(GetActorLocation(),ShipPosition());
     if(NavigationPanel.IsValid()) return;
+    if (bDrivingRover)
+    {
+        TickRover(*PC, Dt);
+        return;
+    }
     if(PC->WasInputKeyJustPressed(EKeys::F10)){OpenDeveloperMenu();return;}
     if(bCheckpointEnabled && GetWorld()->GetTimeSeconds()>=NextSave){NextSave=GetWorld()->GetTimeSeconds()+30.;WriteCheckpoint();}
     FVector P=GetActorLocation(),Up=P.GetSafeNormal();
@@ -322,6 +342,15 @@ void ASurveyPawn::Tick(float Dt)
     }
     const bool Use=PC->WasInputKeyJustPressed(EKeys::F);
     const bool UseShip=Use && (bFlying || (!bRiding && NearDoor));
+    if (Use && !UseShip && !bFlying && !bRiding && IsValid(Rover) &&
+        P.Size() - WalkingFloor(GetWorld(), P) <= EyeHeight + 12. && Rover->CanBoard(P, *this))
+    {
+        bDrivingRover = true;
+        RoverYaw = RoverPitch = JumpSpeed = VerticalSpeed = 0.;
+        RoverExitSide = Rover->GetActorTransform().InverseTransformPosition(P).Y < 0. ? -1. : 1.;
+        TickRover(*PC, 0.f);
+        return;
+    }
     if(Use && !UseShip && UseFreightTerminal())return;
     if(Use && !UseShip && Port && !bRiding){
         const int Stop=Port->NearbyInteriorStop(GetActorLocation());
@@ -678,8 +707,69 @@ bool ASurveyPawn::UseSurveyDesk()
     return MarkPosition(TEXT("Quarry 04 / sample counter"), Quarry->ServicePoint(), TEXT("Exchange dispatch"));
 }
 
+void ASurveyPawn::TickRover(APlayerController& PC, float Dt)
+{
+    if (!IsValid(Rover))
+    {
+        bDrivingRover = false;
+        UpdateViewMount();
+        return;
+    }
+    if (Dt > 0.f && PC.WasInputKeyJustPressed(EKeys::F))
+    {
+        const bool bMoving = FMath::Abs(Rover->SpeedCmPerSecond()) > 35.;
+        FVector Exit;
+        if (Rover->FindExit(*this, RoverExitSide, Exit))
+        {
+            bDrivingRover = false;
+            Heading = FVector::VectorPlaneProject(Rover->GetActorForwardVector(), Exit.GetSafeNormal()).GetSafeNormal();
+            Pitch = JumpSpeed = VerticalSpeed = 0.;
+            SetActorLocationAndRotation(Exit, FRotationMatrix::MakeFromZX(Exit.GetSafeNormal(), Heading).ToQuat());
+            UpdateViewMount();
+            return;
+        }
+        Report(bMoving ? TEXT("Stop the TR-06 before leaving the seat") : TEXT("TR-06 exits are obstructed"));
+    }
+    auto Axis = [&PC](FKey Positive, FKey Negative)
+    {
+        return int(PC.IsInputKeyDown(Positive)) - int(PC.IsInputKeyDown(Negative));
+    };
+    if (Dt > 0.f)
+        Rover->Drive(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A), PC.IsInputKeyDown(EKeys::SpaceBar), Dt, *this);
+    float Dx, Dy;
+    PC.GetInputMouseDelta(Dx, Dy);
+    RoverYaw = FMath::Clamp(RoverYaw + Dx * .16, -115., 115.);
+    RoverPitch = FMath::Clamp(RoverPitch + Dy * .16, -65., 65.);
+    SetActorLocationAndRotation(Rover->DriverEye(), Rover->GetActorQuat());
+    Camera->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(RoverPitch, RoverYaw, 0.));
+    if (!PC.IsInputKeyDown(EKeys::V)) return;
+
+    const FVector Aim = GetActorLocation();
+    const FVector Desired = Rover->GetActorTransform().TransformPosition(FVector(-610., 0., 330.));
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(TR06Camera), false, this);
+    Params.AddIgnoredActor(Rover);
+    FVector View = Desired;
+    for (const auto Channel : {ECC_GameTraceChannel1, ECC_GameTraceChannel2})
+    {
+        FHitResult Hit;
+        if (GetWorld()->SweepSingleByChannel(Hit, Aim, View, FQuat::Identity,
+                Channel, FCollisionShape::MakeSphere(15.f), Params))
+            View = Hit.Location;
+    }
+    if (FVector::DistSquared(View, Aim) < FMath::Square(60.)) return;
+    Camera->SetWorldLocationAndRotation(View,
+        FRotationMatrix::MakeFromXZ(Aim - View, Rover->GetActorUpVector()).ToQuat());
+}
+
 FString ASurveyPawn::TransitHint() const
 {
+    if (!bFlying && !bInCabin && !bRiding && TravelTarget == INDEX_NONE && IsValid(Rover))
+    {
+        const FVector Eye = GetActorLocation();
+        if (Rover->CanBoard(Eye, *this)) return TEXT("TR-06  |  F  Board");
+        const double Distance = FVector::Dist(Eye, Rover->GetActorLocation()) * .01;
+        if (Distance < 25.) return FString::Printf(TEXT("TR-06  |  %.0f m  |  Board from either side"), Distance);
+    }
     if(!Port || bFlying) return {};
     if(bRiding) return Port->CityBound()?TEXT("MERIDIAN EXPRESS  >  Civic Commons"):TEXT("MERIDIAN EXPRESS  >  Spaceport");
     const FVector P=GetActorLocation();
@@ -738,6 +828,16 @@ void ASurveyHUD::DrawHUD()
     const auto* Pilot = Cast<ASurveyPawn>(GetOwningPawn());
     if (!Pilot) return;
     if(!Canvas || Pilot->NavigationPanel.IsValid()) return;
+    if (Pilot->IsDrivingRover() && IsValid(Pilot->Rover))
+    {
+        DrawRect(FLinearColor(.015, .03, .05, .83), 20, 18, 535, 65);
+        DrawText(FString::Printf(TEXT("TR-06   %3.0f km/h"), FMath::Abs(Pilot->Rover->SpeedCmPerSecond()) * .036),
+            FLinearColor(.38, .91, .97), 32, 25);
+        DrawText(TEXT("W/S  drive   A/D  steer   SPACE  brake   V  view   F  exit"), FLinearColor::White, 32, 51);
+        if (Pilot->NoticeUntil > GetWorld()->GetTimeSeconds())
+            DrawText(Pilot->Notice, FLinearColor::White, 28, Canvas->ClipY - 76);
+        return;
+    }
     if(Pilot->IsFlying())
     {
         DrawCockpit(*Pilot);

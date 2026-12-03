@@ -8,8 +8,7 @@
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
-#include "Widgets/Input/SButton.h"
-#include "Widgets/Text/STextBlock.h"
+#include "SurveyTestUI.h"
 #include "InputKeyEventArgs.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
@@ -24,6 +23,8 @@
 
 namespace
 {
+using SurveyTestUI::FindButton;
+
 FString OutputDir()
 {
     FString Path=FPaths::ProjectSavedDir()/TEXT("FreightSurvey");
@@ -40,15 +41,6 @@ bool StartAt(ASurveyPawn* P,FVector Eye,FVector Ship,FVector Forward,bool Flying
     Save->Forward=Save->ShipForward=Forward;Save->Flying=Flying;Save->VesselLanded=Save->PilotLanded=!Flying;
     const FString Slot=TEXT("SurveyTest_")+Profile+FString::FromInt(Save->Generation%2);
     return UGameplayStatics::SaveGameToSlot(Save,Slot,0) && P->ContinueCheckpoint();
-}
-TSharedPtr<SButton> FindButton(TSharedRef<SWidget> Widget,const FString& Label,TSharedPtr<SButton> Owner={})
-{
-    if(Widget->GetType()==TEXT("SButton"))Owner=StaticCastSharedRef<SButton>(Widget);
-    if(Owner && Widget->GetType()==TEXT("STextBlock") && StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString().StartsWith(Label))return Owner;
-    auto* Children=Widget->GetChildren();
-    for(int I=0;I<Children->Num();++I)
-        if(auto B=FindButton(Children->GetChildAt(I),Label,Owner))return B;
-    return {};
 }
 enum class ELeg { Dispatch,Select,Close,Door,Open,Inside,Seat,Board,Climb,Cruise,Descend,Stand,Aisle,Hatch,Unlatch,Stairs,Desk,Assay,Return,Finish };
 const TCHAR* Stages[]={TEXT("Dispatch"),TEXT("SelectMine"),TEXT("CloseBook"),TEXT("ApproachHatch"),TEXT("OpenHatch"),TEXT("EnterCabin"),

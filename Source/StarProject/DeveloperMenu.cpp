@@ -1,5 +1,6 @@
 #include "SurveyMode.h"
 #include "SurveyPort.h"
+#include "SurveyRover.h"
 #include "SurveyOrbitalStation.h"
 #include "MeridianStationMesh.h"
 #include "EngineUtils.h"
@@ -50,6 +51,12 @@ public:
             }
             Add(TEXT("Geological Exchange / survey desk"),Port->ExchangeFrame().TransformPosition({0,0,185.}));
             Add(TEXT("Civic express platform"),Port->StationExit(true));
+            if (TActorIterator<ASurveyRover> Rover(Port->GetWorld()); Rover)
+            {
+                FVector Eye;
+                if ((*Rover)->FindExit(*Pilot, 1., Eye))
+                    Add(TEXT("TR-06 / ground vehicle"), Eye, (*Rover)->DriverEye() - Eye);
+            }
             Add(TEXT("Airport express platform"),Port->StationExit(false));
             for(int I=0;I<Port->Stops().Num();++I){
                 const auto& Stop=Port->Stops()[I];

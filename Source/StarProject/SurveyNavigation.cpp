@@ -171,7 +171,7 @@ FVector Tangent(const FVector& Forward,const FVector& Up)
 }
 bool ASurveyPawn::WriteCheckpoint()
 {
-    if(!bCheckpointEnabled || bFirstTick || !IsValid(Ship)) return false;
+    if(!bCheckpointEnabled || bFirstTick || !IsValid(Ship) || bDrivingRover) return false;
     auto* S=NewObject<USurveyJournal>();
     const FVector P=TravelTarget!=INDEX_NONE && Port?Port->StopEye(TravelTarget):bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
     S->Version=2;

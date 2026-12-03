@@ -7,6 +7,10 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 [打开四行星工程与构建说明](Playtests/OrbitsAndFlight/README.md)。这个 UE 5.8.4 工程包含动态轨道、跨行星飞行、徒步登船和护航任务。下载 Git LFS 资源后可在 Windows 上自行构建。
 
+## 子午港地面载具
+
+主工程的 **TR-06 履带勘探车** 停在 01 号机库南侧的室外空地。按 **F10**，选择 **TR-06 / ground vehicle** 可到达车侧。走近侧踏板按 **F** 上车，**W/S** 前进和倒车，**A/D** 转向，**空格** 刹车，按住 **V** 切换到车外视角。停稳后按 **F** 下车，再按 **F5** 保存步行进度。重新启动游戏时，车辆会回到空港。
+
 ## Windows 试玩
 
 [Mission Guidance 试玩版](Playtests/MissionGuidance/README.md)包含新的任务引导界面和修复后的宇航员模型。下载 Windows 包并完整解压，再运行 `StarProject.exe`。

@@ -20,6 +20,7 @@ struct FQuantumBeacon
 };
 class ASurveyOrbitalStation;
 class ASurveyPort;
+class ASurveyRover;
 class ASurveySettlement;
 
 UCLASS()
@@ -68,6 +69,7 @@ public:
     bool IsShipLanded() const { return DeckStatus==EDeckStatus::Landed; }
     bool IsFlying() const { return bFlying; }
     bool IsOnExpress() const { return bRiding; }
+    bool IsDrivingRover() const { return bDrivingRover; }
     bool StartInteriorTrip(int Index);
     void OpenTransitPanel(int Origin);
     void AdvanceInteriorTrip(float Dt);
@@ -110,6 +112,10 @@ private:
 
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<AActor> Ship;
+    UPROPERTY() TObjectPtr<ASurveyRover> Rover;
+    bool bDrivingRover = false;
+    double RoverYaw = 0., RoverPitch = 0., RoverExitSide = 1.;
+    void TickRover(APlayerController& PC, float Dt);
     FVector Heading = FVector::YAxisVector;
     double Pitch = 0; // Free look when walking.
     double MouseBank=0.;
