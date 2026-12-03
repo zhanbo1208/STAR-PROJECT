@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../SurveyCircularEphemeris.h"
 #include "../SurveyExplorerQuery.h"
+#include "../SurveyRegionalQuery.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Math/RotationMatrix.h"
@@ -60,6 +61,18 @@ bool FSurveyExplorerLeg::RunTest(const FString&)
             && !Leg.HasBearing);
         TestTrue(TEXT("Underground chord is identified"), ObserveSurveyLeg(*Env, Body, A, -A, Leg)
             && Leg.SightLine.Status == SurveyAtmosphere::EGreenPathStatus::BelowDatum);
+        FSurveyRegionalForcing Patch;
+        if (!TestTrue(TEXT("Polar forcing tile samples the same body"), SampleRegionalForcing(*Env, Body,
+            FVector::ZAxisVector, FVector::YAxisVector, 5000., 3., Patch))) return false;
+        SurveyRegional::FSample Node;
+        FSurveyEnvironmentSample Point;
+        const FVector Centre = FVector::ZAxisVector * (A.Size() + 500000.);
+        if (!TestTrue(TEXT("Tile centre available"), Patch.Tile.Read(FVector::ZAxisVector, Node)
+            && Env->Sample(Body, Centre, Point))) return false;
+        TestTrue(TEXT("Node matches direct physical sampling"), Patch.Body == Body && Patch.HeightM == 5000.
+            && Patch.Tile.WeatherSeconds == Point.WeatherSeconds
+            && FMath::IsNearlyEqual(Node.HazeExcessPerM, Point.RegionalHazeExcessPerM, 1.e-15)
+            && FMath::IsNearlyEqual(Node.AirK, Point.Weather.AirK, 1.e-10));
         TestFalse(TEXT("Unknown target body"), ObserveSurveyLeg(*Env, ESurveyBodyId::Unknown, A, B, Leg));
     }
     return true;

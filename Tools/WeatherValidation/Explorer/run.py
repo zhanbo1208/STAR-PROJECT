@@ -96,17 +96,29 @@ def main():
     args = parser.parse_args()
     cxx = os.environ.get("CXX", "c++")
     with tempfile.TemporaryDirectory() as tmp:
-        executable = Path(tmp) / ("explorer.exe" if os.name == "nt" else "explorer")
-        subprocess.run([cxx, "-std=c++20", "-O2", "-I", HERE.parent / "Standalone", "-I", SOURCE,
-                        HERE / "Experiment.cpp", SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp",
-                        "-o", executable], check=True)
+        def build(name):
+            executable = Path(tmp) / (name + (".exe" if os.name == "nt" else ""))
+            subprocess.run([cxx, "-std=c++20", "-O2", "-I", HERE.parent / "Standalone", "-I", SOURCE,
+                            HERE / (name + ".cpp"), SOURCE / "SurveyWeather.cpp", SOURCE / "SurveyAtmosphereModel.cpp",
+                            "-o", executable], check=True)
+            return executable
+        executable = build("Experiment")
         frames, legs = [subprocess.check_output([executable, case], text=True) for case in ("frames", "legs")]
+        forcing = subprocess.check_output([build("SeasonalForcing")], text=True)
+        tiles = subprocess.check_output([build("RegionalTile")], text=True)
     errors = check_frames(frames)
     check_legs(legs)
+    for data, key, keys, count in [(forcing, "ground_rms_delta_K", ("planet", "season_fraction"), 8),
+                                    (tiles, "max_wind_error_ms", ("planet", "site", "half_width_deg"), 24)]:
+        rows = list(csv.DictReader(io.StringIO(data)))
+        if len(rows) != count or len({tuple(r[k] for k in keys) for r in rows}) != count:
+            raise ValueError("missing or duplicated experimental cases")
+        if any(not math.isfinite(float(r[key])) for r in rows):
+            raise ValueError("nonfinite experiment output")
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, contents in [("frames.csv", frames), ("legs.csv", legs)]:
+    for name, contents in [("frames.csv", frames), ("legs.csv", legs), ("forcing.csv", forcing), ("tiles.csv", tiles)]:
         (args.output / name).write_bytes(contents.encode("ascii"))
-    print("24 geometric frames and 32 scenario observations passed.")
+    print("24 frames, 32 observations, 8 forcing pairs and 24 regional tiles passed.")
     for name, error in errors.items():
         print(f"max {name} error {error:.6g}")
 
