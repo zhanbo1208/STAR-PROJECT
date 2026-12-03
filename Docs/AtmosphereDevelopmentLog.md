@@ -301,3 +301,30 @@ visibility acceptance before any default can be revised.
 
 [Method and decision boundary](EnvironmentValidation/AerosolSupport.md) ·
 [Century output](EnvironmentValidation/aerosol_support.csv)
+
+### Active-area haze support after aa41784
+
+The global support rate alone did not determine whether a localized source could sustain
+playable visibility. A second production-kernel experiment selected nested, evenly spaced
+active cells by spherical farthest-point sampling and allowed only those cells to recycle
+surface mineral into the air. Nine coverage fractions from 5.17% to 100% were followed
+for 100 rotations on Meridian, Ferrum and Rime. Cinder was excluded because its authored
+mean needs a net sink under current winds.
+
+All 27 cases supplied the ideal global budget without exhausting their source stock.
+The 5.17% cases retained at least 84.45% of the original active surface reservoir because
+concentrated aerosol settled back into the same cells. Spatial opacity was the failure:
+local columns reached 19.28–19.91 times the target while inactive regions fell effectively
+clear. At 50% coverage, maxima were 2.00–2.01 times target and minima were 0.20–0.45%.
+Even 95.17% coverage left the unsupplied cells at 0.40–3.36% of target after 100 rotations;
+the final spatial RMS error remained 21.3–22.4%. Global activation held local columns
+within 0.8% of target.
+
+The maximum relative total-dust error was 6.13e-13 and all winds remained below the
+6 m/s lifting threshold. The experiment shows that a globally correct source can still
+give a severely incorrect regional visibility field under current diffusion and settling.
+It does not select a stronger unresolved mixing law or a physical emission footprint, so
+gameplay defaults and Claude-owned visual assets remain unchanged.
+
+[Method and interpretation](EnvironmentValidation/AerosolCoverage.md) ·
+[27-row century output](EnvironmentValidation/aerosol_coverage.csv)

@@ -50,6 +50,8 @@ def main():
     parser.add_argument("--rotations", type=int, default=10, choices=range(1, 101), metavar="1..100")
     parser.add_argument("--ferrum-heat-series", action="store_true",
                         help="Also measure Ferrum night-side heat transport for 32 rotations at three resolutions")
+    parser.add_argument("--aerosol-coverage", action="store_true",
+                        help="Also sweep sparse and near-global active aerosol source coverage")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -85,6 +87,16 @@ def main():
             (dest / report).write_text(run(binary, *probe_args))
             if probe == "DayNightHeat" and args.ferrum_heat_series:
                 (dest / "ferrum_heat_series.csv").write_text(run(binary, "ferrum-series"))
+        if args.aerosol_coverage:
+            coverage = Path(temp) / "AerosolCoverage"
+            run(cxx, *flags, HERE / "AerosolCoverage.cpp", SOURCE / "SurveyWeather.cpp",
+                SOURCE / "SurveyAtmosphereModel.cpp", "-o", coverage)
+            sparse = run(coverage, args.rotations).splitlines()
+            dense = run(coverage, args.rotations, "dense").splitlines()
+            rows = sparse[1:] + dense[1:]
+            body_order = {"Meridian": 0, "Ferrum": 1, "Rime": 2}
+            rows.sort(key=lambda row: (body_order[row.split(",", 1)[0]], float(row.split(",")[4])))
+            (dest / "aerosol_coverage.csv").write_text(sparse[0] + "\n" + "\n".join(rows) + "\n")
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
         for probe, report in (
             ("RedbankPlume", "redbank_plume.csv"),
