@@ -25,3 +25,9 @@ The sample vector contains ground K, air K, east and north wind m/s, pressure Pa
 The energy panel reads the regional climate ledger. Choose a measured experiment, grid, rotation and region to inspect shortwave absorption, downwelling infrared, surface emission, sensible and latent fluxes, storage, enthalpy import, storage swept by the moving terminator and closure residual. Region contributions can be expressed per square metre of planetary area or per square metre of the selected region. Daytime is the difference between the global and matched night-side records. Controls cover all 699 measured budgets and 233 derived daytime rows.
 
 The repository fixture and a separate 290-cell output both passed the format, numerical-integrity and mutation tests. The independent C++/JavaScript grid comparison checked 1,518 native centre coordinates and 6,435 seam, pole and longitude assignments. The UI regression exercises the shipped map raster, field/planet/time selectors, pointer and keyboard navigation, comparison and failure recovery.
+
+A headless Edge 158.0.4370.45 run drew all four planets using the native canvas and the unchanged viewer scripts. On Ferrum at 9.5 h, a pointer sample selected cell 52 and the arrow keys moved its coordinates by 5°. All five comparison values agreed with an independent mean-temperature computation. The test supplies validated JSON recordings and dispatches control events. The operating-system file chooser was outside this run. [Observed control values](observatory_browser_controls.json)
+
+```powershell
+python Tools/WeatherValidation/Observatory/browser_controls.py "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" reference-290.json --output controls.json
+```

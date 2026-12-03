@@ -1,0 +1,26 @@
+{
+  "initial_status": "reference-donor-15s \u00b7 74 equal-area cells per planet \u00b7 prerecorded solver output",
+  "planet_titles": [
+    "Meridian \u00b7 Ground temperature (K)",
+    "Ferrum \u00b7 Ground temperature (K)",
+    "Rime \u00b7 Ground temperature (K)",
+    "Cinder \u00b7 Ground temperature (K)"
+  ],
+  "selected_field": "Ferrum \u00b7 Surface pressure (Pa)",
+  "selected_time": "9.5 h",
+  "pointer_sample": "Cell 52 \u00b7 22.9\u00b0 latitude, 89.7\u00b0 longitude",
+  "keyboard_sample": "Cell 52 \u00b7 27.9\u00b0 latitude, 94.7\u00b0 longitude",
+  "comparison_configuration": "reference-donor-15s",
+  "ferrum_comparison_delta_K": [
+    0.29042,
+    0.38574,
+    0.42761,
+    0.45292,
+    0.46641
+  ],
+  "primary_sha256": "eb09c0b0c9c615dea3ab4328bbdc71da4dd6f1a0b0ccc4b66c45ccd03f914bc8",
+  "comparison_sha256": "f160a7d18b45a58b119bb33418f7c1f85167cb59cb026f147c2da4ca401ffbff",
+  "mode": "validated recording objects and synthetic browser control events",
+  "browser_executable": "msedge.exe",
+  "map_raster": "native canvas"
+}
