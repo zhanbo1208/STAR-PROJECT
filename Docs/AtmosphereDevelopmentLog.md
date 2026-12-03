@@ -407,3 +407,29 @@ are justified. Defaults and Claude-owned assets remain unchanged.
 
 [Method, sources and limits](EnvironmentValidation/ParticleResidence.md) ·
 [72-row inversion output](EnvironmentValidation/particle_residence.csv)
+
+### Official LFS availability after 02258c2
+
+The concurrent climate branch advanced to `7e21e6a` with an authenticated GitHub Actions
+verifier for the root Unreal LFS inventory. Rather than copying its implementation, this
+checkpoint inspected the workflow, its live run and its retained artifact, then replayed
+the offline protocol tests and inventory in a no-smudge detached worktree.
+
+[Run 47052159313](https://github.com/zhanbo1208/STAR-PROJECT/actions/runs/47052159313)
+downloaded every official batch action and checked payload byte count and SHA-256 against
+the canonical pointer. It reported 122 verified paths, including all 75 entries from the
+historical missing list. The artifact archive was 8,116 bytes with SHA-256
+`852f5d8f63919c1f83e54a314a0627c31c0cc572c481f7c7f18e2a6f2265cad0`.
+
+All five offline protocol fixtures passed locally. Inventory-only replay reproduced 122
+paths and 75 historical records. A direct comparison found zero differences between the
+mission and climate root `Content/**` path/OID/size inventories. The hosted result thus
+covers the exact LFS objects referenced by this mission head.
+
+The earlier missing-asset result is a local hydration/connectivity/credential failure,
+not remote object loss. No owner re-upload is required. The Linux workspace still contains
+pointers and has no UE 5.8.4 or Windows graphics runtime, so it cannot claim cook or game
+acceptance. The exact next gate is Windows `git lfs pull`, `git lfs fsck`, build/cook,
+automation, six-process restart, express route and piloted surface-to-station traversal.
+
+[Evidence and native commands](EnvironmentValidation/RemoteLFS.md)
