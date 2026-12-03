@@ -130,10 +130,45 @@ def linear_columns():
             yield [name,tag,period*timescale,soil,air,abs(ts),abs(ta),-cmath.phase(ts)/omega/3600]
 
 
+def slow_memory(binary, args):
+    """Measure retention of a uniform warming, sampled at the same forcing phase."""
+    cases = [(body, 6, 256, config) for body in (0, 2) for config in ("reference", "warm")]
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        runs = list(pool.map(lambda case: run_case(binary, case), cases))
+    records = []
+    for index in (0, 2):
+        reference, warm = runs[index:index+2]
+        body = cases[index][0]
+        energy = [[r for r in run["ledger"] if r["region"] == "global"] for run in (reference, warm)]
+        if len(energy[0]) != 256 or len(energy[1]) != 256:
+            raise ValueError("Incomplete long-run ledger")
+        for rotation, (a, b, ref_e, warm_e) in enumerate(zip(
+                reference["climate"], warm["climate"], *energy), 1):
+            delta_air = float(b["mean_air_K"])-float(a["mean_air_K"])
+            delta_soil = float(b["mean_ground_K"])-float(a["mean_ground_K"])
+            if not (0 < delta_air < 3.001 and 0 < delta_soil < 3.001):
+                raise ValueError("Global warm/control signal changed sign or grew beyond imposed pulse")
+            def storage(e):
+                return (float(e["surface_storage_W_m2"])+float(e["air_storage_W_m2"])
+                        -float(e["latent_release_W_m2"]))
+            drift = max(float(r["inventory_max_relative"]) for r in (a,b))
+            closure = max(float(r["relative_residual"]) for r in (ref_e,warm_e))
+            records.append([BODIES[body], rotation, float(a["mean_ground_K"]), float(a["mean_air_K"]),
+                            float(b["mean_ground_K"]), float(b["mean_air_K"]), delta_soil, delta_air,
+                            delta_air/3., storage(ref_e), storage(warm_e), drift, closure])
+    write(args.output/"thermal_memory.csv",
+          ("body rotation control_soil_K control_air_K warmed_soil_K warmed_air_K delta_soil_K delta_air_K "
+           "retained_air_fraction control_net_storage_W_m2 warmed_net_storage_W_m2 "
+           "max_pair_inventory_relative max_pair_global_energy_relative").split(), records)
+    print(f"{len(records)} paired rotation means, {len(runs)*256} body rotations")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--binary", type=Path, help="Use a precompiled ClimateLedger executable")
+    parser.add_argument("--slow-memory", action="store_true",
+                        help="Run paired 256-rotation thermal memory experiments for Meridian and Rime")
     parser.add_argument("--jobs", type=int, default=2, choices=range(1, 9))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -149,6 +184,9 @@ def main():
             cxx = os.environ.get("CXX", "c++")
             subprocess.run([cxx,"-std=c++20","-O2","-I",HERE/"Standalone","-I",SOURCE,HERE/"ClimateLedger.cpp",
                             SOURCE/"SurveyWeather.cpp",SOURCE/"SurveyAtmosphereModel.cpp","-o",binary], check=True)
+        if args.slow_memory:
+            slow_memory(binary, args)
+            return
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             results = list(pool.map(lambda case: run_case(binary, case), cases))
     ledgers = [row for group in results for row in group["ledger"]]

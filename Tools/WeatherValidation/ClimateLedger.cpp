@@ -262,7 +262,7 @@ int main(int argc,char** argv)
     const int body=std::stoi(argv[1]), rings=std::stoi(argv[2]), rotations=std::stoi(argv[3]);
     const std::string config=argv[4];
     const std::array<std::string,8> configs={"reference","warm","light","argon","frost","tilted","dt30","fast_sun"};
-    if (body<0 || body>=4 || rings<4 || rings>48 || rotations<1 || rotations>128 ||
+    if (body<0 || body>=4 || rings<4 || rings>48 || rotations<1 || rotations>512 ||
         std::find(configs.begin(),configs.end(),config)==configs.end() || (config=="frost" && body!=2))
         throw std::runtime_error("Unsupported climate experiment");
     std::cout<<std::setprecision(13);
