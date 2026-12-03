@@ -87,6 +87,7 @@ def main():
     svg = out.read_text(encoding="utf-8").replace("<svg ", '<svg role="img" aria-labelledby="title description" ', 1)
     svg = svg.replace("<title>", '<title id="title">', 1)
     svg = svg.replace("</title>", f'</title>\n <desc id="description">{description}</desc>', 1)
+    svg = "\n".join(line.rstrip() for line in svg.splitlines()) + "\n"
     out.write_text(svg, encoding="utf-8")
 
 
