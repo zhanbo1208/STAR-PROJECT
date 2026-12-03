@@ -3,6 +3,10 @@
 UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的恒星，以及一颗基准半径 1,500 公里的岩石行星，基准球面面积约 2,827 万平方公里。赤道上的子午港（Meridian Port）是出生地。
 
 
+## 四行星开发版
+
+[打开四行星工程与构建说明](Playtests/OrbitsAndFlight/README.md)。这个 UE 5.8.4 工程包含动态轨道、跨行星飞行、徒步登船和护航任务。下载 Git LFS 资源后可在 Windows 上自行构建。
+
 四行星动态大气的源码、数值验证和 Windows 验收入口见[行星环境说明](Docs/DynamicPlanetaryEnvironment.md)。
 
 ## Windows 试玩
