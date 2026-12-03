@@ -61,6 +61,8 @@ def main():
                         help="Also invert quiet-air residence into particle-size bounds")
     parser.add_argument("--particle-optics", action="store_true",
                         help="Also map residence-compatible spheres to 550 nm extinction")
+    parser.add_argument("--particle-distribution", action="store_true",
+                        help="Also integrate ten-year settling and optics over lognormal modes")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -132,6 +134,12 @@ def main():
                 residence_csv = HERE.parents[1] / "Docs" / "EnvironmentValidation" / "particle_residence.csv"
             (dest / "particle_optics.csv").write_text(run(
                 sys.executable, HERE / "ParticleOptics.py", residence_csv))
+        if args.particle_distribution:
+            residence_csv = dest / "particle_residence.csv"
+            if not residence_csv.exists():
+                residence_csv = HERE.parents[1] / "Docs" / "EnvironmentValidation" / "particle_residence.csv"
+            (dest / "particle_distribution.csv").write_text(run(
+                sys.executable, HERE / "ParticleDistribution.py", residence_csv))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
         for probe, report in (
             ("RedbankPlume", "redbank_plume.csv"),

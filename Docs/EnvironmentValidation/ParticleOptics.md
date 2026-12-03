@@ -100,6 +100,11 @@ aggregation and wavelength dependence remain outside this spherical green-light 
 No production coefficient, weather state, save schema or Claude-owned renderer asset is
 changed by this experiment.
 
+The next [lognormal distribution sweep](ParticleDistribution.md) performs that integration
+for four mode widths while holding the bulk settling residence at ten years. Broadening
+the mode changes individual coefficients but does not reconcile one universal coefficient
+across Meridian, Ferrum and Rime.
+
 ## Reproduction
 
 SciPy and NumPy are required in addition to the existing C++20 toolchain.

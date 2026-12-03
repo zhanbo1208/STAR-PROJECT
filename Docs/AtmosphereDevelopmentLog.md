@@ -459,3 +459,27 @@ shape or a size distribution, so no gameplay coefficient or Claude-owned asset c
 
 [Method, sources and decision boundary](EnvironmentValidation/ParticleOptics.md) ·
 [144-row optical output](EnvironmentValidation/particle_optics.csv)
+
+### Lognormal particle modes after c790f27
+
+The next independent checkpoint replaced each ten-year monodisperse size with a
+mass-conserving lognormal number mode at geometric widths 1.0, 1.2, 1.6 and 2.0. For each
+of the 18 Meridian/Ferrum/Rime density and viscosity rows, the number median was solved so
+the mass-weighted Davies settling loss retained exactly the same 3,650-day column
+residence. Both optical analogues were then integrated over the same mass distribution.
+
+At width 2.0, the solved number medians were only 15.0–16.1% of the monodisperse size on
+Meridian, 18.3–18.6% on Ferrum and 15.2–16.8% on Rime. This broadening changed individual
+mass-extinction coefficients by factors of 0.534–2.391, but did not create one common
+closure. Meridian still spanned 1.614–17.260 times the game coefficient, Ferrum
+0.0176–1.463 and Rime 1.593–17.133. Ferrum's single-scattering albedo remained as low as
+0.0082 while Meridian and Rime stayed above 0.874 for the same broad width.
+
+All 144 distribution cases reproduced the target residence within 9.97e-13 relative.
+The width-one limit reproduced every monodisperse diameter within 1.01e-11. A 512-point
+normal-coordinate optical integral excludes only about 2.56e-12 probability beyond seven
+standard deviations; comparison with 384 points differed by at most 4.66e-4 for either
+extinction or scattering. Game defaults and Claude-owned assets remain unchanged.
+
+[Method and decision boundary](EnvironmentValidation/ParticleDistribution.md) ·
+[144-row distribution output](EnvironmentValidation/particle_distribution.csv)
