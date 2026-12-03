@@ -86,7 +86,7 @@ int main()
 {
     try
     {
-        std::cout << "body,target_residence_days,particle_density_kg_m3,viscosity_Pa_s,"
+        std::cout << "body,authored_optical_depth,target_residence_days,particle_density_kg_m3,viscosity_Pa_s,"
             "surface_pressure_Pa,surface_temperature_K,gas_density_kg_m3,gravity_m_s2,"
             "dust_height_m,mean_free_path_m,davies_diameter_um,allen_raabe_diameter_um,"
             "relative_slip_model_spread,davies_knudsen_number,davies_slip_correction,"
@@ -134,7 +134,8 @@ int main()
                         MaximumReynolds = std::max(MaximumReynolds, Reynolds);
                         MaximumRelativeError = std::max(MaximumRelativeError, Error);
                         MaximumModelSpread = std::max(MaximumModelSpread, ModelSpread);
-                        std::cout << std::setprecision(12) << Planet.Name << ',' << Days << ','
+                        std::cout << std::setprecision(12) << Planet.Name << ','
+                            << Planet.DustOpticalDepth << ',' << Days << ','
                             << ParticleDensity << ',' << Viscosity << ',' << Surface.PressurePa << ','
                             << Surface.TemperatureK << ',' << Surface.DensityKgM3 << ','
                             << Surface.GravityMS2 << ',' << DustHeight << ',' << MeanPath << ','

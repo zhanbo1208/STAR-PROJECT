@@ -433,3 +433,29 @@ acceptance. The exact next gate is Windows `git lfs pull`, `git lfs fsck`, build
 automation, six-process restart, express route and piloted surface-to-station traversal.
 
 [Evidence and native commands](EnvironmentValidation/RemoteLFS.md)
+
+### Size-dependent particle optics after 94899cf
+
+The next independent checkpoint connected all 72 quiet-air residence inversions to green
+extinction without changing production weather or renderer values. Exact homogeneous-sphere
+Mie series were evaluated at 550 nm for two published weak/strong absorbing terrestrial
+mineral analogues. Particle density, viscosity, diameter and authored optical depth came
+directly from the preceding committed residence table.
+
+The 144 cases show that the production 430 m²/kg coefficient cannot close both ends of the
+residence sensitivity. For ten-year particles, analogue mass extinction was 1,092.98–
+8,385.06 m²/kg on Meridian, 7.23–436.83 on Ferrum and 995.27–7,443.44 on Rime. Relative
+to the game coefficient these are 2.542–19.500, 0.0168–1.016 and 2.315–17.310. The same
+two-day calculation was below the production coefficient for all three source worlds,
+at 5.6–71.2% of 430. Ten-year single-scattering albedo ranged from 0.00195 on Ferrum's
+small absorbing analogue to 0.991 on Rime, rejecting one universal nominal 93/7 scale
+split as well.
+
+The series recovered the independent Rayleigh limit within 6.77e-7 relative, conserved
+energy for lossless spheres across size parameter 0.003–350 and changed by at most
+1.65e-10 when extended by 20 orders. The 144 production rows span size parameter
+0.00334–333.37. These analogues do not determine fictional composition, nonspherical
+shape or a size distribution, so no gameplay coefficient or Claude-owned asset changed.
+
+[Method, sources and decision boundary](EnvironmentValidation/ParticleOptics.md) ·
+[144-row optical output](EnvironmentValidation/particle_optics.csv)

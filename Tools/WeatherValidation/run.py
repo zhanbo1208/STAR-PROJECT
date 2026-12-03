@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -58,6 +59,8 @@ def main():
                         help="Also sweep particle residence time with 50% active sources")
     parser.add_argument("--particle-residence", action="store_true",
                         help="Also invert quiet-air residence into particle-size bounds")
+    parser.add_argument("--particle-optics", action="store_true",
+                        help="Also map residence-compatible spheres to 550 nm extinction")
     args = parser.parse_args()
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -123,6 +126,12 @@ def main():
             run(cxx, *flags, HERE / "ParticleResidence.cpp",
                 SOURCE / "SurveyAtmosphereModel.cpp", "-o", particle)
             (dest / "particle_residence.csv").write_text(run(particle))
+        if args.particle_optics:
+            residence_csv = dest / "particle_residence.csv"
+            if not residence_csv.exists():
+                residence_csv = HERE.parents[1] / "Docs" / "EnvironmentValidation" / "particle_residence.csv"
+            (dest / "particle_optics.csv").write_text(run(
+                sys.executable, HERE / "ParticleOptics.py", residence_csv))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
         for probe, report in (
             ("RedbankPlume", "redbank_plume.csv"),

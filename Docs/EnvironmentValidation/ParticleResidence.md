@@ -83,6 +83,12 @@ sources and sinks, size-dependent extinction, and a validated vertical mixing cl
 It should then be rerun as multiple conservative transported classes and checked against
 an agreed regional optical-depth envelope. Cinder needs a sink model independently.
 
+The next [exact-sphere optical experiment](ParticleOptics.md) evaluates the missing
+size-dependent extinction term and shows that neither the fixed 430 m²/kg coefficient nor
+the universal scattering/absorption split can represent both the two-day and ten-year
+diameter envelopes. It still cannot select a default without world-specific composition
+and size-distribution inputs.
+
 Any native candidate must preserve existing saves or provide versioned migration, keep
 the four-body inventory ledger closed, and pass the packaged UE 5.8.4 surface/flight
 visibility, six-process restart and Claude-renderer compositing acceptance already listed
