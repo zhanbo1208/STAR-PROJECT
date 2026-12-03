@@ -1,0 +1,4 @@
+replay,4 bodies,74 cells,960 steps,1e-5 gas,30 days paused,exact fields
+default_4h_sha256,3227afc53f9dba17dd46eed58d2506f3752c4bb761be2cd191562b79e35dfc9c
+baseline_default_comparison,byte_identical
+baseline_thin_replay,reproduced_invalid_state

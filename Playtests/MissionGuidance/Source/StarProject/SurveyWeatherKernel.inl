@@ -372,9 +372,25 @@ void FGlobe::Step(double Seconds,const FVector& Sun)
                 / (Diagonal * Diagonal + Turn * Turn)).GetClampedToMaxSize(MaxWindMS);
             const double Solar=StellarFlux*FMath::Max(0.,N.Dot(Sun));
             const double Down=.22*ThermalRadiation(ReferenceK[I]);
-            const double Sensible=2.8*(C.GroundK-C.AirK());
+            const double AirCapacity=FMath::Max(1.e-12,C.HeatCapacity());
             const double SkinCapacity=GroundCapacity+C.CondensedN*CpN+C.CondensedCO2*CpC;
-            C.GroundK+=Dt*(Solar+Down-ThermalRadiation(C.GroundK)-Sensible)/SkinCapacity;
+            const double Radiative=Solar+Down-ThermalRadiation(C.GroundK);
+            constexpr double Conductance=2.8;
+            double Sensible=Conductance*(C.GroundK-C.AirHeat/AirCapacity);
+            // Thin air can relax much faster than the transport timestep. Keep the historical
+            // Euler increment for resolved exchange; use the forced two-reservoir solution
+            // before that increment can overshoot. Radiation is frozen during this substep.
+            const double CapacitySum=AirCapacity+SkinCapacity;
+            if (2.*Conductance*Dt*CapacitySum > AirCapacity*SkinCapacity)
+            {
+                const double X=Conductance*Dt*(1./AirCapacity+1./SkinCapacity);
+                const double Response=-std::expm1(-X)/X;
+                const double Exact=Sensible*Response+Radiative*(AirCapacity/CapacitySum)*(1.-Response);
+                const double T=FMath::Min(1.,2.*X-1.);
+                const double Blend=T*T*(3.-2.*T);
+                Sensible=(1.-Blend)*Sensible+Blend*Exact;
+            }
+            C.GroundK+=Dt*(Radiative-Sensible)/SkinCapacity;
             C.AirHeat+=Dt*Sensible;
             if (bDustExchange)
             {
