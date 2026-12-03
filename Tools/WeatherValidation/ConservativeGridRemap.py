@@ -1,7 +1,7 @@
 """First-order conservative remapping of a scalar column on FGlobe grids.
 
-All angles are body-fixed. The input stores one area mean per cell (e.g. kg/m²
-or J/m²); row-major ordering and polar caps match SurveyWeatherKernel.inl.
+All angles are body-fixed. The input stores one area mean per cell (e.g. kg/m�
+or J/m�); row-major ordering and polar caps match SurveyWeatherKernel.inl.
 """
 import csv
 import math
@@ -164,5 +164,48 @@ def verify():
         raise AssertionError("invalid input accepted")
 
 
+def check_weather_export(path):
+    """Transfer eight native column fields after 24 simulated hours on each world."""
+    required = ("nitrogen_kg_m2", "co2_kg_m2", "inert_kg_m2", "condensed_n_kg_m2",
+                "condensed_co2_kg_m2", "air_heat_j_m2", "air_dust_kg_m2", "surface_dust_kg_m2")
+    with open(path, newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    count = cell_count(12)
+    if len(rows) != count * 4:
+        raise ValueError("expected a complete four-body weather export")
+    by_cell = {(int(row["body"]), int(row["cell"])): row for row in rows}
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(("body", "field", "target_cells", "source_mean", "target_mean",
+                  "relative_inventory_drift", "max_roundtrip_change", "relative_roundtrip_rms"))
+    for target in (6, 24):
+        forward, inverse = GridRemap(12, target), GridRemap(target, 12)
+        for body in range(4):
+            records = [by_cell[body, i] for i in range(count)]
+            if any(row["rings"] != "12" for row in records):
+                raise ValueError("expected 12-ring reference grid")
+            for field in required:
+                original = [float(row[field]) for row in records]
+                if min(original) < 0:
+                    raise ValueError("negative native column")
+                transferred = forward.apply(original)
+                returned = inverse.apply(transferred)
+                if returned != inverse.apply(forward.apply(original)):
+                    raise AssertionError("resolution transition is not repeatable")
+                a = math.fsum(original) / count
+                b = math.fsum(transferred) / len(transferred)
+                drift = abs(b - a) / a if a else abs(b)
+                differences = [q - p for p, q in zip(original, returned)]
+                rms = math.sqrt(math.fsum(x*x for x in differences) / count)
+                if drift > 1.e-12 or min(returned) < 0:
+                    raise AssertionError("native transfer inventory or positivity failure")
+                out.writerow((body, field, len(transferred), a, b, drift, max(map(abs, differences)),
+                              rms / a if a else rms))
+
+
 if __name__ == "__main__":
-    verify()
+    if len(sys.argv) == 1:
+        verify()
+    elif len(sys.argv) == 3 and sys.argv[1] == "--fixture":
+        check_weather_export(sys.argv[2])
+    else:
+        sys.exit("usage: ConservativeGridRemap.py [--fixture native_fixture.csv]")

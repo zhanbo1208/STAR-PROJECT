@@ -129,6 +129,85 @@ void Trial(const FMethod& Method,const FRoute& Route,int Rings,EField Field,int 
     if(Field==EField::Constant && L1>1.e-12) throw std::runtime_error("constant-field regression");
     if(Field!=EField::Constant && CentroidError>20.) throw std::runtime_error("centroid direction regression");
 }
+void ExportRemapFixture()
+{
+    std::puts("body,rings,cell,nitrogen_kg_m2,co2_kg_m2,inert_kg_m2,condensed_n_kg_m2,condensed_co2_kg_m2,air_heat_j_m2,air_dust_kg_m2,surface_dust_kg_m2");
+    for(int Body=0;Body<GlobeCount;++Body)
+    {
+        FGlobe Globe;
+        Globe.Initialize(Body);
+        const auto InitialSun=FVector(1.,.19,.08).GetSafeNormal();
+        for(int Step=0;Step<5760;++Step)
+            Globe.Step(15.,SunAt(Body,(Step+.5)*15.,InitialSun));
+        for(int I=0;I<Globe.CellCount();++I)
+        {
+            const auto& C=Globe.Column(I);
+            std::printf("%d,12,%d,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g\n",
+                Body,I,C.Nitrogen,C.CarbonDioxide,C.Inert,C.CondensedN,C.CondensedCO2,C.AirHeat,C.AirDust,C.SurfaceDust);
+        }
+    }
+}
+
+void GridLimits()
+{
+    // Exercise every supported mesh. Adjacent columns carry abrupt opposing
+    // winds, zero-to-peak mineral fronts and initially near-empty donor cells.
+    std::puts("rings,cells,scheme,substeps,max_step_s,min_kg_m2,max_relative_inventory_error,default_reinit_parity");
+    for(int Rings=4;Rings<=48;++Rings)
+    {
+        for(int Id=2;Id<4;++Id)
+        {
+            FGlobe Globe;
+            Globe.Initialize(1,Rings,1.e6,false,EFaceWind::IntegratedRotation,Methods[Id].Policy);
+            TArray<double> State;
+            Globe.Pack(State);
+            double Original=0.;
+            std::uint32_t Seed=0x9e3779b9u;
+            // Standard fixed unsigned arithmetic, independent of random-library implementation.
+            auto Uniform=[&](){Seed=1664525u*Seed+1013904223u;return double(Seed)/4294967296.;};
+            for(int I=0;I<Globe.CellCount();++I)
+            {
+                const int O=I*FGlobe::ValuesPerColumn;
+                const FVector N=Globe.Normal(I),East=EastAt(N),North=FVector::CrossProduct(N,East);
+                const double Angle=2.*Pi*Uniform();
+                const FVector Wind=95.99*(std::cos(Angle)*East+std::sin(Angle)*North);
+                const double U=Uniform();
+                State[O+7]=U<.33?0.:(U<.66?1.e-23:U);
+                Original+=State[O+7];
+                State[O+9]=Wind.X;State[O+10]=Wind.Y;State[O+11]=Wind.Z;
+            }
+            if(!FGlobe::ValidData(State,Rings)) throw std::runtime_error("invalid adversarial input");
+            Globe.Unpack(State);
+            double MinDust=1.,MaxError=0.;
+            for(int Step=0;Step<32;++Step)
+            {
+                Globe.Step(Globe.MaxStepSeconds(),FVector::XAxisVector);
+                double Mass=0.;
+                for(int I=0;I<Globe.CellCount();++I)
+                {
+                    const double Q=Globe.Column(I).AirDust;
+                    if(!std::isfinite(Q) || Q<0.) throw std::runtime_error("convergent wind positivity");
+                    Mass+=Q; MinDust=std::min(MinDust,Q);
+                }
+                MaxError=std::max(MaxError,std::abs(Mass/Original-1.));
+            }
+            if(MaxError>1.e-11) throw std::runtime_error("convergent wind mineral conservation");
+            const double TestedStep=Globe.MaxStepSeconds();
+            // Reinitializing an experimental globe must clear every active policy and history.
+            Globe.Initialize(1,Rings);
+            FGlobe Fresh;
+            Fresh.Initialize(1,Rings);
+            Globe.Step(15.,FVector::XAxisVector);
+            Fresh.Step(15.,FVector::XAxisVector);
+            TArray<double> A,B;
+            Globe.Pack(A); Fresh.Pack(B);
+            if(A!=B) throw std::runtime_error("default differs after experimental initialization");
+            std::printf("%d,%d,%s,32,%.9g,%.9g,%.9g,1\n",Rings,Globe.CellCount(),Methods[Id].Name,
+                TestedStep,MinDust,MaxError);
+        }
+    }
+}
+
 void Costs()
 {
     constexpr int Blocks=31, StepsPerBlock=32, Repeats=4;
@@ -172,6 +251,16 @@ void Costs()
 
 int main(int Argc,char** Argv)
 {
+    if(Argc==2 && std::string_view(Argv[1])=="limits")
+    {
+        GridLimits();
+        return 0;
+    }
+    if(Argc==2 && std::string_view(Argv[1])=="remap-fixture")
+    {
+        ExportRemapFixture();
+        return 0;
+    }
     if(Argc==2 && std::string_view(Argv[1])=="cost")
     {
         Costs();
