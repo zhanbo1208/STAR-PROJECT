@@ -76,9 +76,11 @@ bool FCenterSurvey::RunTest(const FString&)
     PC->GetHUD()->bShowHUD=false;
     auto* Cam=W->SpawnActor<ACameraActor>();
     auto* Lens=Cam->GetCameraComponent();Lens->SetConstraintAspectRatio(false);
+    FString Sample;
+    FParse::Value(FCommandLine::Get(),TEXT("FreightCenterSample="),Sample);
     TSet<FString> Checked;
     for(const FFreightSite& Site:Network->Sites()){
-        if(!Site.Hub())continue;
+        if(!Site.Hub() || (!Sample.IsEmpty() && Site.Code!=Sample))continue;
         const FFreightSite S=Site;
         const auto Offset=FreightCatalog::InterchangeOffset;
         const FVector Origin=S.At(Offset.X,Offset.Y),Up=Origin.GetSafeNormal();
@@ -198,7 +200,7 @@ bool FCenterSurvey::RunTest(const FString&)
         }
         AddInfo(S.Code+TEXT(" checked unload, return, all live tiers, original extent and cooked center mesh"));
     }
-    TestEqual(TEXT("All configured freight centers"),Checked.Num(),FFreightSettings::Read().Hubs);
+    TestEqual(TEXT("Requested freight centers"),Checked.Num(),Sample.IsEmpty()?FFreightSettings::Read().Hubs:1);
     Later(.15,[=]{PC->SetViewTarget(P);PC->GetHUD()->bShowHUD=HUD;P->SetActorTransform(Previous);Cam->Destroy();});
     return true;
 }

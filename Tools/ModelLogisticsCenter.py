@@ -184,9 +184,24 @@ def wing(k,south):
     for t in (.13,.50,.86):
         a=v[0].lerp(v[1],t);b=v[3].lerp(v[2],t)
         for i in range(12):strip(k,a.lerp(b,(i+.12)/12),a.lerp(b,(i+.66)/12),.30,9.60,.13,"Caution")
+    # A single low, matte coaming is embedded in the apron edge. The former
+    # narrow bright extrusion broke into a flashing line in oblique dusk views.
     for a,b in ((v[0],v[3]),(v[1],v[2])):
-        strip(k,a,b,.62,9.91,.76,"Edge")
-        for i in range(6):beacon(k,a.lerp(b,(i+.3)/6),10.34,"Ice" if i%3==0 else "Amber")
+        axis=(b-a).normalized()
+        cross=Vector((-axis.y,axis.x))
+        def section(p):
+            return [(*(p+cross*offset),z) for offset,z in
+                    ((-.66,9.34),(.66,9.34),(.66,9.62),(.44,9.86),(-.44,9.86),(-.66,9.62))]
+        # rings() expects the transverse winding to face the extrusion axis.
+        first=section(a)
+        direction=(Vector(first[1])-Vector(first[0])).cross(Vector(first[2])-Vector(first[0]))
+        rings=[section(a),section(b)]
+        if direction.dot(Vector((*axis,0.)))<0:rings=[list(reversed(s)) for s in rings]
+        k.rings(rings,"Seal")
+        for i in range(6):
+            p=a.lerp(b,(i+.3)/6)
+            strip(k,p-axis*.43,p+axis*.43,.60,9.89,.12,"Rib")
+            strip(k,p-axis*.25,p+axis*.25,.32,9.96,.085,"Ice" if i%3==0 else "Amber")
     # External buttresses and catwalk landings follow the apron shoulders.
     points=[xy(*p) for p in apron];c=sum(points,Vector((0,0)))/len(points)
     for a,b in zip(points,points[1:]+points[:1]):

@@ -4,6 +4,7 @@
 #include "../SurveyMode.h"
 #include "../SurveyTerrain.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -137,8 +138,8 @@ bool FFreightViews::RunTest(const FString&)
                 if(Air && !S.Hub()){
                     // High three-quarter survey of the cabin grid, main berth
                     // and separate loading court on the original terrain.
-                    Eye=S.At(-Size*1.19,-Size*.36,Size*1.30);
-                    Aim=S.At(S.FaceX()*.10,2.,0.);
+                    Eye=S.At(Size*.10,Size*1.05,Size*1.42);
+                    Aim=S.At(S.FaceX()*.13,0.,0.);
                 }
                 if(View==1){
                     Eye=S.Hub()?S.At(-1146.,56.,2.):S.Scale==EFreightScale::Medium?S.At(-54.,-75.,2.):S.At(18.,-29.,2.);
@@ -151,6 +152,7 @@ bool FFreightViews::RunTest(const FString&)
                     Aim=S.Hub()?S.At(0.,97.,12.6):S.At(CX,CY-1.7,3.53);
                 }
                 P->SetActorLocation(Air?S.At(0,0,2.):Eye);N->Stream(P->GetActorLocation(),P->ShipPosition());
+                Camera->GetCameraComponent()->SetFieldOfView(Air && !S.Hub()?64.f:90.f);
                 Camera->SetActorLocationAndRotation(Eye,FRotationMatrix::MakeFromXZ(Aim-Eye,S.Up).Rotator());PC->SetViewTarget(Camera);
             });
             After(1.5,[=]{FScreenshotRequest::RequestScreenshot(Evidence()/(S.Code+(View==0?TEXT("-air.png"):View==1?TEXT("-ground.png"):
