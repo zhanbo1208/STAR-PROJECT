@@ -1,5 +1,6 @@
 """Freight kit in metres. The entrance of each building points along negative X."""
 import math
+import os
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -128,6 +129,18 @@ def cabin(k):
             k.box((x,y+.12*s,3.50),(1.17,.045,.46),"Grille" if x<0 else "Glass",.035)
             k.box((x-.53,y+.11*s,2.55),(.30,.055,.12),"Stripe",.015)
         k.box((x,.2,5.34),(1.67,2.40,.12),"Grille")
+        # Removable shoulder cassettes, with separate straps, lock dogs and a
+        # recessed duct. Their fastening points follow the bay's real dimensions.
+        for sign in (-1,1):
+            y=sign*3.16
+            k.beam((x-.68,y,2.27),(x-.68,y,3.82),.11,.10,"Frame",.016)
+            k.beam((x+.68,y,2.27),(x+.68,y,3.82),.11,.10,"Frame",.016)
+            for dx in (-.68,.68):
+                k.box((x+dx,y+sign*.062,2.65),(.15,.09,.21),"Pipe",.018)
+            k.box((x,y+sign*.045,4.06),(1.34,.12,.12),"Liner",.014)
+            k.beam((x-.77,sign*2.99,4.58),(x-.77,sign*2.41,5.17),.13,.09,"Frame",.018)
+        if x>0:
+            k.box((x,-1.52,6.45),(1.38,.88,.095),"Grille",.024)
     for y in (-2.73,2.73):
         k.beam((-5.2,y,1.56),(5.22,y,1.56),.24,.24,"Pipe")
     # Two roof-mounted service drums have their own reinforced end caps.
@@ -140,6 +153,15 @@ def cabin(k):
     k.plaque(-5.722,0,3.26,2.67,2.85,"Bone")
     k.plaque(-5.734,0,3.13,1.99,2.5,"Handling")
     k.plaque(-5.742,0,3.68,1.52,.41,"Glass")
+    # Split pressure door, sill, two jambs and the projecting inspection hood.
+    k.box((-5.765,0,3.07),(.045,.064,2.14),"Frame",.009)
+    for sign in (-1,1):
+        k.box((-5.80,sign*1.14,3.10),(.15,.16,2.70),"Bone",.025)
+        k.box((-5.89,sign*1.14,2.86),(.06,.11,.35),"Frame",.01)
+        k.beam((-5.92,sign*1.15,4.35),(-6.17,sign*.98,4.56),.16,.18,"Frame")
+    k.box((-5.99,0,4.61),(.52,2.84,.24),"Frame",.055)
+    k.plaque(-6.255,0,4.60,1.76,.19,"MineID")
+    k.box((-6.14,0,4.47),(.15,.81,.065),"Lamp",.012)
     k.box((-6.08,0,1.60),(1.56,3.25,.29),"Tread")
     k.box((-5.84,0,4.91),(1.18,3.94,.22),"Clay",.08)
     for y in (-1.53,1.53):
@@ -167,7 +189,11 @@ def cabin(k):
     for i in range(3):
         x=-4.26+i*.21
         k.box((x,y,6.40+i*.77),(.82,.68,.60),"Frame",.06)
-        k.plaque(x-.414,y,6.41+i*.77,.55,.22,"Lamp" if i==2 else "Grille")
+        k.plaque(x-.414,y,6.41+i*.77,.55,.22,"Grille")
+        k.box((x,y+.354,6.46+i*.77),(.57,.064,.24),"Liner",.022)
+        for channel in range(2):
+            k.box((x-.11+channel*.20,y+.398,6.44+i*.77),(.13,.035,.062),"Lamp",.006)
+    k.beam((-4.43,y+.23,1.65),(-4.43,y+.23,5.85),.09,.09,"Pipe",.015)
     k.plaque(-5.724,2.32,3.20,1.01,.54,"MineID")
 
 
@@ -207,9 +233,10 @@ def service_pod(k):
 def service_road(k):
     for y in (-4.06,4.06):
         k.box((0,y,.035),(11.94,8.08,.07),"Liner",.015)
-    for y in (-7.58,7.58):
-        k.box((0,y,.08),(11.92,.16,.025),"Bone",.005)
-    k.box((-.47,0,.08),(8.4,.135,.027),"Bone",.005)
+    for side in (-1,1):
+        for edge in (7.52,7.78):
+            k.box((0,side*edge,.083),(11.97,.105,.028),"Bone",.005)
+    k.box((0,0,.083),(11.97,.126,.028),"Bone",.005)
 
 
 def manifold(k):
@@ -310,6 +337,25 @@ def refinery(k):
         k.plaque(-13.764,y,8.11,12.91,2.52,sign)
         for dy in (-5.9,5.9):
             k.box((-11.7,y+dy,6.60),(1.72,.39,.16),"Lamp")
+    # The image places a dark, raised service room over the right-hand wing.
+    k.hull(-12.4,7.8,13.2,10.92,13.28,.65,"Frame",cy=-24.6)
+    for j in range(4):
+        k.box((-9.9+j*4.65,-25.4,13.35),(4.3,4.9,.23),"Shell",.075)
+    k.box((-12.56,-24.6,12.11),(.30,10.5,1.50),"Liner",.08)
+    k.plaque(-12.73,-24.6,12.19,8.26,.61,"Glass")
+    for y in (-30.6,-26.7,-22.8,-18.9):
+        k.box((-12.75,y,12.05),(.29,.20,1.70),"Frame",.035)
+    for y in (-29.5,-20.7):
+        k.box((-12.81,y,12.91),(.16,.38,.14),"Lamp",.018)
+    # An open service tower connects the upper roof and the process stacks.
+    for a in (13.4,17.5):
+        for b in (22.3,24.8):
+            k.beam((a,b,16.2),(a,b,33.65),.33,.33,"Frame")
+    for z in (19.8,25.4,31.):
+        k.box((15.45,23.55,z),(4.75,3.02,.36),"Grille")
+        k.beam((13.4,24.8,z+.25),(17.5,24.8,z+4.55),.16,.18,"Frame")
+    for y in (4.2,9.8,15.4):
+        k.box((22.32,y,31.55),(.34,1.09,.36),"Lamp",.035)
     # Asymmetrical stacks, service platforms and external feed pipes.
     for x,y,h,r in ((14,32.3,40.0,3.10),(24.8,28.8,34.1,4.18)):
         k.cylinder(x,y,[(0,r+1.),(1.4,r+1.),(2.,r),(h-1,r),(h,r*.88)],"Clay",28)
@@ -321,6 +367,16 @@ def refinery(k):
             k.beam((x-r-.32,y+side,1.2),(x-r-.32,y+side,h-.82),.075,.075,"Pipe")
         for step in range(2,int(h*2)-1):
             k.box((x-r-.32,y,step*.5),(.12,.92,.07),"Pipe",.012)
+        for z in (h*.46,h-.70):
+            # Perforated maintenance balcony. The centre is buried in the flue,
+            # individual supports and an outside guard ring carry the balcony.
+            k.cylinder(x,y,[(z-.12,r+.62),(z+.025,r+.62)],"Grille",28)
+            outer=r+.54
+            for n in range(12):
+                t=math.tau*n/12;u=t+math.tau/12
+                px,py=x+outer*math.cos(t),y+outer*math.sin(t)
+                k.beam((px,py,z+.02),(px,py,z+.86),.065,.065,"Frame",.012)
+                k.beam((px,py,z+.86),(x+outer*math.cos(u),y+outer*math.sin(u),z+.86),.075,.075,"Pipe",.012)
     for y in (-17.,16.5):
         for x in (-20.,4.8):
             k.box((x,y,3.73),(.19,.19,7.46),"Frame")
@@ -332,9 +388,12 @@ def refinery(k):
 
 def build_architecture():
     OUT.mkdir(parents=True,exist_ok=True)
+    selected=set(filter(None,os.environ.get("MERIDIAN_FREIGHT_MESHES","").split(",")))
     for label,build in (("FieldCabin",cabin),("ISOBox",container),("Manifold",manifold),
                         ("GrateRun",walk),("BerthPanels",deck),("RefineryGate",refinery),
                         ("TransferHall",transfer_hall),("ServicePod",service_pod),("ServiceRoad",service_road)):
+        if selected and "SM_"+label not in selected:
+            continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         kit=Kit()
         build(kit)

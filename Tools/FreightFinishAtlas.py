@@ -8,13 +8,13 @@ CELL, PAD = 512, 8
 N = CELL - 2 * PAD
 # Order is shared with the mesh authoring script. RGB is display-referred paint.
 FINISHES = [
-    ("Shell", (69, 72, 71), .68, .32), ("Clay", (181, 87, 49), .62, .24),
-    ("Bone", (174, 170, 151), .57, .31), ("Frame", (53, 54, 53), .45, .60),
+    ("Shell", (63, 61, 56), .74, .26), ("Clay", (146, 72, 47), .69, .22),
+    ("Bone", (170, 167, 152), .68, .25), ("Frame", (52, 50, 47), .65, .48),
     ("Tread", (105, 102, 93), .54, .57), ("Grille", (61, 65, 64), .67, .41),
     ("Glass", (70, 100, 109), .21, .65), ("Stripe", (202, 152, 61), .61, .28),
     ("Refinery", (44, 47, 47), .54, .20), ("Security", (44, 47, 47), .54, .20),
     ("MineID", (148, 77, 46), .64, .22), ("Lamp", (235, 222, 187), .30, .08),
-    ("Deck", (78, 80, 76), .75, .21), ("Handling", (89, 100, 102), .61, .39),
+    ("Deck", (54, 58, 57), .82, .18), ("Handling", (75, 83, 84), .72, .33),
     ("Pipe", (113, 113, 103), .44, .71), ("Liner", (49, 50, 47), .84, .05),
 ]
 
@@ -35,13 +35,19 @@ def label(index):
     if index in (8, 9):
         d.rounded_rectangle((20, 37, 202, 263), 5, fill="#e0ad49")
         d.text((35, 43), "GATE", font=font(33), fill="#323330")
-        d.text((45, 84), "02", font=font(109), fill="#282a29")
+        d.text((72, 81), "2", font=font(125), fill="#282a29")
         d.text((234, 54), "REFINERY" if index == 8 else "SECURITY", font=font(94), fill="#ece9d9")
         d.text((239, 178), "ORE RECEIVING" if index == 8 else "ACCESS CONTROL", font=font(35), fill="#d6b979")
-        d.line([(883, 76), (837, 140), (883, 201)] if index == 8 else
-               [(849, 117), (897, 180), (946, 117)], fill="#e8deb7", width=18)
+        if index==8:
+            d.line([(941,140),(839,140),(878,98)],fill="#e8deb7",width=16)
+            d.line([(839,140),(878,182)],fill="#e8deb7",width=16)
+        else:
+            d.line([(897,84),(897,188),(852,146)],fill="#e8deb7",width=16)
+            d.line([(897,188),(942,146)],fill="#e8deb7",width=16)
+        d.ellipse((498,254,518,274),fill="#9fcb8a")
+        d.ellipse((547,254,567,274),fill="#d88059")
     else:
-        d.text((28, 14), "M / 04", font=font(129), fill="#e2dbbf")
+        d.text((28, 14), "FIELD OPS", font=font(123), fill="#e2dbbf")
         d.text((35, 190), "SURFACE OPERATIONS", font=font(48), fill="#e5d9bd")
         for j in range(11):
             d.rectangle((775+j*15, 72, 779+j*15, 170-(j%3)*16), fill="#e6c9a5")
@@ -68,6 +74,26 @@ def bake(index, name, rgb, rough, metal):
                 r = np.hypot(x-xx, y-yy)
                 tone += 18*(r<5) - 23*((r>5)&(r<8)) - 30*((r<3)&(abs(y-yy)<1.4))
                 height += 2*(r<5)
+    if name in ("Clay","Shell","Handling"):
+        # Stamped service lids, a reveal and a thin chalked edge. Dust settles
+        # below the door, fasteners and the lip rather than across whole panels.
+        ox,oy=(.49,.54) if name=="Clay" else (.52,.51)
+        perimeter=np.maximum(np.abs(x-N*ox)-N*.34,np.abs(y-N*oy)-N*.29)
+        reveal=np.abs(perimeter)<2
+        shoulder=np.abs(perimeter-4.3)<1.2
+        tone-=15*reveal
+        tone+=7*shoulder
+        height+=1.75*shoulder-2.8*reveal
+        for u in (.17,.82):
+            runoff=np.exp(-((x-u*N)/3.8)**2)*np.exp(-np.maximum(0,y-.25*N)/58)*(y>.25*N)
+            tone-=8*runoff
+        if name=="Clay":
+            pigment=3*cloud+3*noise(6,14)
+            tone+=pigment-8*np.exp(-((y-N*.79)/11)**2)
+    if name == "Deck":
+        hatch=np.maximum(np.abs(x-N*.51)-N*.28,np.abs(y-N*.48)-N*.32)
+        tone-=14*(np.abs(hatch)<2.3)
+        height-=1.8*(np.abs(hatch)<2.3)
     if name == "Tread":
         a, b = (x+y)%43, (x-y)%43
         diamond = ((a<4)&(b<22)) | ((b<4)&(a>=22))
@@ -84,7 +110,12 @@ def bake(index, name, rgb, rough, metal):
     if name in ("Deck","Liner"):
         # Tire scrub and a polished transfer path stay on traffic panels.
         tracks = np.maximum(np.exp(-((x-115+.08*y)/22)**2), np.exp(-((x-335+.08*y)/21)**2))
-        tone -= 19*tracks*(.72+.28*cloud)
+        tone -= (13 if name=="Liner" else 19)*tracks*(.72+.28*cloud)
+        if name=="Liner":
+            # Fine mineral aggregate on the paved approach and dense rubber at
+            # pod seals. Low contrast keeps long-distance mips neutral.
+            tone=2.4*grain+2.5*cloud+.25*tone
+            height=.28*grain+.12*height
     if name in ("Clay","Bone","Frame","Handling","Deck","Tread"):
         for _ in range(42 if name in ("Tread","Deck") else 13):
             xx, yy = rng.integers(0,N,2)
@@ -118,7 +149,10 @@ def main():
     sheets = [Image.new(mode,(CELL*4,CELL*4)) for mode in ("RGB","RGB","RGBA")]
     for i, args in enumerate(FINISHES):
         for sheet, tile in zip(sheets,bake(i,*args)):
-            padded = np.pad(tile.astype(np.uint8),((PAD,PAD),(PAD,PAD),(0,0)),mode="edge")
+            # Contrast around pale stencilling can overshoot display white.
+            # Saturate before quantization so a bright letter cannot wrap to black.
+            pixels = np.clip(tile,0,255).astype(np.uint8)
+            padded = np.pad(pixels,((PAD,PAD),(PAD,PAD),(0,0)),mode="edge")
             sheet.paste(Image.fromarray(padded),((i%4)*CELL,(i//4)*CELL))
     for name, sheet in zip(("Color","Normal","Masks"),sheets):
         sheet.save(OUT/f"T_Freight_{name}.png",optimize=True)
