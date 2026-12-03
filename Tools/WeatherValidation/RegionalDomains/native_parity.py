@@ -13,7 +13,7 @@ import tempfile
 import sys
 
 from coupling import Coupled, DT, require
-from native import HERE, Native, build
+from native import HERE, Native, build, load_library
 from run import schedule
 
 
@@ -45,7 +45,7 @@ def load_api(directory):
         args = ["-std=c++20","-O2","-shared","-fPIC","-I",include,
                 HERE/"NativeExchangeProbe.cpp","-o",library]
     subprocess.run([compiler,*args],cwd=directory,check=True)
-    api = ct.CDLL(str(library))
+    api = load_library(library)
     params = [ct.POINTER(Cell),ct.c_uint,ct.POINTER(Face),ct.c_uint,ct.POINTER(ct.c_double)]
     api.plan_faces.argtypes=params
     api.book_faces.argtypes=params+[ct.POINTER(Flux),ct.POINTER(Result)]

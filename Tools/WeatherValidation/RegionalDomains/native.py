@@ -2,6 +2,7 @@
 from array import array
 import ctypes as ct
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -47,9 +48,19 @@ def buffer(values):
     return (ct.c_double * len(values)).from_buffer(values)
 
 
+def load_library(path):
+    path = str(Path(path).resolve())
+    compiler = shutil.which(os.environ.get("CXX", "cl" if os.name=="nt" else "c++"))
+    if os.name=="nt" and compiler:
+        # ctypes uses restricted DLL search, including for the UCRT64 C++ runtime.
+        with os.add_dll_directory(str(Path(compiler).resolve().parent)):
+            return ct.CDLL(path)
+    return ct.CDLL(path)
+
+
 class Native:
     def __init__(self, library, rings):
-        self.lib = ct.CDLL(str(Path(library).resolve()))
+        self.lib = load_library(library)
         for name, result, args in [
             ("create_parent", HANDLE, [ct.c_int]), ("destroy_parent", None, [HANDLE]),
             ("local_sun",ct.c_int,[ct.c_double,ct.c_double,DOUBLE]),
