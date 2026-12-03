@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import sys
 
+from archive_validation import verify_archive
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 VALIDATION = HERE.parent
@@ -49,6 +51,8 @@ def compare_reference(revision, output):
             if old != new:
                 raise ValueError("Reference mismatch in " + filename)
             records.append((commit, filename, len(new), "identical"))
+        if json.loads((out / "archive.json").read_text()) != json.loads((output / "archive.json").read_text()):
+            raise ValueError("Reference mismatch in archive restart verification")
         with (output / "parity.csv").open("w", newline="") as handle:
             writer = csv.writer(handle)
             writer.writerow(["reference_revision", "table", "rows", "nontiming_fields"])
@@ -84,6 +88,10 @@ def main():
         globe = build("globe", [HERE / "Globe.cpp", SOURCE / "SurveyWeather.cpp",
                                SOURCE / "SurveyAtmosphereModel.cpp"])
         subprocess.run([globe, output], cwd=work, check=True)
+        archive = build("archive", [HERE / "ArchiveReplay.cpp", SOURCE / "SurveyWeather.cpp",
+                                  SOURCE / "SurveyAtmosphereModel.cpp"])
+        archive_results = verify_archive(archive, work)
+        (output / "archive.json").write_text(json.dumps(archive_results, indent=2) + "\n", encoding="utf-8")
         version = subprocess.run([compiler] if msvc else [compiler, "--version"],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  text=True, errors="replace", cwd=work)
@@ -92,7 +100,7 @@ def main():
                       "python": platform.python_version(), "compiler": banner,
                       "build_flags": ["/std:c++20", "/O2", "/EHsc", "/utf-8"] if msvc else ["-std=c++20", "-O2"],
                       "executable_sha256": {p.stem: hashlib.sha256(p.read_bytes()).hexdigest()
-                                            for p in (verify, globe)}}
+                                            for p in (verify, globe, archive)}}
         (output / "build.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     if args.compare_ref:
         compare_reference(args.compare_ref, output)

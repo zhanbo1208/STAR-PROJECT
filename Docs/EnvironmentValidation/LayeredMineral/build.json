@@ -10,7 +10,8 @@
     "/utf-8"
   ],
   "executable_sha256": {
-    "verify": "03ed412d94d44a70afefc64da82825c8b8272286124ece69cb9f741d5ca31ecd",
-    "globe": "a335353d66b4b76520706f1ee7fbff28c9df3e86b63fa18fa52ca244ef7d30f9"
+    "verify": "e463b500f991381992f1508dadb3904d86377fa7ca9845e20a4dfe3e228946a9",
+    "globe": "e3d2885f2da086488ffbc00321d3f1b0917af25246fcb1066fd0d61cc88e5f93",
+    "archive": "407cbae5faff20e937b666d953b838256a6df41c03bd0003a3a9a58afce1dfe7"
   }
 }
