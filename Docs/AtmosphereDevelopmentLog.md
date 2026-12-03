@@ -275,3 +275,29 @@ optimized CSV exactly, and the full one-rotation host runner completed with the 
 
 [Derivation and interpretation](EnvironmentValidation/RedbankSensitivity.md) ·
 [18-row output](EnvironmentValidation/redbank_sensitivity.csv)
+
+### Century aerosol support budget after 501e34a
+
+The next independent checkpoint addressed the unresolved long-term haze budget without
+changing production defaults. A new host experiment evolves an untouched reference and
+a controlled production globe for every planet. After each 15 s step, the controlled
+globe transfers only the mismatch from the existing surface reservoir to air, or from
+air back to the surface. Transfers are proportional to the donor reservoir. The total
+mineral ledger is closed, and every non-dust field must remain exactly equal to the
+reference after every step.
+
+The paired 100-rotation run completed 6,000,000 production steps. Untouched Meridian,
+Ferrum and Rime retained 5.77e-27, 6.44e-18 and 1.55e-40 of their authored airborne
+means. Maintaining those means required +1.0093e-9, +1.6149e-9 and +2.0186e-10
+kg/m²/s of supplemental entrainment. Cinder naturally reached 6.0381 times its
+authored mean; holding the lower target required net deposition of −2.9286e-10
+kg/m²/s. Maximum relative total-dust drift was 1.20e-13, all reservoirs remained
+nonnegative and every controlled non-dust state matched its paired reference exactly.
+
+This is a budget bound, not a new physical source model. It leaves the kernel, authored
+optical depths and renderer ownership unchanged. A localized finite active layer,
+volcanic or frost process still needs world-building constraints and native Windows
+visibility acceptance before any default can be revised.
+
+[Method and decision boundary](EnvironmentValidation/AerosolSupport.md) ·
+[Century output](EnvironmentValidation/aerosol_support.csv)

@@ -76,11 +76,13 @@ def main():
             ("DustAdvection", "dust_advection.csv"),
             ("OpticalPaths", "optical_paths.csv"),
             ("DayNightHeat", "day_night_heat.csv"),
+            ("AerosolSupport", "aerosol_support.csv"),
         ):
             binary = Path(temp) / probe
             run(cxx, *flags, HERE / f"{probe}.cpp", SOURCE / "SurveyWeather.cpp",
                 SOURCE / "SurveyAtmosphereModel.cpp", "-o", binary)
-            (dest / report).write_text(run(binary))
+            probe_args = [args.rotations] if probe == "AerosolSupport" else []
+            (dest / report).write_text(run(binary, *probe_args))
             if probe == "DayNightHeat" and args.ferrum_heat_series:
                 (dest / "ferrum_heat_series.csv").write_text(run(binary, "ferrum-series"))
         expedition = SOURCE.parents[1] / "Playtests/MissionGuidance/Source/StarProject"
