@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Planetary weather · System Atlas</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1521;--panel:#132332;--line:#344c5b;--ink:#f0f4f4;--dim:#abc0ca;--sea:#7cd4ce}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif}
+main,header{max-width:1250px;margin:auto;padding:20px clamp(18px,3vw,45px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+a,summary{color:var(--sea)}h1,h2{font-weight:550;letter-spacing:-.025em;line-height:1.2}h1{font-size:clamp(2rem,4vw,3.2rem);margin:0 0 10px}h2{font-size:1.22rem;margin:0 0 14px}p{margin:6px 0;color:var(--dim)}label{display:grid;gap:4px;color:var(--dim);font-size:.85rem}
+select,input,button{font:inherit;color:var(--ink);border:1px solid var(--line);background:#0d1c2a;padding:7px;border-radius:3px}input[type=file]{max-width:100%}input[type=range]{width:100%;accent-color:var(--sea)}
+.controls{display:grid;grid-template-columns:minmax(100px,1fr) minmax(140px,1.25fr) minmax(180px,2fr);gap:16px;margin:22px 0 16px}
+.layout{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(230px,1fr);gap:18px}.panel{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:4px}canvas{width:100%;height:auto;display:block;touch-action:manipulation;border:1px solid var(--line);cursor:crosshair}
+.scale{display:flex;gap:10px;align-items:center;font-size:.82rem;color:var(--dim);margin:8px 0}.bar{width:120px;height:9px;background:linear-gradient(to right,#283b75,#2b868e,#e9d495)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid var(--line);padding:5px;font-size:.86rem}td:first-child,th:first-child{text-align:left}th{color:var(--dim)}
+#cell{font-size:.9rem}details{margin:18px 0}.options{display:flex;gap:24px;flex-wrap:wrap;margin-top:12px}.hint{font-size:.86rem}.series{margin-top:18px;overflow:auto}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}.controls label:last-child{grid-column:1/-1}}
+</style></head><body><header><a href="../STAR-PROJECT_SystemAtlas.html">← System Atlas</a><span>Planetary environments</span></header>
+<main><h1>Weather observatory</h1><p id="status" role="status">Loading the four-planet recording…</p>
+<div class="controls"><label>Planet<select id="body"></select></label><label>Map field<select id="field"></select></label><label>Simulation time <output id="time"></output><input id="frame" type="range" min="0" value="0" step="1"></label></div>
+<div class="layout"><section class="panel"><h2 id="maptitle">Body-fixed surface</h2><canvas id="map" width="720" height="360" aria-label="Body-fixed map with east longitude increasing right and north at top" tabindex="0"></canvas><div class="scale"><span id="low"></span><span class="bar"></span><span id="high"></span></div><p class="hint">North is up. Wind arrows show direction. The white line marks the stellar terminator. Select a cell by clicking or with the arrow keys.</p></section>
+<section class="panel"><h2>Surface sample</h2><p id="coordinate"></p><table id="cell"><tbody></tbody></table></section></div>
+<section class="panel series"><h2>Planetary time series</h2><table><thead><tr><th>Simulated hours</th><th>Mean ground K</th><th>Mean air K</th><th>Air heat J/m²</th><th>Suspended kg</th><th>Total mineral kg</th><th id="comparison">Comparison ΔK¹</th></tr></thead><tbody id="series"></tbody></table><p class="hint">¹ Mean ground temperature of the selected recording minus the comparison at the same time.</p></section>
+<details><summary>Load or compare recordings</summary><div class="options"><label>Primary recording<input id="primary" type="file" accept=".json,application/json"></label><label>Comparison recording<input id="other" type="file" accept=".json,application/json"></label></div><p id="files" role="status"></p></details>
+<section id="budget-panel" class="panel series" aria-label="Climate energy budget"></section>
+<section id="regional-panel" class="panel series" aria-label="Ferrum local domains"></section>
+<p><a href="../../Docs/EnvironmentValidation/RegionalDomains.md">Ferrum local-domain experiment</a> · <a href="../../Docs/PhaseIIEnvironmentProgress.md">Research and acceptance ledger</a></p>
+</main><script src="data.js"></script><script src="view.js"></script><script src="budgets.js"></script><script src="regional.js"></script></body></html>
+
