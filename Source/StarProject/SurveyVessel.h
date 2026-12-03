@@ -4,6 +4,7 @@
 
 class AActor;
 class UProceduralMeshComponent;
+class UStaticMeshComponent;
 
 namespace SurveyVessel
 {
@@ -12,8 +13,8 @@ namespace SurveyVessel
     inline const FVector AisleEye(425., 0., 79.);
     inline bool NearExteriorDoor(FVector Eye)
     {
-        return FMath::Abs(Eye.X-220.)<130. && FMath::Abs(Eye.Y)>=100.
-            && FMath::Abs(Eye.Y)<340. && Eye.Z>-100. && Eye.Z<140.;
+        return FMath::Abs(Eye.X-220.)<130. && Eye.Y<=-100.
+            && Eye.Y>-425. && Eye.Z>-100. && Eye.Z<140.;
     }
     inline FTransform InstrumentMount(int Side)
     {
@@ -24,5 +25,8 @@ namespace SurveyVessel
     {
         return FTransform(FRotator(51,180,0),FVector(624,0,15));
     }
-    void Build(AActor& Ship, TArray<TObjectPtr<UProceduralMeshComponent>>& LadderStages,TArray<TObjectPtr<UProceduralMeshComponent>>& Doors);
+    FTransform WingPose(int Index,double Deployment);
+    void Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent>>& LadderStages,
+        TObjectPtr<UProceduralMeshComponent>& Door,TObjectPtr<UProceduralMeshComponent>& Armour,
+        TArray<TObjectPtr<UStaticMeshComponent>>& Wings,TArray<TObjectPtr<UProceduralMeshComponent>>& Skids);
 }

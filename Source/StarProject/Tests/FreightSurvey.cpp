@@ -91,8 +91,8 @@ bool FFreightAudit::RunTest(const FString&)
             FHitResult Hit;
             Check(!World->SweepSingleByChannel(Hit,C-X*35000.+U*2520.,C+U*240.,Q,ECC_GameTraceChannel1,
                 FCollisionShape::MakeBox(FVector(950.,292.,215.))),TEXT("Full folded hull on 350 m approach"));
-            Check(!World->SweepSingleByChannel(Hit,C+X*220.+Y*320.+U*109.,C+X*220.+Y*(S.Hub()?2400.:1000.)+U*109.,
-                Q,ECC_GameTraceChannel1,FCollisionShape::MakeCapsule(32.,75.)),TEXT("Starboard exit to aisle"));
+            Check(!World->SweepSingleByChannel(Hit,C+X*220.-Y*320.+U*109.,C+X*220.-Y*(S.Hub()?2400.:1000.)+U*109.,
+                Q,ECC_GameTraceChannel1,FCollisionShape::MakeCapsule(32.,75.)),TEXT("Port exit to aisle"));
         }
         Manifest+=FString::Printf(TEXT("%s{\"id\":\"%s\",\"name\":\"%s\",\"scale\":\"%s\",\"hub\":\"%s\",\"district\":%d,\"commodity\":\"%s\",\"basis\":\"%s\",\"lat\":%.8f,\"lon\":%.8f,\"heading\":%.4f,\"area_km2\":%.5f,\"nearest_km\":%.4f,\"to_hub_km\":%.4f,\"max_grade_deg\":%.5f,\"pad_grade_deg\":%.5f,\"approach_margin_m\":%.4f}"),
             I?TEXT(",\n"):TEXT(""),*S.Code,*S.Name,S.ScaleName(),*Sites[Hub].Code,S.District,*S.Commodity,*S.Evidence,

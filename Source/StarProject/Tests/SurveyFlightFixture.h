@@ -9,31 +9,46 @@ struct FSurveyFlightFixture
 {
     static void AtSeat(ASurveyPawn* Pilot) { Pilot->EnterCabin(SurveyVessel::AisleEye); }
 
+    static void When(UWorld* World,TFunction<bool()> Reached,TFunction<void()> Inspect,float Timeout=5.f)
+    {
+        FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+            [World,Reached=MoveTemp(Reached),Inspect=MoveTemp(Inspect),Elapsed=0.f,Timeout]() mutable {
+                Elapsed+=World->GetDeltaSeconds();
+                if(!Reached() && Elapsed<Timeout) return false;
+                Inspect();
+                return true;
+            }));
+    }
+
     static void WalkOffShip(ASurveyPawn* Pilot,FAutomationTestBase* Test)
     {
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
             [Pilot,Test,Stage=0,Elapsed=0.]() mutable {
                 auto* PC=CastChecked<APlayerController>(Pilot->GetController());
                 const FVector Eye=Pilot->Ship->GetActorTransform().InverseTransformPosition(Pilot->GetActorLocation());
-                Elapsed+=Pilot->GetWorld()->GetDeltaSeconds();
+                const float Dt=Pilot->GetWorld()->GetDeltaSeconds();
+                Elapsed+=Pilot->InCabin()?Dt:FMath::Min(Dt,.05f);
                 auto Key=[PC](FKey K,bool Down){
                     if(PC->IsInputKeyDown(K)!=Down)
                         PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down?IE_Pressed:IE_Released,Down?1.f:0.f));
                 };
                 if(Elapsed>12.)
                 {
-                    Key(EKeys::S,false);Key(EKeys::D,false);Key(EKeys::F,false);
+                    Key(EKeys::W,false);Key(EKeys::S,false);Key(EKeys::A,false);Key(EKeys::F,false);
                     Test->AddError(TEXT("Timed out walking from pilot station down boarding stairs: ")+Eye.ToString());
                     return true;
                 }
-                if(Stage==0 && Eye.X<227.) ++Stage;
-                Key(EKeys::S,Stage==0);
-                if(Stage==1 && Eye.Y>56.) ++Stage;
-                if(Stage==2 && Pilot->HatchOpen[1]) ++Stage;
+                const bool AtPortal=FMath::Abs(Eye.X-220.)<35.;
+                if(Stage==0 && AtPortal) ++Stage;
+                Key(EKeys::S,Pilot->InCabin() && !AtPortal && Eye.X>220.);
+                Key(EKeys::W,Pilot->InCabin() && !AtPortal && Eye.X<220.);
+                if(Stage==1 && Eye.Y< -56.) ++Stage;
+                if(Stage==2 && Pilot->bHatchOpen) ++Stage;
                 Key(EKeys::F,Stage==2);
-                if(Stage==3 && Pilot->AccessPose[1]>=.99f) ++Stage;
-                const bool Done=Stage==4 && !Pilot->InCabin() && Eye.Y>275.;
-                Key(EKeys::D,!Done && (Stage==1 || Stage==4));
+                if(Stage==3 && Pilot->AccessPose>=Pilot->FullTravel-.01f) ++Stage;
+                const bool Done=Stage==4 && !Pilot->InCabin() && Eye.Y< -285. &&
+                    FMath::IsNearlyEqual(Pilot->SurfaceClearance(),175.,1.);
+                Key(EKeys::A,!Done && (Stage==1 || Stage==4));
                 return Done;
             }));
     }

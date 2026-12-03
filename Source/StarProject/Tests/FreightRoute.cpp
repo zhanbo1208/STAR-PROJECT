@@ -68,7 +68,7 @@ public:
         }
         Heading=FVector::VectorPlaneProject(Mine.Pad()-Hub.Pad(),Hub.Up).GetSafeNormal();
         Frame=FRotationMatrix::MakeFromZX(Hub.Up,Heading).ToQuat();
-        Side=FMath::Sign(Frame.UnrotateVector(Hub.Desk()-P->ShipPosition()).Y);
+        AroundBow=Frame.UnrotateVector(Hub.Desk()-P->ShipPosition()).Y>0.;
         Pad=Mine.Pad();Start=FPlatformTime::Seconds();
     }
     ~FHaul(){if(Film)UGameViewportClient::OnScreenshotCaptured().Remove(Handle);}
@@ -88,8 +88,12 @@ public:
         case ELeg::Dispatch: if(Age>.6)NextKeys.Add(EKeys::F);Done=P->FreightContext!=INDEX_NONE;break;
         case ELeg::Select: Done=Click(Mine.Code+TEXT("   "));if(Done)Test.TestTrue(TEXT("Dispatch plotted selected mine"),P->TargetLabel(P->Destination).StartsWith(Mine.Code));break;
         case ELeg::Close: Done=Click(TEXT("Return to view"));break;
-        case ELeg::Door: Done=Move({220.-Local.X,Side*296.-Local.Y,0.},28.);break;
-        case ELeg::Open: if(Age<.24)NextKeys.Add(EKeys::F);Done=Age>1.9;break;
+        case ELeg::Door:
+            if(AroundBow && Waypoint==0){if(Move({1120.-Local.X,0,0},45.))++Waypoint;}
+            else if(AroundBow && Waypoint==1){if(Move({0,-480.-Local.Y,0},45.))++Waypoint;}
+            else Done=Move({220.-Local.X,-386.-Local.Y,0.},28.);
+            break;
+        case ELeg::Open: if(Age<.24)NextKeys.Add(EKeys::F);Done=Age>2.45;break;
         case ELeg::Inside: Done=Move({220.-Local.X,-Local.Y,0.},28.) && P->InCabin();break;
         case ELeg::Seat: Done=Local.X>=420.;if(!Done)NextKeys.Add(EKeys::W);break;
         case ELeg::Board: Done=P->IsFlying();if(!Done)NextKeys.Add(EKeys::F);break;
@@ -104,16 +108,23 @@ public:
             Done=P->IsShipLanded();
             if(!Done){NextKeys.Add(EKeys::LeftControl);if(P->Altitude()<1100.)NextKeys.Add(EKeys::LeftAlt);}
             else{
-                Side=FMath::Sign(Frame.UnrotateVector(Mine.Desk()-Ship).Y);
+                AroundBow=Frame.UnrotateVector(Mine.Desk()-Ship).Y>0.;Waypoint=0;
                 Test.TestTrue(TEXT("Four skids settled on assigned berth"),FVector::Dist(Ship,Pad+Mine.Up*220.)<150.);
             }
             break;
         case ELeg::Stand: Done=P->InCabin();if(!Done)NextKeys.Add(EKeys::F);break;
         case ELeg::Aisle: Done=Local.X<225.;if(!Done)NextKeys.Add(EKeys::S);break;
-        case ELeg::Hatch: Done=Side*Local.Y>69.;if(!Done)NextKeys.Add(Side>0?EKeys::D:EKeys::A);break;
-        case ELeg::Unlatch: if(Age<.24)NextKeys.Add(EKeys::F);Done=Age>1.85;break;
-        case ELeg::Stairs: Done=!P->InCabin() && Side*Local.Y>365.;if(!Done)NextKeys.Add(Side>0?EKeys::D:EKeys::A);break;
-        case ELeg::Desk: Done=Move(P->GetActorQuat().UnrotateVector(Mine.Desk()-Eye),45.);break;
+        case ELeg::Hatch: Done=Local.Y< -69.;if(!Done)NextKeys.Add(EKeys::A);break;
+        case ELeg::Unlatch:
+            // The outbound launch hatch stays open throughout the haul.
+            Done=true;
+            break;
+        case ELeg::Stairs: Done=!P->InCabin() && Local.Y< -365.;if(!Done)NextKeys.Add(EKeys::A);break;
+        case ELeg::Desk:
+            if(AroundBow && Waypoint==0){if(Move({1120.-Local.X,0,0},45.))++Waypoint;}
+            else if(AroundBow && Waypoint==1){if(Move({0,480.-Local.Y,0},45.))++Waypoint;}
+            else Done=Move(P->GetActorQuat().UnrotateVector(Mine.Desk()-Eye),45.);
+            break;
         case ELeg::Assay: Done=P->FreightContext==P->Freight->ByCode(Mine.Code);if(!Done)NextKeys.Add(EKeys::F);break;
         case ELeg::Return: Done=Click(TEXT("Return to  ")+Hub.Code);break;
         case ELeg::Finish:
@@ -140,7 +151,7 @@ public:
     }
 private:
     ASurveyPawn* P; APlayerController* PC=nullptr;FFreightSite Hub,Mine;FAutomationTestBase& Test;
-    FVector Heading,Pad;FQuat Frame;double Side=1.,Age=0.,Start=0.,LastShot=0.;ELeg Stage=ELeg::Dispatch;
+    FVector Heading,Pad;FQuat Frame;bool AroundBow=false;int Waypoint=0;double Age=0.,Start=0.,LastShot=0.;ELeg Stage=ELeg::Dispatch;
     bool Film=false;int Frames=0;FDelegateHandle Handle;FString Dir,Timing;TSet<FKey> Held,NextKeys;
     bool Move(FVector Delta,double Tol)
     {

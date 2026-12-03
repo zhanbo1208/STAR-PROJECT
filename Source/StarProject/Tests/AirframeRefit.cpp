@@ -1,0 +1,161 @@
+#include "Misc/AutomationTest.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "SurveyFlightFixture.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/GameViewportClient.h"
+#include "EngineUtils.h"
+#include "ImageUtils.h"
+#include "ProceduralMeshComponent.h"
+
+namespace
+{
+struct FInspectionView
+{
+    const TCHAR* Name;
+    FVector From, Up;
+    double Distance, PixelsPerCm;
+};
+
+// Keep the reference framing outside the game camera. Capture the live components,
+// including their attached panels, clear canopy, pressure door and landing gear.
+void CaptureAirframe(AActor& Ship,const FInspectionView& View,FAutomationTestBase& Test)
+{
+    constexpr int Width=1390,Height=790; // margin for the off-centre reference crops
+    const auto Frame=Ship.GetActorTransform();
+    auto* Capture=NewObject<USceneCaptureComponent2D>(&Ship);
+    Capture->bCaptureEveryFrame=false;
+    Capture->bCaptureOnMovement=false;
+    Capture->PrimitiveRenderMode=ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+    Capture->ShowOnlyActorComponents(&Ship);
+    Capture->ShowFlags.SetAtmosphere(false);
+    Capture->ShowFlags.SetFog(false);
+    Capture->ShowFlags.SetCloud(false);
+    Capture->ShowFlags.SetTemporalAA(false);
+    Capture->FOVAngle=FMath::RadiansToDegrees(2.*FMath::Atan(Width/(2.*View.Distance*View.PixelsPerCm)));
+    auto* RT=NewObject<UTextureRenderTarget2D>(Capture);
+    RT->ClearColor=FLinearColor(0,0,0,1);
+    RT->InitCustomFormat(Width,Height,PF_FloatRGBA,false);
+    Capture->TextureTarget=RT;
+    Capture->SetWorldLocationAndRotation(Frame.TransformPosition(View.From.GetSafeNormal()*View.Distance),
+        Frame.GetRotation()*FRotationMatrix::MakeFromXZ(-View.From,View.Up).ToQuat());
+    Capture->RegisterComponent();
+    const FString Dir=FPaths::ProjectSavedDir()/TEXT("AirframeEvidence");
+    IFileManager::Get().MakeDirectory(*Dir,true);
+    for(const bool BaseColor:{false,true})
+    {
+        Capture->CaptureSource=BaseColor?SCS_BaseColor:SCS_SceneColorHDR;
+        Capture->CaptureScene();
+        TArray<FFloat16Color> Buffer;
+        if(!RT->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(Buffer) || Buffer.Num()!=Width*Height)
+        {
+            Test.AddError(TEXT("Could not read the airframe render target"));break;
+        }
+        TArray<FColor> Pixels;
+        Pixels.Reserve(Buffer.Num());
+        for(const auto& Raw:Buffer)
+        {
+            FLinearColor C=Raw.GetFloats();
+            const float Opacity=1.f-C.A;
+            if(!BaseColor){C.R=C.R/(1+C.R);C.G=C.G/(1+C.G);C.B=C.B/(1+C.B);}
+            FColor Pixel=C.ToFColorSRGB();
+            Pixel.A=BaseColor?255:FMath::RoundToInt(255.f*FMath::Clamp(Opacity,0.f,1.f));
+            Pixels.Add(Pixel);
+        }
+        const FString File=Dir/(FString(View.Name)+(BaseColor?TEXT("-paint.png"):TEXT("-lit.png")));
+        Test.TestTrue(TEXT("Saved native airframe comparison plate"),FImageUtils::SaveImageByExtension(*File,FImageView(Pixels.GetData(),Width,Height)));
+    }
+    Capture->DestroyComponent();
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAirframeRefit,"StarProject.Flight.AirframeRefit",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FAirframeRefit::RunTest(const FString&)
+{
+    auto* World=GEngine->GameViewport?GEngine->GameViewport->GetWorld():nullptr;
+    auto* PC=World?World->GetFirstPlayerController():nullptr;
+    auto* Pilot=PC?Cast<ASurveyPawn>(PC->GetPawn()):nullptr;
+    if(!TestNotNull(TEXT("Pilot"),Pilot)) return false;
+    UProceduralMeshComponent* Cover=nullptr;
+    for(TActorIterator<AActor> It(World);It;++It)
+        if((Cover=FindObjectFast<UProceduralMeshComponent>(*It,TEXT("PortSlidingArmour")))) break;
+    if(!TestNotNull(TEXT("Sliding port armour"),Cover))return false;
+    AActor* Ship=Cover->GetOwner();
+    auto* Door=FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("PortHatch"));
+    auto* Rung=FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("Ladder_Port_3"));
+    TArray<UStaticMeshComponent*> Wings;
+    for(const TCHAR* Name:{TEXT("FlightPortUpper"),TEXT("FlightPortLower"),TEXT("FlightStarboardUpper"),TEXT("FlightStarboardLower")})
+    {
+        auto* Wing=FindObjectFast<UStaticMeshComponent>(Ship,FName(Name));
+        if(!TestNotNull(Name,Wing))return false;
+        Wings.Add(Wing);
+    }
+    if(!TestNotNull(TEXT("Inner leaf"),Door) || !TestNotNull(TEXT("Last tread"),Rung))return false;
+    auto Key=[PC](FKey K,bool Down){PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down?IE_Pressed:IE_Released,Down?1.f:0.f));};
+    auto After=[](float Sec,TFunction<void()> F){FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDelayedFunctionLatentCommand>(MoveTemp(F),Sec));};
+    auto AssertWings=[=,this](double Span)
+    {
+        for(int I=0;I<Wings.Num();++I) TestTrue(*Wings[I]->GetName(),Wings[I]->GetRelativeTransform().Equals(SurveyVessel::WingPose(I,Span),.01));
+    };
+    const bool Evidence=FParse::Param(FCommandLine::Get(),TEXT("AirframeEvidence"));
+    const FInspectionView Hero={TEXT("Folded"),{.75,-.48,.47},{-.37,.25,.896},4200.,.48};
+    Pilot->ResetDeveloperPosition();
+    FSurveyFlightFixture::AtSeat(Pilot);Key(EKeys::F,true);
+    After(.2f,[=]{Key(EKeys::F,false);Key(EKeys::K,true);});
+    After(.3f,[=]{Key(EKeys::K,false);AssertWings(0.);Key(EKeys::SpaceBar,true);});
+    After(.45f,[=]{Key(EKeys::SpaceBar,false);Key(EKeys::H,true);});
+    FSurveyFlightFixture::When(World,[=]{return Cover->GetRelativeLocation().X< -1.;},[=,this]{
+        Key(EKeys::H,false);
+        TestTrue(TEXT("Atmospheric flight releases outer shell first"),Cover->GetRelativeLocation().X< -1. && Door->GetRelativeLocation().IsNearlyZero());
+        Pilot->SetActorLocation(FVector(.91,.28,-.3).GetSafeNormal()*174.e6);
+    });
+    After(2.4f,[=,this]{
+        TestTrue(TEXT("Open port persists from atmosphere to orbit"),!Door->IsVisible() && Rung->IsVisible());
+        Key(EKeys::H,true);
+    });
+    After(.2f,[=]{Key(EKeys::H,false);});
+    FSurveyFlightFixture::When(World,[=]{return Door->IsVisible() && !Rung->IsVisible();},[=,this]{
+        TestTrue(TEXT("Closing inner door precedes armour return"),Door->IsVisible() && Cover->GetRelativeLocation().X< -270. && !Rung->IsVisible());
+    });
+    auto Sealed=[=]{return Door->GetRelativeLocation().IsNearlyZero() && Cover->GetRelativeLocation().IsNearlyZero();};
+    FSurveyFlightFixture::When(World,Sealed,[=,this]{
+        TestTrue(TEXT("Both leaves reseal in space"),Sealed());
+        if(Evidence) CaptureAirframe(*Ship,Hero,*this);
+        Key(EKeys::K,true);
+    });
+    After(.25f,[=]{Key(EKeys::K,false);});
+    After(2.f,[=,this]{
+        AssertWings(1.);
+        if(FParse::Param(FCommandLine::Get(),TEXT("VerifyCabinCheckpoint")))
+        {
+            TestTrue(TEXT("Save deployed orbital airframe"),Pilot->WriteCheckpoint());
+            Pilot->ResetDeveloperPosition();
+            TestTrue(TEXT("Restore deployed orbital airframe"),Pilot->ContinueCheckpoint() && Pilot->IsFlying());
+            AssertWings(1.);
+            TestTrue(TEXT("Restored armour latched"),Cover->GetRelativeLocation().IsNearlyZero());
+        }
+    });
+    if(Evidence)
+    {
+        const FInspectionView Views[]={
+            {TEXT("Top"),{0,0,1},{0,1,0},2837.38171,.214454809},
+            {TEXT("Port"),{0,-1,0},{0,0,1},3717.00643,.409291174},
+            {TEXT("Bow"),{1,0,0},{0,0,1},4114.86240,.563388698},
+            {TEXT("Stern"),{-1,0,0},{0,0,1},2797.73455,.287384004},
+            {TEXT("Belly"),{0,0,-1},{0,-1,0},16197.3121,.230925056},
+            {TEXT("Extended"),{.508668,-.630280,.586519},{-.389034,.439461,.809646},4135.36,.353209}};
+        for(auto V:Views)After(.15f,[=,this]{CaptureAirframe(*Ship,V,*this);});
+    }
+    After(.2f,[=]{Key(EKeys::K,true);Key(EKeys::H,true);Key(EKeys::LeftShift,true);Key(EKeys::W,true);});
+    After(.2f,[=]{Key(EKeys::K,false);Key(EKeys::H,false);});
+    After(2.3f,[=,this]{
+        AssertWings(0.);TestTrue(TEXT("Hatch operates during Shift cruise"),!Door->IsVisible() && Rung->IsVisible());
+        Key(EKeys::W,false);Key(EKeys::LeftShift,false);
+        Pilot->ResetDeveloperPosition();
+    });
+    return true;
+}
+#endif

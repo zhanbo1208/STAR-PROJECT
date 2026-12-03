@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "SurveyFlightFixture.h"
+#include "../SurveyTerrain.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -30,10 +31,18 @@ bool FVesselMotion::RunTest(const FString&)
     Key(EKeys::F,true);
     After(.2f,[=]{
         Key(EKeys::F,false);
-        Pilot->SetActorLocation(FVector(.91,.28,-.3).GetSafeNormal()*174.e6);
+        const FVector Up=FVector(.91,.28,-.3).GetSafeNormal();
+        if(FParse::Param(FCommandLine::Get(),TEXT("LowAltitudeMotion")))
+        {
+            const FQuat Tangent=FRotationMatrix::MakeFromZX(Up,FVector::CrossProduct(Up,FVector::UpVector)).ToQuat();
+            Ship->SetActorRotation(Tangent);
+            Pilot->SetActorLocation(Up*(SurveyTerrain::GroundRadius(Up)+200000.));
+        }
+        else Pilot->SetActorLocation(Up*174.e6);
     });
     FString Dir;
     FParse::Value(FCommandLine::Get(),TEXT("MotionFrames="),Dir);
+    if(FParse::Param(FCommandLine::Get(),TEXT("RecordMotion"))) Dir=FPaths::ProjectSavedDir()/TEXT("AirframeEvidence/Motion");
     if(!Dir.IsEmpty()) IFileManager::Get().MakeDirectory(*Dir,true);
     auto Handle=MakeShared<FDelegateHandle>();
     auto Count=MakeShared<int32>(0);
@@ -41,7 +50,9 @@ bool FVesselMotion::RunTest(const FString&)
         [=](int W,int H,const TArray<FColor>& Pixels){
             FImageUtils::SaveImageByExtension(*(Dir/FString::Printf(TEXT("%03d.jpg"),(*Count)++)),FImageView(Pixels.GetData(),W,H),98);
         });
-    After(.25f,[=,this]{TestTrue(TEXT("Seated at orbital altitude"),Pilot->IsFlying());});
+    After(.25f,[=,this]{TestTrue(TEXT("Seated for motion run"),Pilot->IsFlying());});
+    auto RestFov=MakeShared<float>(0.f);
+    auto RestCorner=MakeShared<FVector2D>();
     const TCHAR* Legs[]={TEXT("stationary"),TEXT("precision lift"),TEXT("strafe"),TEXT("straight"),
         TEXT("straight cruise"),TEXT("cruise turn"),TEXT("turn after releasing Shift")};
     for(int Leg=0;Leg<UE_ARRAY_COUNT(Legs);++Leg)
@@ -50,12 +61,18 @@ bool FVesselMotion::RunTest(const FString&)
         auto SightError=MakeShared<double>(0.);
         auto RotationError=MakeShared<double>(0.);
         auto Start=MakeShared<FVector>();
+        auto MaxCorner=MakeShared<double>(0.);
+        auto MaxFov=MakeShared<double>(0.);
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>([=,Frames=0]() mutable {
             if(Frames==0){
                 *Start=Ship->GetActorLocation();
+                if(Leg==0) *RestFov=PC->PlayerCameraManager->GetFOVAngle();
+                if(Leg==3 || Leg==5){Key(EKeys::K,true);Key(EKeys::H,true);}
+
                 Key(EKeys::SpaceBar,Leg==1);Key(EKeys::LeftAlt,Leg==1);Key(EKeys::D,Leg==2);
                 Key(EKeys::W,Leg>=3);Key(EKeys::LeftShift,Leg==4 || Leg==5);
             }
+            if(Frames==1 && (Leg==3 || Leg==5)){Key(EKeys::K,false);Key(EKeys::H,false);}
             if(Leg>=5) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,World->GetDeltaSeconds()*600.,1));
             const APlayerCameraManager* Camera=PC->PlayerCameraManager;
             const FVector Eye=Ship->GetActorTransform().InverseTransformPosition(Camera->GetCameraLocation());
@@ -66,6 +83,13 @@ bool FVesselMotion::RunTest(const FString&)
             FVector2D Pixel;
             const bool Visible=PC->ProjectWorldLocationToScreen(Glass->GetComponentLocation(),Pixel);
             *SightError=FMath::Max(*SightError,Visible?FVector2D::Distance(Pixel,FVector2D(W*.5,H*.5)):double(W));
+            FVector2D Corner;
+            const FVector UpperRight=Glass->GetComponentTransform().TransformPosition(FVector(0,-432,220));
+            if(PC->ProjectWorldLocationToScreen(UpperRight,Corner)){
+                if(Leg==0 && Frames==0) *RestCorner=Corner;
+                *MaxCorner=FMath::Max(*MaxCorner,FVector2D::Distance(*RestCorner,Corner));
+            }else *MaxCorner=W;
+            *MaxFov=FMath::Max(*MaxFov,double(FMath::Abs(Camera->GetFOVAngle()-*RestFov)));
             if(!Dir.IsEmpty()) FScreenshotRequest::RequestScreenshot(false);
             return ++Frames>=36;
         }));
@@ -74,6 +98,8 @@ bool FVesselMotion::RunTest(const FString&)
             AddInfo(FString::Printf(TEXT("%s travel %.2f cm, max eye-to-seat %.5f cm, view rotation %.5f deg, sight offset %.3f px"),
                 Legs[Leg],Travel,*Error,*RotationError,*SightError));
             TestTrue(TEXT("Camera samples this frame's seat"),*Error<.05);
+            AddInfo(FString::Printf(TEXT("HUD outer corner %.4f px, horizontal FOV variation %.5f degrees"),*MaxCorner,*MaxFov));
+            TestTrue(TEXT("Cruise preserves HUD scale and field of view"),*MaxCorner<.1 && *MaxFov<.001);
             TestTrue(TEXT("View rotates with hull"),*RotationError<.005);
             TestTrue(TEXT("Holographic sight stays centred"),*SightError<.1);
             TestTrue(TEXT("Flight input advances hull"),Leg==0?Travel<.01:Travel>1.);

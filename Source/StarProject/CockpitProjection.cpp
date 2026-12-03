@@ -6,15 +6,15 @@
 #include "SurveyOrbitalStation.h"
 #include "Components/WidgetComponent.h"
 #include "Rendering/DrawElements.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Fonts/FontMeasure.h"
 #include "Materials/MaterialInterface.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SLeafWidget.h"
 
 namespace
 {
-constexpr float Width=1024.f, Height=384.f;
-constexpr double DepthCm=84., PixelCm=.12;
-const FVector2D Centre(Width*.5,Height*.5);
+using namespace QuantumSight;
 const FLinearColor Ice(.60f,.96f,1.f), Cyan(.12f,.86f,1.f), Trace(.14f,.8f,.92f,.55f);
 
 // Intersect the actual beacon sightline with the same plane used by the ship's projector.
@@ -30,6 +30,75 @@ FVector2D SightPoint(FVector Local,bool ClampToGlass)
     }
     return Centre+Offset;
 }
+}
+
+void ASurveyPawn::QuantumMarkers(TArray<QuantumSight::FMarker>& MarksOnGlass) const
+{
+    using namespace QuantumSight;
+    MarksOnGlass.Reset();
+    const FTransform Frame=Ship->GetActorTransform();
+    const bool Clear=QuantumAltitudeClear();
+    // The lower side corners of the projector are in front of the two console
+    // screens. Keep world cues on the windshield when turning past those edges.
+    auto OnWindshield=[](FVector2D Point,double Margin)
+    {
+        const bool AboveConsole=FMath::Abs(Point.X-Centre.X)+Margin<205. || Point.Y+Margin<270.;
+        return AboveConsole && Point.X>=Margin && Point.X<=Width-Margin && Point.Y>=Margin && Point.Y<=Height-Margin;
+    };
+    for(const auto& B:QuantumBeacons)
+    {
+        const FVector Fix=BeaconPosition(B.Id);
+        const FVector Ray=Frame.InverseTransformPosition(Fix)-SurveyVessel::SeatEye;
+        if(Ray.X<=0.) continue;
+        const FVector2D Anchor=SightPoint(Ray,false);
+        if(!OnWindshield(Anchor,0.)) continue;
+        const double Radius=B.Id==AimedBeacon?19.:B.Id==StationBeacon?13.:9.;
+        MarksOnGlass.Add({B.Id,Anchor,Anchor,Radius,Clear && BeaconInRange(Fix)});
+    }
+    // Keep the aimed symbol at its sightline. Move only colliding glyphs and
+    // retain a leader to each true projection; aim tests never use these offsets.
+    const int Focus=MarksOnGlass.IndexOfByPredicate([this](const FMarker& M){return M.Id==AimedBeacon;});
+    if(Focus>0) MarksOnGlass.Swap(0,Focus);
+    for(auto& M:MarksOnGlass)
+    {
+        if(M.Id==AimedBeacon || M.Id==StationBeacon || M.Id==CityBeacon) continue;
+        // Reduce the footprint of distant mine clusters before displacing any symbol.
+        if(MarksOnGlass.ContainsByPredicate([&](const FMarker& Other){
+            return M.Id!=Other.Id && FVector2D::DistSquared(M.Anchor,Other.Anchor)<18.*18.;})) M.Radius=5.;
+    }
+    for(int I=0;I<MarksOnGlass.Num();++I)
+    {
+        auto& M=MarksOnGlass[I];
+        const double Extent=M.Id==StationBeacon?M.Radius*1.86:M.Radius;
+        const double Pad=Extent+2.;
+        const FVector2D Origin(FMath::Clamp(M.Anchor.X,Pad,Width-Pad),FMath::Clamp(M.Anchor.Y,Pad,Height-Pad));
+        M.Centre=Origin;
+        auto Free=[&](FVector2D Point)
+        {
+            if(!OnWindshield(Point,Pad)) return false;
+            if(Point.X>397.-Pad && Point.X<627.+Pad && Point.Y<36.+Pad) return false;
+            for(int J=0;J<I;++J)
+            {
+                const auto& Prev=MarksOnGlass[J];
+                const double OtherExtent=Prev.Id==StationBeacon?Prev.Radius*1.86:Prev.Radius;
+                if(FVector2D::DistSquared(Point,Prev.Centre)<FMath::Square(Pad+OtherExtent)) return false;
+            }
+            return true;
+        };
+        if(Free(Origin)) continue;
+        const double Spacing=Pad*2.;
+        for(int Ring=1;Ring*Spacing<Width+Height;++Ring)
+        {
+            bool Placed=false;
+            for(int J=0;J<6*Ring;++J)
+            {
+                const double Angle=J*UE_TWO_PI/(6*Ring);
+                const FVector2D Point=Origin+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*(Ring*Spacing);
+                if(Free(Point)){M.Centre=Point;Placed=true;break;}
+            }
+            if(Placed) break;
+        }
+    }
 }
 
 class SCockpitProjection : public SLeafWidget
@@ -99,10 +168,11 @@ public:
             for(int I=Index-4;I<=Index+4;++I)
             {
                 const double Y=Centre.Y+(Value/Step-I)*24.;
-                if(Y<111 || Y>272 || (!AltitudeTape && I<0)) continue;
+                const double FromIndex=FMath::Abs(Y-Centre.Y);
+                if(Y<111 || Y>272 || FromIndex<16. || (!AltitudeTape && I<0)) continue;
                 Line({X,Y},{X+Side*(I%2==0?12:6),Y},Trace,1.5);
-                if(I%2==0 && FMath::Abs(Y-Centre.Y)>16.)
-                    Text(X+(AltitudeTape?18:-65),Y-9,AltitudeTape?FString::Printf(TEXT("%.2f"),I*Step):FString::Printf(TEXT("%.0f"),I*Step),11,Ice);
+                if(I%2==0 && FromIndex>25.)
+                    Text(X+(AltitudeTape?18:-65),Y-9,AltitudeTape?FString::Printf(TEXT("%.2f"),I*Step):FString::Printf(TEXT("%.0f"),I*Step),11,Ice.CopyWithNewOpacity(FMath::SmoothStep(25.,33.,FromIndex)));
             }
             const double BoxX=AltitudeTape?X+10:X-83;
             Outline(BoxX,Centre.Y-14,73,28);
@@ -110,7 +180,10 @@ public:
             Line({X-Side*6,Centre.Y-5},{X,Centre.Y},Cyan);
             Line({X,Centre.Y},{X-Side*6,Centre.Y+5},Cyan);
         };
-        Tape(220,P->FlightSpeedMS,P->FlightSpeedMS>1000.?1000.:25.,TEXT("M/S"),false);
+        // The manual limiter holds exactly 1,000 m/s. Quantize the range decision
+        // at the same precision as the readout so distance rounding cannot flip scales.
+        const double IndicatedSpeed=FMath::RoundToDouble(P->FlightSpeedMS);
+        Tape(220,P->FlightSpeedMS,IndicatedSpeed>1000.?1000.:25.,TEXT("M/S"),false);
         if(Air) Tape(804,Alt*.001,.05,TEXT("KM"),true);
         // The distant gantry sits on the heading tape during final. The docking
         // presentation uses its berth cue for steering and leaves the sign clear.
@@ -134,7 +207,8 @@ public:
                     Text(Label.X-10,Label.Y-8,FString::FromInt(I*5),11,Ice);
                 }
             }
-            Text(292,271,FString::Printf(TEXT("P %+.0f°   R %+.0f°"),Pitch,FMath::RadiansToDegrees(Roll)),12,Ice);
+            if(P->DrivePhase==EQuantumPhase::Idle)
+                Text(292,271,FString::Printf(TEXT("P %+.0f°   R %+.0f°"),Pitch,FMath::RadiansToDegrees(Roll)),12,Ice);
             FVector East=FVector::CrossProduct(FVector::UpVector,Up).GetSafeNormal();
             if(East.IsNearlyZero()) East=FVector::YAxisVector;
             const FVector North=FVector::CrossProduct(Up,East);
@@ -158,47 +232,107 @@ public:
         if(P->DrivePhase!=EQuantumPhase::Idle)
         {
             const bool Travel=P->DrivePhase==EQuantumPhase::Travelling, Ready=P->DrivePhase==EQuantumPhase::Ready;
-            const FVector Target=P->BeaconPosition(P->DriveTarget);
-            const double Range=FVector::Dist(Pos,Target);
-            const double Fraction=Travel?(P->DriveStartDistance-Range)/FMath::Max(1.,P->DriveStartDistance-15.e5):P->CalibrationFraction();
+            const int Focus=P->DisplayBeacon();
+            const FVector Target=P->BeaconPosition(Focus);
+            const bool HasFix=Focus!=INDEX_NONE;
+            const double Range=HasFix?FVector::Dist(Pos,Target):0.;
+            const double Fraction=Travel?(P->DriveStartDistance-Range)/FMath::Max(1.,P->DriveStartDistance-15.e5):
+                Focus==P->DriveTarget?P->CalibrationFraction():0.;
             const bool Clear=P->QuantumAltitudeClear(), Aligned=P->BeaconAligned();
-            const FLinearColor Amber(1.f,.53f,.09f), Green(.32f,1.f,.48f);
-            const FLinearColor State=Travel?Cyan:Clear && Aligned?Green:Amber;
-            const FString Status=Travel?TEXT("QUANTUM TRANSIT"):!Clear?FString::Printf(TEXT("CLIMB ABOVE %.0f KM"),P->QuantumFloorKm):
-                !Aligned?TEXT("ALIGN BEACON"):Ready?TEXT("READY"):
-                FString::Printf(TEXT("CALIBRATION   %.0f%%"),FMath::FloorToDouble(100.*Fraction));
+            const bool TooClose=HasFix && !P->BeaconInRange(Target);
+            const FLinearColor Blue(.075f,.49f,1.f), Red(1.f,.035f,.025f), Green(.32f,1.f,.48f);
+            const FLinearColor State=Travel?Cyan:!Clear || TooClose?Red:Aligned?Green:Blue;
+            FString Status;
+            if(Travel) Status=TEXT("QUANTUM TRANSIT");
+            else if(!Clear) Status=FString::Printf(TEXT("CLIMB ABOVE %.0f KM"),P->QuantumFloorKm);
+            else if(TooClose) Status=TEXT("TARGET TOO CLOSE");
+            else if(!Aligned) Status=TEXT("ALIGN BEACON");
+            else if(Ready) Status=TEXT("READY");
+            else Status=FString::Printf(TEXT("CALIBRATION   %.0f%%"),FMath::FloorToDouble(100.*Fraction));
+            if(!Travel)
+            {
+                TArray<QuantumSight::FMarker> Sights;
+                P->QuantumMarkers(Sights);
+                for(const auto& M:Sights)
+                {
+                    const auto Ink=M.Available?Blue:Red;
+                    if(!M.Centre.Equals(M.Anchor,1.))
+                    {
+                        Line(M.Anchor,M.Centre,Ink.CopyWithNewOpacity(.36f),1.f);
+                        Line(M.Anchor-FVector2D(1,0),M.Anchor+FVector2D(1,0),Ink,2.f);
+                    }
+                }
+                for(const auto& M:Sights)
+                {
+                    const auto Ink=M.Available?Blue:Red;
+                    if(M.Id==ASurveyPawn::StationBeacon)
+                    {
+                        Arc(M.Centre,M.Radius,M.Radius,0,360,Ink);
+                        const FVector2D D(M.Radius*.92,M.Radius*.92);
+                        Line(M.Centre-D,M.Centre-D*1.43,Ink); Line(M.Centre+D,M.Centre+D*1.43,Ink);
+                    }
+                    else
+                    {
+                        const bool City=M.Id==ASurveyPawn::CityBeacon;
+                        const int Sides=City?5:3;
+                        TArray<FVector2f> Loop;
+                        for(int I=0;I<=Sides;++I)
+                        {
+                            const double A=(City?-.5:.5)*UE_PI+(I%Sides)*UE_TWO_PI/Sides;
+                            Loop.Add(FVector2f(M.Centre+FVector2D(FMath::Cos(A),FMath::Sin(A))*M.Radius));
+                        }
+                        FSlateDrawElement::MakeLines(Out,Layer+1,G.ToPaintGeometry(),Loop,ESlateDrawEffect::None,FLinearColor(.008f,.02f,.035f,.65f),true,3.5f);
+                        FSlateDrawElement::MakeLines(Out,Layer+2,G.ToPaintGeometry(),MoveTemp(Loop),ESlateDrawEffect::None,Ink,true,M.Id==P->AimedBeacon?2.8f:1.8f);
+                    }
+                }
+                const bool OnSight=P->AimedBeacon!=INDEX_NONE;
+                if(OnSight)
+                {
+                    const FLinearColor Ink=Clear && !TooClose?Blue:Red;
+                    const FVector2D Sight=SightPoint(LocalSight(Target),false);
+                    const auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+                    auto Caption=[&](const FString& Value,int Size,double Below,FLinearColor Color)
+                    {
+                        const auto Font=FCoreStyle::GetDefaultFontStyle("Bold",Size);
+                        const double W=Measure->Measure(Value,Font).X;
+                        const double X=FMath::Clamp(Sight.X-W*.5,4.,Width-W-4.), Y=Sight.Y+Below;
+                        Text(X+1.5,Y+1.5,Value,Size,FLinearColor(.008f,.018f,.028f,.95f));
+                        Text(X,Y,Value,Size,Color);
+                    };
+                    Caption(P->TargetLabel(Focus),15,29.,Ink);
+                    Caption(FString::Printf(TEXT("%.1f km"),Range/1.e5),13,51.,Ink);
+                    if(P->CycleChoiceCount>1) Caption(FString::Printf(TEXT("%d sights / wheel"),P->CycleChoiceCount),11,71.,Ice);
+                }
+                else if(HasFix)
+                {
+                    const FVector Ray=LocalSight(Target);
+                    const FVector2D Mark=SightPoint(Ray,true);
+                    if(Ray.X<=0. || !Mark.Equals(SightPoint(Ray,false),1.))
+                    {
+                        const FVector2D D=(Mark-Centre).GetSafeNormal(),Side(-D.Y,D.X);
+                        Line(Mark-D*11.+Side*5.,Mark,Ice); Line(Mark,Mark-D*11.-Side*5.,Ice);
+                    }
+                }
+            }
             if(Travel) Outline(397,2,230,34);
             else Panel(397,2,230,34);
             Text(413,4,Status,15,State);
             Line({400,32},{624,32},Trace,3);
             if(Fraction>0.) Line({400,32},{400+224*FMath::Clamp(Fraction,0.,1.),32},State,3);
+            if(!Clear && TooClose && !Travel) Text(641,6,TEXT("TARGET TOO CLOSE"),13,Red);
             Arc(Centre,182,135,-45,45,State);Arc(Centre,182,135,135,225,State);
-            if(!Travel)
-            {
-                const FVector2D Mark=SightPoint(LocalSight(Target),true);
-                Arc(Mark,14,14,0,360,State);
-                Line(Mark-FVector2D(13,13),Mark-FVector2D(19,19),State);
-                Line(Mark+FVector2D(13,13),Mark+FVector2D(19,19),State);
-                // The dotted ellipse contracts as sightline error closes.
-                const double Error=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
-                    P->GetActorForwardVector().Dot((Target-Pos).GetSafeNormal()),-1.,1.)));
-                const double Radius=37.+FMath::Min(Error,25.)*1.25;
-                for(int I=0;I<32;++I)
-                {
-                    const double A=I*UE_TWO_PI/32.;
-                    const FVector2D Dot=Mark+FVector2D(FMath::Cos(A)*Radius,FMath::Sin(A)*Radius*.30);
-                    Line(Dot,Dot+FVector2D(2,0),State,2);
-                }
-            }
-            Text(410,298,P->TargetLabel(P->DriveTarget),15,State);
-            Text(410,324,FString::Printf(TEXT("%.1f km"),Range/1.e5),13,Ice);
             if(Ready && Clear && Aligned)
             {
                 Text(540,324,TEXT("Hold LMB"),13,Ice);
                 Line({540,350},{627,350},Trace,2);
                 if(P->HoldLaunch>0.) Line({540,350},{540+87*FMath::Min(1.,P->HoldLaunch),350},Green,3);
             }
-            if(Travel) Text(540,324,TEXT("Hold B: cancel"),13,Ice);
+            if(Travel)
+            {
+                Text(365,298,P->TargetLabel(Focus),15,State);
+                Text(365,324,FString::Printf(TEXT("%.1f km"),Range/1.e5),13,Ice);
+                Text(540,324,TEXT("Hold B: cancel"),13,Ice);
+            }
         }
         else if(Docking)
         {
@@ -373,7 +507,7 @@ public:
             if(P->DrivePhase==EQuantumPhase::Travelling) Status=TEXT("QUANTUM FLIGHT");
             Line({19,266},{581,266},Blue,2);
             Text(24,280,Status,26,Gold);
-            Text(340,288,P->bLaddersDeployed?TEXT("LADDER DOWN"):TEXT("LADDER STOWED"),18,Pale);
+            Text(340,288,P->AccessPose>=P->FullTravel-.01f?TEXT("HATCH OPEN"):P->AccessPose>.001f?TEXT("HATCH IN MOTION"):TEXT("HATCH SEALED"),18,Pale);
         }
         else
         {
@@ -382,8 +516,8 @@ public:
             const FVector Fix=P->BeaconPosition(Beacon);
             const double Range=FVector::Dist(P->ShipPosition(),Fix);
             Text(21,61,P->TargetLabel(Beacon),23,Pale);
-            Text(21,110,Fix.IsNearlyZero()?TEXT("NO SIGNAL"):FString::Printf(TEXT("%.1f km"),Range/1.e5),36,Cyan);
-            double Fraction=P->CalibrationFraction();
+            Text(21,110,Fix.IsNearlyZero()?TEXT("SEARCHING"):FString::Printf(TEXT("%.1f km"),Range/1.e5),36,Cyan);
+            double Fraction=Beacon==P->DriveTarget?P->CalibrationFraction():0.;
             const TCHAR* State=TEXT("STANDBY");
             if(P->DrivePhase==EQuantumPhase::Travelling)
             {
@@ -392,7 +526,7 @@ public:
             }
             else if(Active)
             {
-                State=!P->QuantumAltitudeClear()?TEXT("ALTITUDE INHIBIT"):!P->BeaconAligned()?TEXT("ALIGN BEACON"):
+                State=!P->QuantumAltitudeClear()?TEXT("ALTITUDE INHIBIT"):Beacon!=INDEX_NONE && !P->BeaconInRange(Fix)?TEXT("TARGET TOO CLOSE"):!P->BeaconAligned()?TEXT("ALIGN BEACON"):
                     P->DrivePhase==EQuantumPhase::Ready?TEXT("READY"):TEXT("CALIBRATION");
             }
             else if(P->LastArrival==Beacon && Range<30.e5){State=TEXT("ARRIVED");Fraction=1.;}

@@ -40,6 +40,9 @@ public:
     UPROPERTY() bool InCabin=false;
     UPROPERTY() bool PortHatchOpen=false;
     UPROPERTY() bool StarboardHatchOpen=false;
+    UPROPERTY() float HatchTravel=-1.f;
+    UPROPERTY() bool WingsExtended=false;
+    UPROPERTY() float WingDeployment=0.f;
     UPROPERTY() FVector CabinEye=FVector::ZeroVector;
     UPROPERTY() double CabinYaw=0.;
     UPROPERTY() bool PilotLanded=true;

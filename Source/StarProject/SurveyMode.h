@@ -5,12 +5,19 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/HUD.h"
 #include "SurveyJournal.h"
+#include "QuantumSight.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
 class UTextRenderComponent;
 enum class EDeckStatus { Offline, Flight, Landing, AlignGear, Landed };
 enum class EQuantumPhase { Idle, Calibrating, Ready, Travelling };
+struct FQuantumBeacon
+{
+    int Id;
+    FString Label, Source;
+    FVector Position;
+};
 class ASurveyOrbitalStation;
 class ASurveyPort;
 class ASurveySettlement;
@@ -27,6 +34,7 @@ public:
     static constexpr int CityBeacon=15, StationBeacon=16;
     static double CruiseLimitMS(double AltitudeM);
     FVector BeaconPosition(int Beacon) const;
+    static constexpr double QuantumMinRangeKm=25.;
     EQuantumPhase QuantumPhase() const { return DrivePhase; }
     static constexpr double CalibrationSeconds=6.;
     double CalibrationFraction() const { return CalibrationTime/CalibrationSeconds; }
@@ -73,6 +81,18 @@ private:
     friend class ASurveyHUD;
     friend class SCockpitProjection;
     friend class SFlightConsole;
+    friend class FQuantumNetworkTest;
+    TArray<FQuantumBeacon> QuantumBeacons;
+    void BuildQuantumBeacons();
+    const FQuantumBeacon* FindQuantumBeacon(int Id) const;
+    int PlottedBeacon() const;
+    int PickQuantumBeacon(int Cycle);
+    void QuantumMarkers(TArray<QuantumSight::FMarker>& Markers) const;
+    bool BeaconInRange(const FVector& Target) const;
+    void PlotQuantumArrival();
+    int AimedBeacon=INDEX_NONE, CycledBeacon=INDEX_NONE;
+    int CycleChoiceCount=0;
+    FVector CycleHeading=FVector::ZeroVector;
     int NextQuantumBeacon() const;
     int DisplayBeacon() const;
     void InstallCockpitProjection();
@@ -98,7 +118,7 @@ private:
     EDeckStatus DeckStatus=EDeckStatus::Offline;
     void RefreshSkidContact(bool RestoreParked=false);
     void SetDeckStatus(EDeckStatus Status);
-    bool TickQuantum(APlayerController& PC,float Dt);
+    bool TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt);
     void StopQuantum();
     UPROPERTY() TObjectPtr<ASurveyOrbitalStation> OrbitalStation;
     EQuantumPhase DrivePhase=EQuantumPhase::Idle;
@@ -115,17 +135,20 @@ private:
     bool bInCabin=false;
     double CabinYaw=0.;
     UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> LadderStages;
-    UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> HatchDoors;
-    float AccessPose[2]={-.001f,-.001f};
-    bool HatchOpen[2]={false,false};
-    bool bLaddersDeployed=false;
-    void RequestHatch(int32 Side,bool Open);
-    void UpdateLadders(float Dt);
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> HatchDoor;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> HatchArmour;
+    UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Wings;
+    UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> LandingSkids;
+    double GearStow=-1.;
+    void PositionLandingGear(double Clearance);
+    bool bHatchOpen=false, bWingsExtended=false;
+    float AccessPose=0.f, WingDeployment=0.f;
+    static constexpr float ShellTravel=.4f, FullTravel=1.f+ShellTravel;
+    void UpdateVesselMechanisms(float Dt);
     FVector ShipLevelHeading() const;
     void UpdateViewMount();
     void EnterCabin(FVector LocalEye);
     void TickCabin(APlayerController& PC,float Dt,float Dx);
-    void SetLaddersDeployed(bool Deployed);
     bool bRiding = false;
     UPROPERTY() TObjectPtr<ASurveyPort> Port;
     UPROPERTY() TObjectPtr<ASurveySettlement> Exchange;

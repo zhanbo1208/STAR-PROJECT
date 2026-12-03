@@ -204,16 +204,18 @@ void ASurveyPawn::BeginPlay()
         if (Site->IsQuarry()) Quarry = *Site;
         else Exchange = *Site;
     }
+    BuildQuantumBeacons();
     Ship = MakeBody(GetWorld());
     Ship->SetActorLocation(Surface(FVector(SurveyTerrain::MeanRadius,775,0),ShipHeight+33.));
     if(Port){
         const FVector Stand=Port->PadPosition(0),Up=Stand.GetSafeNormal();
         Ship->SetActorLocation(Stand+Up*ShipHeight);
-        SetActorLocation(Stand+Up*EyeHeight+FVector::CrossProduct(Up,Heading).GetSafeNormal()*460.+Heading*220.);
+        SetActorLocation(Stand+Up*EyeHeight+FVector::CrossProduct(Up,Heading).GetSafeNormal()*-460.+Heading*220.);
     }
-    if(!Port) SetActorLocation(Surface(ShipPosition()+FVector::CrossProduct(ShipPosition().GetSafeNormal(),Heading).GetSafeNormal()*460.+Heading*220.,EyeHeight));
+    if(!Port) SetActorLocation(Surface(ShipPosition()+FVector::CrossProduct(ShipPosition().GetSafeNormal(),Heading).GetSafeNormal()*-460.+Heading*220.,EyeHeight));
     Ship->SetActorRotation(FRotationMatrix::MakeFromZX(Ship->GetActorLocation().GetSafeNormal(),Heading).Rotator());
-    SurveyVessel::Build(*Ship,LadderStages,HatchDoors);
+    SurveyVessel::Build(*Ship,LadderStages,HatchDoor,HatchArmour,Wings,LandingSkids);
+    UpdateVesselMechanisms(0.f);
     LandingScreen=NewObject<UTextRenderComponent>(Ship,TEXT("LandingScreen"));
     LandingScreen->SetupAttachment(Ship->GetRootComponent());
     LandingScreen->SetRelativeLocationAndRotation(FVector(637.,0.,23.),FRotator(20.,180.,0.));
@@ -247,7 +249,7 @@ void ASurveyPawn::Tick(float Dt)
     Super::Tick(Dt);
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !Ship) return;
-    UpdateLadders(Dt);
+    UpdateVesselMechanisms(Dt);
     if(bFirstTick){bFirstTick=false;ContinueCheckpoint();}
     if(Freight) Freight->Stream(GetActorLocation(),ShipPosition());
     if(NavigationPanel.IsValid()) return;
@@ -260,14 +262,16 @@ void ASurveyPawn::Tick(float Dt)
     MouseCue=FMath::Lerp(MouseCue,bFlying ? (InputRate*.006).GetClampedToMaxSize(1.) : FVector2D::ZeroVector,1.-FMath::Exp(-Dt*15.));
     const FTransform Hull=Ship->GetActorTransform();
     const FVector LocalEye=Hull.InverseTransformPosition(P);
-    const int32 SideIndex=LocalEye.Y<0.?0:1;
     const bool NearDoor=SurveyVessel::NearExteriorDoor(LocalEye);
     if(PC->WasInputKeyJustPressed(EKeys::H))
     {
-        if(bFlying) SetLaddersDeployed(false);
-        else if(NearDoor && FMath::Abs(LocalEye.Y)>255.) RequestHatch(SideIndex,false);
+        if(bFlying) bHatchOpen=!bHatchOpen;
+        else if((NearDoor && LocalEye.Y< -255.) || (bInCabin && LocalEye.Y< -50. && FMath::Abs(LocalEye.X-220.)<75.)) bHatchOpen=false;
     }
-    if(TickQuantum(*PC,Dt)) return;
+    if(bFlying && PC->WasInputKeyJustPressed(EKeys::K) && (DeckStatus!=EDeckStatus::Landed || bWingsExtended))
+        bWingsExtended=!bWingsExtended;
+    const int BeaconCycle=int(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))-int(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp));
+    if(TickQuantum(PC->IsInputKeyDown(EKeys::B),PC->IsInputKeyDown(EKeys::LeftMouseButton),BeaconCycle,Dt)) return;
     const bool AimLocked=bFlying && DeckStatus==EDeckStatus::Landed;
     // Read the same hull frame that carries the pilot's camera. In this frame
     // +Y is screen right and +Z is screen up, even when inverted or vertical.
@@ -362,7 +366,7 @@ void ASurveyPawn::Tick(float Dt)
         EnterCabin(SurveyVessel::AisleEye);
         return;
     }
-    if(UseShip) RequestHatch(SideIndex,true);
+    if(UseShip) bHatchOpen=!bHatchOpen;
     const FVector MoveStart=P;
     const double OldFloor=bFlying ? 0. : PedestrianFloor(GetWorld(),*Ship,P);
     const bool Grounded=!bFlying && P.Size()-OldFloor<=EyeHeight+1.;
@@ -410,6 +414,18 @@ void ASurveyPawn::Tick(float Dt)
         const FVector LocalUp=FlightFrame.UnrotateVector(Radial);
         RequiredHeight=950.*FMath::Abs(LocalUp.X)+292.*FMath::Abs(LocalUp.Y)
             +FMath::Max(ShipHeight*LocalUp.Z,-230.*LocalUp.Z);
+        if(P.Size()-Support<2200.)
+        {
+            for(const auto& Foil:Wings)
+            {
+                if(!Foil->GetStaticMesh()) continue;
+                const auto& Mount=Foil->GetRelativeTransform();
+                const FVector N=Mount.InverseTransformVectorNoScale(LocalUp);
+                const FBox Box=Foil->GetStaticMesh()->GetBoundingBox();
+                const double Bottom=LocalUp.Dot(Mount.TransformPosition(Box.GetCenter()))-N.GetAbs().Dot(Box.GetExtent());
+                RequiredHeight=FMath::Max(RequiredHeight,-Bottom);
+            }
+        }
         if(P.Size()-Support<1500.)
         {
             Skids=SampleSkids(GetWorld(),P,FlightFrame);
@@ -423,10 +439,10 @@ void ASurveyPawn::Tick(float Dt)
         P = P.GetSafeNormal()*(Support+RequiredHeight);
         JumpSpeed = 0;
     }
-    if(!bFlying && AccessPose[SideIndex]>=.99f)
+    if(!bFlying && AccessPose>=FullTravel-.01f)
     {
         const FVector Next=Hull.InverseTransformPosition(P);
-        if(FMath::Abs(LocalEye.Y)>=100. && FMath::Abs(Next.Y)<100. &&
+        if(LocalEye.Y<=-100. && Next.Y> -100. &&
             FMath::Abs(Next.X-220.)<43. && FMath::Abs(Next.Z-SurveyVessel::AisleEye.Z)<18.)
         {
             bInCabin=true;
@@ -459,6 +475,7 @@ void ASurveyPawn::Tick(float Dt)
         Ship->SetActorLocationAndRotation(P,FlightFrame);
         MouseBank=AppliedMouseBank;
         const double Gap=P.Size()-Support-RequiredHeight;
+        PositionLandingGear(Gap);
         const bool Approaching=Gap<3000. && (VerticalSpeed<-.01 || (DeckStatus==EDeckStatus::Landing && VerticalSpeed<=.01));
         if(LandedOnSkids)
             SetDeckStatus(EDeckStatus::Landed);
@@ -489,6 +506,7 @@ void ASurveyPawn::RefreshSkidContact(bool RestoreParked)
     }
     const bool Landed=Contact.Aligned && FMath::Abs(Contact.MinGap)<=2. && Contact.MaxGap<=8.;
     SetDeckStatus(Landed ? EDeckStatus::Landed : EDeckStatus::Flight);
+    PositionLandingGear(Contact.MinGap);
 
 }
 
@@ -496,7 +514,6 @@ void ASurveyPawn::SetDeckStatus(EDeckStatus Status)
 {
     if(DeckStatus==Status) return;
     DeckStatus=Status;
-    if(Status!=EDeckStatus::Landed) SetLaddersDeployed(false);
     switch(Status)
     {
     case EDeckStatus::Offline: break;
@@ -519,38 +536,68 @@ void ASurveyPawn::SetDeckStatus(EDeckStatus Status)
     }
 }
 
-void ASurveyPawn::SetLaddersDeployed(bool Deployed)
+void ASurveyPawn::PositionLandingGear(double Clearance)
 {
-    for(int Side=0;Side<2;++Side) RequestHatch(Side,Deployed);
-}
-
-void ASurveyPawn::RequestHatch(int32 Side,bool Open)
-{
-    HatchOpen[Side]=Open;
-    bLaddersDeployed=HatchOpen[0] || HatchOpen[1];
-}
-
-void ASurveyPawn::UpdateLadders(float Dt)
-{
-    for(int I=0;I<HatchDoors.Num();++I)
+    const double Stow=FMath::SmoothStep(240.,1800.,Clearance);
+    if(FMath::IsNearlyEqual(GearStow,Stow,.0001)) return;
+    GearStow=Stow;
+    const FQuat Fold(FVector::RightVector,FMath::DegreesToRadians(63.*Stow));
+    for(int I=0;I<LandingSkids.Num();++I)
     {
-        const float Next=FMath::FInterpConstantTo(AccessPose[I],HatchOpen[I]?1.f:0.f,Dt,.65f);
-        if(Next==AccessPose[I]) continue;
-        AccessPose[I]=Next;
-        const double Side=I==0?-1.:1.;
-        const double Open=FMath::SmoothStep(0.,.52,double(Next));
-        HatchDoors[I]->SetVisibility(Open<.999,true);
-        HatchDoors[I]->SetCollisionEnabled(Open<.999 ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
-        HatchDoors[I]->SetRelativeLocation(FVector(-210.*Open,-Side*(18.*FMath::SmoothStep(0.,.16,double(Next))+51.*Open),0.));
-        const double Extension=FMath::SmoothStep(.38,1.,double(Next));
-        for(int Stage=0;Stage<4;++Stage)
+        const FVector Hinge(I%2==0?-540.:320.,I<2?-80.:80.,-99.);
+        LandingSkids[I]->SetRelativeTransform(FTransform(Fold,Hinge-Fold.RotateVector(Hinge)+FVector(0,0,21.*Stow)));
+    }
+}
+
+void ASurveyPawn::UpdateVesselMechanisms(float Dt)
+{
+    const FVector Eye=Ship->GetActorTransform().InverseTransformPosition(GetActorLocation());
+    const bool AtDoorHeight=Eye.Z>-112. && Eye.Z<145.;
+    const bool InThreshold=AtDoorHeight && FMath::Abs(Eye.X-220.)<65. && Eye.Y< -91. && Eye.Y> -257.;
+    float Next=FMath::FInterpConstantTo(AccessPose,bHatchOpen?FullTravel:0.f,Dt,.65f);
+    auto ArmourOffset=[](float Travel)
+    {
+        const double Skin=FMath::SmoothStep(0.,double(ShellTravel),double(Travel));
+        return FVector(-289.*Skin,-38.*FMath::SmoothStep(0.,.26,Skin),0.);
+    };
+    if(!bFlying && Next<AccessPose)
+    {
+        if(InThreshold) Next=AccessPose;
+        else if(AtDoorHeight && Next<ShellTravel)
         {
-            auto* Step=LadderStages[I*4+Stage].Get();
-            const FVector StowOffset(0,-Side*(17.+Stage*21.),10.+Stage*28.);
+            // Both end positions bound this frame's swept armour, including reversals.
+            const FVector Ahead=ArmourOffset(Next),Behind=ArmourOffset(AccessPose);
+            const double PanelX=FMath::Clamp(Eye.X-Ahead.X-32.,95.,349.);
+            const double PanelWidth=PanelX<210.?FMath::GetMappedRangeValueClamped(FVector2D(95,210),FVector2D(341,316),PanelX):
+                FMath::GetMappedRangeValueClamped(FVector2D(210,349),FVector2D(316,220),PanelX);
+            if(Eye.X>Behind.X+62. && Eye.X<Ahead.X+382. && Eye.Y< -112. && Eye.Y>Behind.Y-PanelWidth-32.)
+                Next=AccessPose;
+        }
+    }
+    if(Next!=AccessPose || Dt==0.f)
+    {
+        AccessPose=Next;
+        HatchArmour->SetRelativeLocation(ArmourOffset(Next));
+        const double Inner=FMath::Clamp(double(Next-ShellTravel),0.,1.);
+        const double Open=FMath::SmoothStep(0.,.52,Inner);
+        HatchDoor->SetRelativeLocation(FVector(-210.*Open,18.*FMath::SmoothStep(0.,.16,Inner)+51.*Open,0.));
+        HatchDoor->SetVisibility(Open<.999,true);
+        HatchDoor->SetCollisionEnabled(Open<.999 ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+        const double Extension=FMath::SmoothStep(.38,1.,Inner);
+        for(int Stage=0;Stage<LadderStages.Num();++Stage)
+        {
+            auto* Step=LadderStages[Stage].Get();
             Step->SetVisibility(Extension>.005);
-            Step->SetRelativeLocation(StowOffset*(1.-Extension));
+            Step->SetRelativeLocation(FVector(0,17.+Stage*21.,10.+Stage*28.)*(1.-Extension));
             Step->SetCollisionEnabled(Extension>.98 ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
         }
+    }
+    const float Span=FMath::FInterpConstantTo(WingDeployment,bWingsExtended?1.f:0.f,Dt,.52f);
+    if(Span!=WingDeployment || Dt==0.f)
+    {
+        WingDeployment=Span;
+        for(int I=0;I<Wings.Num();++I)
+            Wings[I]->SetRelativeTransform(SurveyVessel::WingPose(I,FMath::SmoothStep(0.,1.,double(Span))));
     }
 }
 
@@ -595,15 +642,14 @@ void ASurveyPawn::TickCabin(APlayerController& PC,float Dt,float Dx)
     Eye.X=FMath::Clamp(Eye.X,130.,460.);
     const double AisleHalfWidth=Eye.X<332.?70.:86.;
     const bool AtPortal=FMath::Abs(Eye.X-220.)<36.;
-    const int Side=Eye.Y<0.?0:1;
-    const bool CanExit=DeckStatus==EDeckStatus::Landed && AccessPose[Side]>=.99f;
+    const bool CanExit=DeckStatus==EDeckStatus::Landed && AccessPose>=FullTravel-.01f;
     const double Limit=AtPortal ? (CanExit ? 155. : 96.) : AisleHalfWidth;
-    Eye.Y=FMath::Clamp(Eye.Y,-Limit,Limit);
+    Eye.Y=FMath::Clamp(Eye.Y,-Limit,AisleHalfWidth);
     Eye.Z=SurveyVessel::AisleEye.Z;
     SetActorLocationAndRotation(Frame.TransformPosition(Eye),Frame.GetRotation()*Look.Quaternion());
     Heading=GetActorForwardVector();
     Camera->SetRelativeRotation(FRotator(Pitch,0,0));
-    if(AtPortal && CanExit && FMath::Abs(Eye.Y)>104.)
+    if(AtPortal && CanExit && Eye.Y< -104.)
     {
         bInCabin=false;
         JumpSpeed=0.;
@@ -616,10 +662,9 @@ void ASurveyPawn::TickCabin(APlayerController& PC,float Dt,float Dx)
         SetActorLocationAndRotation(Frame.GetLocation(),Frame.GetRotation());
         UpdateViewMount();
     }
-    else if(FMath::Abs(Eye.X-220.)<75. && FMath::Abs(Eye.Y)>50.)
+    else if(FMath::Abs(Eye.X-220.)<75. && Eye.Y< -50.)
     {
-        if(DeckStatus==EDeckStatus::Landed) RequestHatch(Side,true);
-        else Report(TEXT("Hatch secured in flight"));
+        bHatchOpen=!bHatchOpen;
     }
     else Report(TEXT("Approach pilot seat or side hatch"));
 }
@@ -747,15 +792,15 @@ void ASurveyHUD::DrawHUD()
     if(!Hint.IsEmpty())DrawText(Hint,Cyan,28,H-105);
     if(Pilot->NoticeUntil>GetWorld()->GetTimeSeconds()) DrawText(Pilot->Notice,White,28,H-76);
     const FVector Local=Pilot->Ship->GetActorTransform().InverseTransformPosition(Pilot->GetActorLocation());
-    const int Side=Local.Y<0.?0:1;
     FString Action;
     if(Pilot->bInCabin && Local.X>=410. && FMath::Abs(Local.Y)<54.) Action=TEXT("F  Take pilot seat");
-    else if((Pilot->bInCabin && FMath::Abs(Local.X-220.)<75. && FMath::Abs(Local.Y)>50.) ||
+    else if((Pilot->bInCabin && FMath::Abs(Local.X-220.)<75. && Local.Y< -50.) ||
         (!Pilot->bInCabin && SurveyVessel::NearExteriorDoor(Local)))
     {
-        if(Pilot->bInCabin && Pilot->DeckStatus!=EDeckStatus::Landed) Action=TEXT("Hatch secured in flight");
-        else if(!Pilot->HatchOpen[Side]) Action=Side==0?TEXT("F  Open port hatch"):TEXT("F  Open starboard hatch");
-        else Action=Pilot->AccessPose[Side]<.99f?TEXT("Boarding stairs deploying"):TEXT("Walk through hatch");
+        if(!Pilot->bHatchOpen) Action=TEXT("F  Open port hatch");
+        else if(Pilot->AccessPose<Pilot->ShellTravel) Action=TEXT("Outer armour sliding aft");
+        else if(Pilot->AccessPose<Pilot->FullTravel-.01f) Action=TEXT("Hatch and stair deploying");
+        else Action=Pilot->IsShipLanded()?TEXT("Walk through port hatch  /  F close"):TEXT("Port hatch open  /  F close");
     }
     else Action=Pilot->bInCabin?TEXT("WASD  Walk to pilot seat or side hatch"):TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   V Atmosphere   F10 Developer");
     DrawText(Action,White,28,H-42);

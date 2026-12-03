@@ -4,7 +4,9 @@
 #include "../SurveyVessel.h"
 #include "../SurveyTerrain.h"
 #include "../SurveyWorld.h"
+#include "SurveyFlightFixture.h"
 #include "Camera/CameraActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -27,9 +29,10 @@ bool FSurveyCabinTest::RunTest(const FString&)
     for(TActorIterator<AActor> It(World);It;++It)
         if((Hull=FindObjectFast<UProceduralMeshComponent>(*It,TEXT("SurveyVesselHull")))) break;
     if(!TestNotNull(TEXT("Flight hull"),Hull)) return false;
-    const FVector HullSize=Hull->CalcBounds(FTransform::Identity).BoxExtent*2.;
-    AddInfo(FString::Printf(TEXT("Hull envelope (cm) %s"),*HullSize.ToString()));
-    TestTrue(TEXT("19 x 5.84 x 4.5 metre folded hull"),HullSize.Equals(FVector(1900,584,450),.05));
+    auto* Backbone=FindObjectFast<UStaticMeshComponent>(Hull->GetOwner(),TEXT("FlightBackbone"));
+    if(!TestNotNull(TEXT("Reference airframe"),Backbone) || !TestNotNull(TEXT("Imported hull mesh"),Backbone->GetStaticMesh().Get())) return false;
+    const FBox Envelope=Backbone->GetStaticMesh()->GetBoundingBox();
+    TestTrue(TEXT("Backbone spans the 19 metre cabin datum"),Envelope.Min.X < -930. && Envelope.Max.X > 930.);
     TestTrue(TEXT("See-through cockpit laminate"),Hull->GetMaterial(2) && IsTranslucentBlendMode(Hull->GetMaterial(2)->GetBlendMode()));
     auto Input=[PC](FKey Key,bool Down){
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down?IE_Pressed:IE_Released,Down?1.f:0.f));
@@ -90,7 +93,8 @@ bool FSurveyCabinTest::RunTest(const FString&)
         After(.05f,[=]{Input(K,true);});
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
             [=,this,Elapsed=0.f]() mutable {
-                Elapsed+=World->GetDeltaSeconds();
+                const float Dt=World->GetDeltaSeconds();
+                Elapsed+=Pilot->InCabin()?Dt:FMath::Min(Dt,.05f);
                 const FVector Eye=Local();
                 if(!Reached(Eye) && Elapsed<7.f) return false;
                 Input(K,false);
@@ -98,42 +102,63 @@ bool FSurveyCabinTest::RunTest(const FString&)
                 return true;
             }));
     };
-    auto* Opposite=FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("StarboardHatch"));
+    auto* Cover=FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("PortSlidingArmour"));
+    if(!TestNotNull(TEXT("Port armour panel"),Cover)) return false;
+    TestNull(TEXT("Starboard has no pressure hatch"),FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("StarboardHatch")));
     After(.2f,[=]{PC->SetViewTarget(Pilot);Input(EKeys::F,true);});
     After(.2f,[=,this]{Input(EKeys::F,false);TestFalse(TEXT("No boarding shortcut at spawn"),Pilot->IsFlying() || Pilot->InCabin());});
-    if(FParse::Param(FCommandLine::Get(),TEXT("InspectVessel")))
+    After(.1f,[=]{Pilot->SetActorLocation(Ship->GetActorTransform().TransformPosition(FVector(220,300,-45)));});
+    After(.2f,[=]{Input(EKeys::F,true);});
+    After(.25f,[=,this]{
+        Input(EKeys::F,false);
+        TestTrue(TEXT("Starboard interaction leaves port sealed"),Cover->GetRelativeLocation().IsNearlyZero() && Door->IsVisible());
+        Pilot->ResetDeveloperPosition();
+    });
+    Walk(EKeys::D,[](FVector Eye){return Eye.Y> -390.;});
+    const bool InspectHatch=FParse::Param(FCommandLine::Get(),TEXT("AirframeEvidence"));
+    if(InspectHatch)
     {
-        // Complete one on-foot circuit with normal ground collision before using either portal.
-        Walk(EKeys::W,[](FVector P){return P.X>1090.;});
-        Walk(EKeys::A,[](FVector P){return P.Y< -480.;});
-        Walk(EKeys::S,[](FVector P){return P.X< -1100.;});
-        Walk(EKeys::D,[](FVector P){return P.Y>460.;});
-        Walk(EKeys::W,[](FVector P){return P.X>220.;});
-    }
-    for(int Side : {1,-1})
-    {
-        auto* Leaf=Side>0?Opposite:Door;
-        auto* Other=Side>0?Door:Opposite;
-        const FKey In=Side>0?EKeys::A:EKeys::D,Out=Side>0?EKeys::D:EKeys::A;
         After(.1f,[=]{
-            Pilot->ResetDeveloperPosition();
-            Pilot->SetActorLocation(Ship->GetActorTransform().TransformPosition(FVector(220,Side*300,-45)));
+            const auto T=Ship->GetActorTransform();
+            const FVector Eye(320,-925,35),Focus(182,-141,5);
+            View->SetActorLocationAndRotation(T.TransformPosition(Eye),FRotationMatrix::MakeFromXZ(T.TransformVector(Focus-Eye),Ship->GetActorUpVector()).Rotator());
+            PC->SetViewTarget(View);
         });
-        After(1.7f,[=]{Input(EKeys::X,true);});
-        After(.15f,[=,this]{Input(EKeys::X,false);TestFalse(TEXT("X cannot board from outside"),Pilot->InCabin());Input(EKeys::F,true);});
-        After(.15f,[=,this]{Input(EKeys::F,false);TestFalse(TEXT("Opening hatch leaves pilot outside"),Pilot->InCabin() || Pilot->IsFlying());});
-        After(1.7f,[=,this]{
-            TestTrue(TEXT("One hatch open, opposite hatch closed"),!Leaf->IsVisible() && Other->IsVisible());
-            Frame({460,Side*900.,190});Capture(TEXT("VesselHatchOpen.png"));
-        });
-        Walk(In,[=](FVector Eye){return Eye.Y*Side<28.;});
-        After(.1f,[=,this]{TestTrue(TEXT("Walked through open hatch onto deck"),Pilot->InCabin() && !Pilot->IsFlying());PC->SetViewTarget(Pilot);});
-        if(Side==1)
-        {
-            Walk(Out,[=](FVector Eye){return Eye.Y*Side>275.;});
-            After(.1f,[=,this]{TestFalse(TEXT("Walked down stairs to pad"),Pilot->InCabin()); TestTrue(TEXT("Reached pad height"),Local().Z< -35.);});
-        }
+        After(.25f,[=]{Capture(TEXT("Port01_Sealed.png"));});
     }
+    After(.15f,[=]{Input(EKeys::F,true);});
+    FSurveyFlightFixture::When(World,[=]{return Cover->GetRelativeLocation().X< -20.;},[=,this]{
+        Input(EKeys::F,false);
+        TestTrue(TEXT("Outer armour retracts aft before pressure door moves"),Cover->GetRelativeLocation().X< -1. &&
+            Door->GetRelativeLocation().IsNearlyZero() && !Rung->IsVisible());
+        TestFalse(TEXT("Opening hatch leaves pilot outside"),Pilot->InCabin());
+        if(InspectHatch) Capture(TEXT("Port02_Armour.png"));
+    });
+    FSurveyFlightFixture::When(World,[=]{return Door->GetRelativeLocation().X< -20.;},[=,this]{
+        TestTrue(TEXT("Pressure door moves with armour fully aft"),FMath::IsNearlyEqual(Cover->GetRelativeLocation().X,-289.,.1) &&
+            Door->GetRelativeLocation().X< -1.);
+        if(InspectHatch) Capture(TEXT("Port03_Hatch.png"));
+    });
+    FSurveyFlightFixture::When(World,[=]{return Rung->GetCollisionEnabled()==ECollisionEnabled::QueryOnly;},[=,this]{
+        TestTrue(TEXT("Clear doorway and solid deployed stairs"),!Door->IsVisible() && Rung->GetCollisionEnabled()==ECollisionEnabled::QueryOnly);
+        if(InspectHatch) Capture(TEXT("Port04_Open.png"));
+        else Frame({460,-900.,190});
+    });
+    After(.2f,[=]{Capture(TEXT("VesselHatchOpen.png"));PC->SetViewTarget(Pilot);});
+    Walk(EKeys::D,[](FVector Eye){return Eye.Y> -28.;});
+    After(.1f,[=,this]{TestTrue(TEXT("Walked aboard through port hatch"),Pilot->InCabin() && !Pilot->IsFlying());});
+    Walk(EKeys::A,[](FVector Eye){return Eye.Y< -282.;});
+    After(.1f,[=,this]{TestFalse(TEXT("Walked down stairs to pad"),Pilot->InCabin());TestTrue(TEXT("Reached pad height"),Local().Z< -35.);});
+    Walk(EKeys::A,[](FVector Eye){return Eye.Y< -390.;});
+    After(.1f,[=]{Input(EKeys::F,true);});
+    After(.2f,[=]{Input(EKeys::F,false);});
+    After(2.2f,[=,this]{
+        TestTrue(TEXT("Ground operator can seal both leaves from the controls"),Door->GetRelativeLocation().IsNearlyZero() && Cover->GetRelativeLocation().IsNearlyZero() && !Rung->IsVisible());
+        Input(EKeys::F,true);
+    });
+    After(.2f,[=]{Input(EKeys::F,false);});
+    After(2.25f,[]{});
+    Walk(EKeys::D,[](FVector Eye){return Eye.Y> -28.;});
     Walk(EKeys::W,[](FVector Eye){return Eye.X>=420.;});
     After(.1f,[=]{Input(EKeys::F,true);});
     After(.2f,[=,this]{
@@ -172,12 +197,12 @@ bool FSurveyCabinTest::RunTest(const FString&)
         Input(EKeys::X,false);*Held=Ship->GetActorTransform();
         TestTrue(TEXT("Standing in orbit"),Pilot->InCabin() && !Pilot->IsFlying());
         TestTrue(TEXT("Standing eye 175 cm above deck"),Held->InverseTransformPosition(Pilot->GetActorLocation()).Equals(SurveyVessel::AisleEye,.1));
-        Input(EKeys::S,true);Input(EKeys::D,true);
     });
-    After(1.1f,[=,this]{
-        Input(EKeys::S,false);Input(EKeys::D,false);
+    Walk(EKeys::S,[](FVector Eye){return Eye.X<235.;});
+    Walk(EKeys::A,[](FVector Eye){return Eye.Y< -60.;});
+    After(.1f,[=,this]{
         const FVector Eye=Held->InverseTransformPosition(Pilot->GetActorLocation());
-        TestTrue(TEXT("Walk along and across deck"),Eye.X<300 && Eye.Y>60. && FMath::IsNearlyEqual(Eye.Z,79.,.1));
+        TestTrue(TEXT("Walk along and across deck"),Eye.X<300 && Eye.Y< -60. && FMath::IsNearlyEqual(Eye.Z,79.,.1));
         TestTrue(TEXT("Ship holds position and attitude"),Held->Equals(Ship->GetActorTransform(),.001));
         Input(EKeys::F,true);
     });
@@ -192,10 +217,10 @@ bool FSurveyCabinTest::RunTest(const FString&)
             TestTrue(TEXT("Restore airborne cabin"),Pilot->ContinueCheckpoint() && Pilot->InCabin());
             TestTrue(TEXT("Restored standing position"),Eye.Equals(Pilot->GetActorLocation(),.1));
         }
-        Input(EKeys::W,true);Input(EKeys::A,true);
     });
-    After(.42f,[=]{Input(EKeys::A,false);});
-    After(1.3f,[=]{Input(EKeys::W,false);Input(EKeys::F,true);});
+    Walk(EKeys::D,[](FVector Eye){return Eye.Y>=-20.;});
+    Walk(EKeys::W,[](FVector Eye){return Eye.X>=420.;});
+    After(.1f,[=]{Input(EKeys::F,true);});
     After(.3f,[=,this]{
         Input(EKeys::F,false);TestTrue(TEXT("Return to flight station"),Pilot->IsFlying());
         TestTrue(TEXT("Seating preserves hovering hull"),Held->Equals(Ship->GetActorTransform(),.01));

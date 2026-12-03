@@ -140,8 +140,10 @@ void ASurveyPawn::ResetDeveloperPosition()
     TeleportDeveloper(Pad+Up*175.-Port->GetActorForwardVector()*600.);
     MouseBank=0.;
     Ship->SetActorLocationAndRotation(Pad+Up*220.,GetActorRotation());
-    SetActorLocation(Pad+Up*175.+Ship->GetActorForwardVector()*220.+Ship->GetActorRightVector()*460.);
-    SetLaddersDeployed(false);
+    SetActorLocation(Pad+Up*175.+Ship->GetActorForwardVector()*220.+Ship->GetActorRightVector()*-460.);
+    bHatchOpen=bWingsExtended=false;
+    AccessPose=WingDeployment=0.f;
+    UpdateVesselMechanisms(0.f);
     RefreshSkidContact();
     Report(TEXT("Pilot and ship returned to Hangar 01"));
 }

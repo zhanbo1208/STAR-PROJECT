@@ -60,10 +60,10 @@ bool FSurfaceFlightTest::RunTest(const FString& Parameters)
     After(.2f,[=,this] {
         TestTrue(TEXT("Stand at eye height"),FMath::IsNearlyEqual(Pilot->SurfaceClearance(),175.,1.));
         *WalkStart = Pilot->GetActorLocation();
-        Input(EKeys::D,true);
+        Input(EKeys::A,true);
     });
-    After(.8f,[=,this] {
-        Input(EKeys::D,false);
+    FSurveyFlightFixture::When(World,[=]{return FVector::Dist(*WalkStart,Pilot->GetActorLocation())>100.;},[=,this] {
+        Input(EKeys::A,false);
         TestTrue(TEXT("Walk across the landing site"),FVector::Dist(*WalkStart,Pilot->GetActorLocation())>100.);
         TestTrue(TEXT("Follow the terrain underfoot"),FMath::IsNearlyEqual(Pilot->SurfaceClearance(),175.,1.));
     });

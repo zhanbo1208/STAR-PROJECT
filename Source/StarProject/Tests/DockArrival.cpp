@@ -235,9 +235,9 @@ public:
         }
         switch(Step) {
         case EStep::Start: if(Age>.3) Next();break;
-        case EStep::Door: if(Cabin.Y>302.) NextKeys.Add(EKeys::A);else Next();break;
-        case EStep::Open: if(Age<.22) NextKeys.Add(EKeys::F);if(Age>1.9) Next();break;
-        case EStep::In: if(Cabin.Y>20.) NextKeys.Add(EKeys::A);else if(Pawn.InCabin()) Next();break;
+        case EStep::Door: if(Cabin.Y< -391.) NextKeys.Add(EKeys::D);else Next();break;
+        case EStep::Open: if(Age<.22) NextKeys.Add(EKeys::F);if(Age>2.45) Next();break;
+        case EStep::In: if(Cabin.Y< -20.) NextKeys.Add(EKeys::D);else if(Pawn.InCabin()) Next();break;
         case EStep::Seat: if(Cabin.X<420.) NextKeys.Add(EKeys::W);else Next();break;
         case EStep::Board: if(Pawn.IsFlying()) Next();else NextKeys.Add(EKeys::F);break;
         case EStep::Climb:
@@ -280,12 +280,15 @@ public:
             }break;
         case EStep::Leave: if(Pawn.InCabin()) Next();else NextKeys.Add(EKeys::F);break;
         case EStep::Aisle: if(Cabin.X>224.) NextKeys.Add(EKeys::S);else Next();break;
-        case EStep::Hatch: if(Cabin.Y<75.) NextKeys.Add(EKeys::D);else Next();break;
-        case EStep::Unlatch: if(Age<.25) NextKeys.Add(EKeys::F);if(Age>1.85) Next();break;
+        case EStep::Hatch: if(Cabin.Y> -75.) NextKeys.Add(EKeys::A);else Next();break;
+        case EStep::Unlatch:
+            if(const auto* Leaf=FindObjectFast<UProceduralMeshComponent>(&Ship,TEXT("PortHatch")))
+                Test.TestFalse(TEXT("Port hatch remains open through quantum transit and docking"),Leaf->IsVisible());
+            Next();break;
         case EStep::Stairs:
-            if(Cabin.Y<420.) NextKeys.Add(EKeys::D);
-            else {Test.TestTrue(TEXT("Walked down the starboard stairs onto deck"),!Pawn.InCabin() && !Pawn.IsFlying() && FMath::Abs(Eye.Z-91.75)<.25);Next();}break;
-        case EStep::Lane: if(OnFoot({417.5,276,91.75},true)) Next();break;
+            if(Cabin.Y> -420.) NextKeys.Add(EKeys::A);
+            else {Test.TestTrue(TEXT("Walked down the port stairs onto deck"),!Pawn.InCabin() && !Pawn.IsFlying() && FMath::Abs(Eye.Z-91.75)<.25);Next();}break;
+        case EStep::Lane: if(OnFoot({405,276,91.75},true)) Next();break;
         case EStep::Crosswalk: if(OnFoot({417.5,185,91.75},true)) Next();break;
         case EStep::Gantry: if(OnFoot({413,173,91.75},true)) Next();break;
         case EStep::Look: if(OnFoot({416,160,94.3},false) && Age>1.) {Still(TEXT("03-Gantry"));Next();}break;
@@ -316,6 +319,8 @@ bool FDockArrival::RunTest(const FString&)
     TActorIterator<ASurveyOrbitalStation> Station(W);
     if(!Station) {AddError(TEXT("Dock 01 missing"));return false;}
     for(TActorIterator<AActor> It(W);It;++It) if(FindObjectFast<UProceduralMeshComponent>(*It,TEXT("SurveyVesselHull"))) {
+        Pawn->CloseNavigation();
+        Pawn->ResetDeveloperPosition();
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDockArrivalRun>(*this,*Pawn,*PC,**It,**Station));
         return true;
     }

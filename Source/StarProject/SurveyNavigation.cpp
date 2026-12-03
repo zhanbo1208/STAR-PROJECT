@@ -45,6 +45,8 @@ bool ASurveyPawn::UseFreightTerminal()
 }
 FString ASurveyPawn::TargetLabel(int I) const
 {
+    if(I==INDEX_NONE) return TEXT("Awaiting beacon");
+    if(I<=-2) if(const auto* B=FindQuantumBeacon(I)) return B->Label;
     if(I==CityBeacon) return TEXT("Q1 / Civic Commons");
     if(I==StationBeacon) return TEXT("Q2 / Meridian Station");
     if(I==ASurveyOrbitalStation::DatumDestination) return TEXT("Civic Commons / orbital datum");
@@ -181,7 +183,8 @@ bool ASurveyPawn::WriteCheckpoint()
     S->VesselTilt=(Level.Inverse()*Ship->GetActorQuat()).Rotator();
     S->MouseBank=MouseBank;
     S->Flying=bFlying;S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding || (bFlying ? DeckStatus==EDeckStatus::Landed : SurfaceClearance()<=176.);
-    S->PortHatchOpen=HatchOpen[0];S->StarboardHatchOpen=HatchOpen[1];
+    S->PortHatchOpen=bHatchOpen; S->HatchTravel=AccessPose;
+    S->WingsExtended=bWingsExtended; S->WingDeployment=WingDeployment;
     S->VesselLanded=DeckStatus==EDeckStatus::Landed;
     if(bInCabin){
         S->InCabin=true;S->CabinEye=Ship->GetActorTransform().InverseTransformPosition(P);S->CabinYaw=CabinYaw;
@@ -272,9 +275,10 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     }
     UpdateViewMount();
     RefreshSkidContact(Best->VesselLanded);
-    RequestHatch(0,Best->PortHatchOpen);
-    RequestHatch(1,Best->StarboardHatchOpen);
-    UpdateLadders(2.f);
+    bHatchOpen=Best->PortHatchOpen || Best->StarboardHatchOpen;
+    AccessPose=Best->HatchTravel<0.f ? (bHatchOpen?FullTravel:0.f) : FMath::Clamp(Best->HatchTravel,0.f,FullTravel);
+    bWingsExtended=Best->WingsExtended; WingDeployment=FMath::Clamp(Best->WingDeployment,0.f,1.f);
+    UpdateVesselMechanisms(0.f);
     Marks=Best->Marks;Destination=Best->Destination;
     // Journal entries retain their stable IDs (20+). Remap retired pad IDs spatially.
     if(Port && Best->Version==1 && Destination!=1 && Destination<20){

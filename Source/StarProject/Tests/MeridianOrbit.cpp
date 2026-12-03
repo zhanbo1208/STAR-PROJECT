@@ -117,7 +117,7 @@ bool FMeridianOrbitTest::RunTest(const FString&)
     auto Key=[PC](FKey K,bool Down) {
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down?IE_Pressed:IE_Released,Down?1.f:0.f));
     };
-    After(.1f,[=]{ Pilot->ResetDeveloperPosition(); FSurveyFlightFixture::AtSeat(Pilot); Key(EKeys::F,true); });
+    After(.1f,[=]{ Pilot->CloseNavigation();Pilot->ResetDeveloperPosition(); FSurveyFlightFixture::AtSeat(Pilot); Key(EKeys::F,true); });
     After(.18f,[=,this]{
         Key(EKeys::F,false);
         TestTrue(TEXT("Pilot boards for final approach"),Pilot->IsFlying());
@@ -148,11 +148,11 @@ bool FMeridianOrbitTest::RunTest(const FString&)
             }));
     };
     Walk(EKeys::S,[](FVector Eye){return Eye.X<=225.;});
-    Walk(EKeys::D,[](FVector Eye){return Eye.Y>=78.;});
+    Walk(EKeys::A,[](FVector Eye){return Eye.Y<= -78.;});
     After(.05f,[=]{Key(EKeys::F,true);});
     After(.15f,[=]{Key(EKeys::F,false);});
-    After(1.7f,[]{});
-    Walk(EKeys::D,[](FVector Eye){return Eye.Y>=390.;});
+    After(2.4f,[]{});
+    Walk(EKeys::A,[](FVector Eye){return Eye.Y<= -390.;});
     After(.5f,[=,this]{
         TestFalse(TEXT("Pilot walks out onto Dock 01"),Pilot->InCabin() || Pilot->IsFlying());
         const FVector Eye=Frame.InverseTransformPosition(Pilot->GetActorLocation())*.01;

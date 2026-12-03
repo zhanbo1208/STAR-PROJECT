@@ -1,13 +1,15 @@
 #include "SurveyVessel.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Components/TextRenderComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "GameFramework/Actor.h"
 
 namespace
 {
-enum Finish { Alloy, Composite, Glass, Lamp, Amber, Paint, Stencil, Cover, Rubber, Enamel, FinishCount };
+enum Finish { Alloy, Composite, Glass, Lamp, Amber, Paint, Stencil, Cover, Rubber, Enamel, Slate, PositionLight, PressureFace, Avionics, FinishCount };
 struct FSurface
 {
     TArray<FVector> Positions, Normals;
@@ -19,16 +21,40 @@ struct FSurface
 struct FBuilder
 {
     FSurface Surfaces[FinishCount];
+    bool bPaintForwardHardware=false;
 
     void Quad(Finish M, FVector A, FVector B, FVector C, FVector D)
     {
-        auto& S = Surfaces[M];
-        const int I = S.Positions.Num();
-        const FVector N = FVector::CrossProduct(B-A,C-A).GetSafeNormal();
+        const FVector N=FVector::CrossProduct(B-A,C-A).GetSafeNormal();
+        // The forward-facing metal caps share the registered bow finish. Keep
+        // glazing, seals, upholstery and emissive lenses on their own materials.
+        const bool Metal=M==Alloy || M==Paint || M==Enamel || M==Composite;
+        if(bPaintForwardHardware && Metal && FMath::Min3(A.X,B.X,C.X)>395. && FMath::Abs(N.X)>.38)
+            M=Avionics;
+        auto& S=Surfaces[M];
+        const int I=S.Positions.Num();
         S.Positions.Append({A,B,C,D});
         S.Normals.Append({N,N,N,N});
         S.Indices.Append({I,I+2,I+1,I,I+3,I+2});
-        if(M==Paint || M==Enamel)
+        if(M==Avionics)
+        {
+            // Frontal atlas tile on the outer walls of the instrument housings.
+            for(const FVector& P:{A,B,C,D})
+            {
+                const double Scale=.563389/(1.-P.X/4114.86);
+                const double U=(515.-Scale*P.Y)/1030.,V=(318.54-Scale*P.Z-135.)/297.;
+                S.UV.Emplace((3.+U)*.25,V*.5);
+            }
+        }
+        else if(M==PressureFace)
+        {
+            for(const FVector& P:{A,B,C,D})
+            {
+                const double U=.5+(P.X-220.)*(N.Y>0.?1.:-1.)/124.;
+                S.UV.Emplace((2.+U)*.25,(1.5-(P.Z-9.)/124.)*.5);
+            }
+        }
+        else if(M==Paint || M==Enamel)
         {
             // Continuous world-scale UVs across coplanar triangles and plate seams.
             const FVector Abs=N.GetAbs();
@@ -134,7 +160,7 @@ struct FBuilder
         const TCHAR* Paths[]={TEXT("/Game/Survey/Vessel/M_Alloy"),TEXT("/Game/Survey/Vessel/M_Composite"),
             TEXT("/Game/Survey/Vessel/M_PressureGlass"),TEXT("/Game/Survey/Port/M_IceLight"),TEXT("/Game/Survey/Port/M_AmberLight"),
             TEXT("/Game/Survey/Vessel/M_ServicePaint"),TEXT("/Game/Survey/Vessel/M_ServiceStencil"),
-            TEXT("/Game/Survey/Vessel/M_ServiceCover"),TEXT("/Game/Survey/Vessel/M_MouldedRubber"),TEXT("/Game/Survey/Vessel/M_HullEnamel")};
+            TEXT("/Game/Survey/Vessel/M_ServiceCover"),TEXT("/Game/Survey/Vessel/M_MouldedRubber"),TEXT("/Game/Survey/Vessel/M_HullEnamel"),TEXT("/Game/Survey/Vessel/M_FlightArmour"),TEXT("/Game/Survey/Vessel/M_PositionLight"),TEXT("/Game/Survey/Vessel/M_FlightShell"),TEXT("/Game/Survey/Vessel/M_FlightShell")};
         for(int I=0; I<FinishCount; ++I)
         {
             const auto& S=Surfaces[I];
@@ -148,16 +174,72 @@ struct FBuilder
 };
 }
 
-void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent>>& LadderStages,TArray<TObjectPtr<UProceduralMeshComponent>>& Doors)
+FTransform SurveyVessel::WingPose(int Index,double Deployment)
 {
+    const double Side=Index<2?-1.:1.;
+    const bool Upper=(Index%2)==0;
+    const FVector Pivot(60.,Side*(Upper?234.:214.),Upper?116.:-42.);
+    const FQuat Drop(FVector::ForwardVector,FMath::DegreesToRadians(Side*(Upper?-13.:2.)));
+    const FQuat Sweep(FVector::UpVector,FMath::DegreesToRadians(Side*(Upper?39.:36.)));
+    const FQuat Feather(FVector(.77,-Side*.62,-.16).GetSafeNormal(),FMath::DegreesToRadians(-Side*(Upper?40.:12.)));
+    const FQuat Rotation=FQuat::Slerp(Sweep*Drop*Feather,FQuat::Identity,Deployment).GetNormalized();
+    return FTransform(Rotation,Pivot-Rotation.RotateVector(Pivot));
+}
+
+void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent>>& LadderStages,
+    TObjectPtr<UProceduralMeshComponent>& DoorLeaf,TObjectPtr<UProceduralMeshComponent>& Armour,
+    TArray<TObjectPtr<UStaticMeshComponent>>& Wings,TArray<TObjectPtr<UProceduralMeshComponent>>& Skids)
+{
+    auto InstallPlate=[&](const TCHAR* Part,USceneComponent* Parent)
+    {
+        const FString Name=FString(TEXT("Flight"))+Part;
+        auto* Mesh=NewObject<UStaticMeshComponent>(&Ship,FName(*Name));
+        Mesh->SetupAttachment(Parent);
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Survey/Vessel/SM_")+Name)));
+        Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Mesh->SetCollisionResponseToChannel(ECC_GameTraceChannel2,ECR_Block);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Mesh->RegisterComponent();
+        return Mesh;
+    };
+    InstallPlate(TEXT("Backbone"),Ship.GetRootComponent());
+    for(const TCHAR* Wing:{TEXT("PortUpper"),TEXT("PortLower"),TEXT("StarboardUpper"),TEXT("StarboardLower")})
+        Wings.Add(InstallPlate(Wing,Ship.GetRootComponent()));
+    for(int I=0;I<Wings.Num();++I)
+    {
+        FBuilder Lenses;
+        const double Side=I<2?-1.:1.;
+        const bool Upper=(I%2)==0;
+        const FVector Tip(Upper?-961.:-837.,Side*(Upper?1104.:816.),Upper?366.:-91.);
+        const FVector Along=Upper?FVector(.78,-Side*.62,-.14):FVector(.99,-Side*.12,.04);
+        const FVector Out=FVector(-Along.Y,Along.X,0.).GetSafeNormal()*Side;
+        Lenses.Beam(Composite,Tip-Along*9.,Tip+Along*77.,9.,5.);
+        for(int Lens=0;Lens<3;++Lens)
+            Lenses.Beam(Lamp,Tip+Along*(Lens*15.)+FVector(0,0,3),Tip+Along*(Lens*15.+12.)+FVector(0,0,3),6.,3.);
+        Lenses.Beam(PositionLight,Tip+Along*49.+Out*2.,Tip+Along*70.+Out*2.,7.,6.);
+        if(!Upper)
+        {
+            // Slung optical head and two damping links under the secondary foil.
+            const FVector Mount(-280.,Side*416.,-109.);
+            Lenses.Beam(Composite,Mount+FVector(-38,0,0),Mount+FVector(39,0,0),19,11);
+            for(double X:{-18.,16.})
+                Lenses.Beam(Alloy,Mount+FVector(X,0,0),Mount+FVector(2,Side*4.,-43.),4.,5.);
+            Lenses.Ring(Alloy,Mount+FVector(0,0,-48),FVector(1,0,0),12.,7.,13.);
+            Lenses.Beam(Composite,Mount+FVector(-25,0,-49),Mount+FVector(-2,0,-47),13.,15.);
+        }
+        auto* Lights=Lenses.Install(Ship,*FString::Printf(TEXT("WingtipLenses%d"),I));
+        Lights->AttachToComponent(Wings[I],FAttachmentTransformRules::KeepRelativeTransform);
+    }
     FBuilder H;
+    H.bPaintForwardHardware=true;
     // Each section traces the lower chine, shoulder and roof. The forward
     // pressure shell is hollow, with continuous glazing above the sill.
     struct FStation { double X,Width,Base,Sill,Roof,RoofWidth; };
     const FStation Stations[]={
         {-865,133,-85,45,102,102},{-675,175,-106,66,135,112},
         {-145,157,-110,71,150,91},{95,149,-110,68,151,95},
-        {351,149,-110,68,151,95},{565,134,-108,28,149,87},
+        {351,149,-110,68,140,95},{565,134,-108,28,105,87},
         {851,76,-85,-29,-4,48},{950,20,-59,-38,-26,13}};
     auto Loop=[](FStation S,TArray<FVector>& P){
         for(auto YZ : TArray<FVector2D>{{-S.Width*.72,S.Base},{S.Width*.72,S.Base},{S.Width,S.Sill},
@@ -168,14 +250,14 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
     for(int I=0; I<UE_ARRAY_COUNT(Stations); ++I)
     {
         TArray<FVector> P; Loop(Stations[I],P);
-        if(I==0 || I==UE_ARRAY_COUNT(Stations)-1)
+        if(I==UE_ARRAY_COUNT(Stations)-1)
             H.Plate(Composite,P,FVector(I==0?1.:-1.,0,0));
-        if(I>0) for(int J=0; J<6; ++J)
+        if(I>=4) for(int J=0; J<6; ++J)
         {
             const int K=(J+1)%6;
             const bool Pane=I>=5 && I<=6 && J>=2 && J<=4;
-            // The circular vestibules replace both side facets of this cabin section.
-            if(I!=4 || J==0 || J==3)
+            // The port vestibule replaces the port side facets. Starboard is continuous armour.
+            if(I!=4 || J<=3)
                 H.Quad(Pane?Glass:(J==0?Composite:Enamel),Last[J],Last[K],P[K],P[J]);
             if(I>=4 && J!=0 && !(I==4 && (J==2 || J==5)))
             {
@@ -192,113 +274,148 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
     H.Plate(Enamel,{{945,-17,-26},{910,-32,-16},{859,-46,-4},{841,-44,1},
         {841,44,1},{859,46,-4},{910,32,-16},{945,17,-26}},{0,0,-4});
     H.Fairing(0,{{949,-31,20,5},{891,-18,35,4},{861,-8,45,4}});
-    H.Fairing(0,{{565,148,64,4},{425,151,89,8},{350,151,91,10},{259,145,68,5}});
-    H.Fairing(0,{{198,126,53,5},{74,146,86,16},{-156,158,114,25},{-387,166,104,32},{-668,136,85,26},{-796,110,79,8}});
-    for(int I=0;I<10;++I)
-        H.Beam(Composite,{-207.-I*18,-49,187.+I*.9},{-207.-I*18,49,187.+I*.9},5,3);
+    // Sloped chin guard and the two recessed markers below the forward keel.
+    H.Plate(Avionics,{{643,-50,-142},{643,50,-142},{677,26,-113},{677,-26,-113}},{-17,0,2});
+    for(double Side:{-1.,1.})
+    {
+        H.Quad(Avionics,{643,Side*50,-142},{677,Side*26,-113},{555,Side*28,-116},{567,Side*46,-141});
+        H.Plate(Avionics,{{638,Side*54,-141},{638,Side*70,-140},{665,Side*69,-117},
+            {665,Side*54,-118}},{-15,0,2});
+    }
+    H.Fairing(0,{{566,104,56,4},{425,126,79,7},{350,139,88,8},{259,145,68,5}});
+    // Raised dorsal cassettes straddle the recessed service spine.
+    for(int I=0;I<5;++I)
+    {
+        const double X=94.-I*54.;
+        H.Plate(Composite,{{X-44,-43,154},{X+2,-38,156},{X+2,38,156},{X-44,43,154}},{0,0,-6});
+        H.Beam(Alloy,{X-42,-33,155},{X-42,33,155},2.,1.5);
+    }
     H.Plate(Composite,{{94,-114,-96},{710,-82,-96},{785,0,-96},{710,82,-96},{94,114,-96}},{0,0,-7});
     H.Plate(Composite,{{95,-140,-95},{95,140,-95},{95,94,149},{95,-94,149}},{-8,0,0});
     for(double S : {-1.,1.})
     {
         const FVector Axis(0,S,0);
         const FVector Door(220,S*149,9);
-        // Bridge the rectangular cabin section to an open circular bore. Include
-        // the four corners and side chine in the angular subdivision.
-        TArray<double> Angles;
-        for(int I=0;I<48;++I) Angles.Add(I*UE_TWO_PI/48.);
-        for(double X:{95.,351.}) for(double Z:{-110.,68.,151.})
-            Angles.Add(FMath::Fmod(UE_TWO_PI+FMath::Atan2(Z-9.,X-220.),UE_TWO_PI));
-        Angles.Sort();
-        auto Rim=[&](double A,int Edge){
-            const double DX=FMath::Cos(A),DZ=FMath::Sin(A);
-            if(Edge==1) return Door+FVector(111.*DX,S*2.,111.*DZ);
-            if(Edge==2) return Door+FVector(94.*DX,-S*46.,94.*DZ);
-            const double T=FMath::Min((DX<0?125.:131.)/FMath::Max(.00001,FMath::Abs(DX)),
-                (DZ<0?119.:142.)/FMath::Max(.00001,FMath::Abs(DZ)));
-            const double Z=9.+DZ*T;
-            const double Width=Z<=68.?FMath::Lerp(149.*.72,149.,(Z+110.)/178.):FMath::Lerp(149.,95.,(Z-68.)/83.);
-            return FVector(220.+T*DX,S*Width,Z);
-        };
-        for(int I=0;I<Angles.Num();++I)
+        if(S<0.)
         {
-            const double A=Angles[I],B=Angles[(I+1)%Angles.Num()];
-            H.Quad(Enamel,Rim(A,0),Rim(B,0),Rim(B,1),Rim(A,1));
-            H.Quad(Alloy,Rim(A,1),Rim(B,1),Rim(B,2),Rim(A,2));
-        }
-        // Cast adapter: alternating load-bearing quadrants and exposed gaps around the pressure seal.
-        auto Collar=[&](double A,double R,double Lift){return Door+FVector(R*FMath::Cos(A),S*Lift,R*FMath::Sin(A));};
-        for(int Arc=0;Arc<4;++Arc)
-            for(int Segment=0;Segment<8;++Segment)
+            // Bridge the rectangular cabin section to an open circular bore. Include
+            // the four corners and side chine in the angular subdivision.
+            TArray<double> Angles;
+            for(int I=0;I<48;++I) Angles.Add(I*UE_TWO_PI/48.);
+            for(double X:{95.,351.}) for(double Z:{-110.,68.,151.})
+                Angles.Add(FMath::Fmod(UE_TWO_PI+FMath::Atan2(Z-9.,X-220.),UE_TWO_PI));
+            Angles.Sort();
+            auto Rim=[&](double A,int Edge){
+                const double DX=FMath::Cos(A),DZ=FMath::Sin(A);
+                if(Edge==1) return Door+FVector(111.*DX,S*2.,111.*DZ);
+                if(Edge==2) return Door+FVector(94.*DX,-S*46.,94.*DZ);
+                const double T=FMath::Min((DX<0?125.:131.)/FMath::Max(.00001,FMath::Abs(DX)),
+                    (DZ<0?119.:142.)/FMath::Max(.00001,FMath::Abs(DZ)));
+                const double Z=9.+DZ*T;
+                const double Width=Z<=68.?FMath::Lerp(149.*.72,149.,(Z+110.)/178.):FMath::Lerp(149.,95.,(Z-68.)/83.);
+                return FVector(220.+T*DX,S*Width,Z);
+            };
+            for(int I=0;I<Angles.Num();++I)
             {
-                const double A=Arc*UE_HALF_PI+.10+Segment*.17, B=A+.17;
-                H.Quad(Enamel,Collar(A,119,-7),Collar(B,119,-7),Collar(B,115,6),Collar(A,115,6));
-                H.Quad(Alloy,Collar(A,115,6),Collar(B,115,6),Collar(B,112,7),Collar(A,112,7));
+                const double A=Angles[I],B=Angles[(I+1)%Angles.Num()];
+                H.Quad(Enamel,Rim(A,0),Rim(B,0),Rim(B,1),Rim(A,1));
+                H.Quad(Alloy,Rim(A,1),Rim(B,1),Rim(B,2),Rim(A,2));
             }
-        H.Ring(Alloy,Door,Axis,116,96,7);
-        H.Ring(Composite,Door+Axis*7,Axis,111,97,3);
-        H.Ring(Alloy,Door+Axis*10,Axis,101,96,2);
-        for(int I=0;I<12;++I)
-        {
-            const double A=UE_TWO_PI*I/12.;
-            const FVector Lug=Door+FVector(106.*FMath::Cos(A),S*11,106.*FMath::Sin(A));
-            const FVector Tangent(-FMath::Sin(A),0,FMath::Cos(A));
-            H.Beam(Composite,Lug-Tangent*6.,Lug+Tangent*6.,3,4);
-            H.Ring(Alloy,Lug+Axis*2,Axis,2.6,1.2,1.2);
-        }
-        const FVector Terminal=Door+FVector(-122,S*2,-18);
-        H.Plate(Composite,{Terminal+FVector(-10,0,-20),Terminal+FVector(10,0,-20),
-            Terminal+FVector(10,0,20),Terminal+FVector(-10,0,20)},Axis*3);
-        H.Beam(Lamp,Terminal+Axis*4-FVector(6,0,0),Terminal+Axis*4+FVector(6,0,0),2,4);
-        FBuilder Sill;
-        Sill.Plate(Alloy,{{178,S*88,-96},{262,S*88,-96},{262,S*166,-96},{178,S*166,-96}},{0,0,-5});
-        for(double Y : {108.,119.,130.,141.,152.})
-            Sill.Beam(Composite,{182,S*Y,-95},{258,S*Y,-95},3,2);
-        Sill.Install(Ship,S<0?TEXT("PortThreshold"):TEXT("StarboardThreshold"),ECC_GameTraceChannel3);
-        // Recessed inner seal, sill lamps and grip handles visible when walking through the bore.
-        H.Ring(Composite,Door-Axis*43,Axis,100,94,5);
-        for(double X : {-1.,1.})
-        {
-            const FVector Grip=Door+FVector(X*95,-S*25,5);
-            H.Beam(Alloy,Grip-FVector(0,0,19),Grip+FVector(0,0,19),5,5);
-            for(double Z : {-19.,19.}) H.Beam(Composite,Grip+FVector(0,0,Z),Grip+FVector(X*8,0,Z),6,6);
-            H.Beam(Amber,{220+X*49,S*127,-80},{220+X*49,S*149,-80},3,2);
-        }
-        H.ServiceCover({36,S*151,44},{-S,0,0},{0,0,1},36,18);
-        FBuilder Leaf;
-        Leaf.Ring(Paint,Door-Axis*5,Axis,98,0,7);
-        Leaf.Ring(Alloy,Door+Axis*2,Axis,93,85,2);
-        Leaf.Ring(Rubber,Door+Axis*3,Axis,69,0,3);
-        Leaf.Ring(Paint,Door+Axis*6,Axis,61,0,2);
-        Leaf.Ring(Alloy,Door+Axis*8,Axis,19,12,2);
-        // Inside release and recessed concentric seal are visible from the aisle.
-        Leaf.Ring(Rubber,Door-Axis*5,-Axis,92,83,2.5);
-        Leaf.Ring(Alloy,Door-Axis*7,-Axis,31,27,2);
-        Leaf.Beam(Amber,Door-Axis*11-FVector(18,0,4),Door-Axis*11+FVector(18,0,4),5,6);
-        // The release legend travels on the door leaf and faces the standing passenger.
-        Doors.Add(Leaf.Install(Ship,S<0?TEXT("PortHatch"):TEXT("StarboardHatch"),ECC_GameTraceChannel2));
-        auto* Legend=NewObject<UTextRenderComponent>(&Ship,S<0?TEXT("PortExitLegend"):TEXT("StarboardExitLegend"));
-        Legend->SetupAttachment(Doors.Last());
-        Legend->SetRelativeLocationAndRotation(Door-Axis*10+FVector(0,0,38),(-Axis).Rotation());
-        Legend->SetHorizontalAlignment(EHTA_Center);
-        Legend->SetVerticalAlignment(EVRTA_TextCenter);
-        Legend->SetText(FText::FromString(S<0?TEXT("EXIT   /   PORT"):TEXT("EXIT   /   STBD")));
-        Legend->SetWorldSize(6.f);
-        Legend->SetTextMaterial(LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineMaterials/UnlitText")));
-        Legend->SetTextRenderColor(FColor(156,191,183));
-        Legend->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Legend->SetCastShadow(false);
-        Legend->RegisterComponent();
-        // Stowed blades lie parallel to the nacelles and overlap fore-to-aft.
-        for(double Tier : {-1.,1.})
-        {
-            auto W=[&](double X,double Y,double Lift){return FVector(X,S*Y,Tier*(91.+Lift));};
-            H.Plate(Enamel,{W(44,142,0),W(-155,247,7),W(-663,292,12),W(-863,247,15),
-                W(-744,202,10),W(-324,179,3)},FVector(0,0,-Tier*14.));
-            H.Plate(Composite,{W(-55,159,7),W(-234,219,14),W(-676,259,21),W(-787,245,22),W(-628,221,18)},FVector(0,0,-Tier*5));
-            H.Beam(Alloy,W(-104,177,8),W(-754,249,20),4,4);
-            for(int I=0;I<9;++I)
-                H.Beam(Alloy,W(-433-I*23,221+I*2,19),W(-449-I*23,246+I*2,19),4,3);
-            H.Ring(Alloy,W(-99,178,8),FVector(0,0,Tier),27,18,5);
+            // Cast adapter: alternating load-bearing quadrants and exposed gaps around the pressure seal.
+            auto Collar=[&](double A,double R,double Lift){return Door+FVector(R*FMath::Cos(A),S*Lift,R*FMath::Sin(A));};
+            for(int Arc=0;Arc<4;++Arc)
+                for(int Segment=0;Segment<8;++Segment)
+                {
+                    const double A=Arc*UE_HALF_PI+.10+Segment*.17, B=A+.17;
+                    H.Quad(Enamel,Collar(A,119,-7),Collar(B,119,-7),Collar(B,115,6),Collar(A,115,6));
+                    H.Quad(Alloy,Collar(A,115,6),Collar(B,115,6),Collar(B,112,7),Collar(A,112,7));
+                }
+            H.Ring(Alloy,Door,Axis,116,96,7);
+            H.Ring(Composite,Door+Axis*7,Axis,111,97,3);
+            H.Ring(Alloy,Door+Axis*10,Axis,101,96,2);
+            for(int I=0;I<12;++I)
+            {
+                const double A=UE_TWO_PI*I/12.;
+                const FVector Lug=Door+FVector(106.*FMath::Cos(A),S*11,106.*FMath::Sin(A));
+                const FVector Tangent(-FMath::Sin(A),0,FMath::Cos(A));
+                H.Beam(Composite,Lug-Tangent*6.,Lug+Tangent*6.,3,4);
+                H.Ring(Alloy,Lug+Axis*2,Axis,2.6,1.2,1.2);
+            }
+            const FVector Terminal=Door+FVector(-122,S*2,-18);
+            H.Plate(Composite,{Terminal+FVector(-10,0,-20),Terminal+FVector(10,0,-20),
+                Terminal+FVector(10,0,20),Terminal+FVector(-10,0,20)},Axis*3);
+            H.Beam(Lamp,Terminal+Axis*4-FVector(6,0,0),Terminal+Axis*4+FVector(6,0,0),2,4);
+            FBuilder Sill;
+            Sill.Plate(Alloy,{{178,S*88,-96},{262,S*88,-96},{262,S*166,-96},{178,S*166,-96}},{0,0,-5});
+            for(double Y : {108.,119.,130.,141.,152.})
+                Sill.Beam(Composite,{182,S*Y,-95},{258,S*Y,-95},3,2);
+            Sill.Install(Ship,TEXT("PortThreshold"),ECC_GameTraceChannel3);
+            // Recessed inner seal, sill lamps and grip handles visible when walking through the bore.
+            H.Ring(Composite,Door-Axis*43,Axis,100,94,5);
+            for(double X : {-1.,1.})
+            {
+                const FVector Grip=Door+FVector(X*95,-S*25,5);
+                H.Beam(Alloy,Grip-FVector(0,0,19),Grip+FVector(0,0,19),5,5);
+                for(double Z : {-19.,19.}) H.Beam(Composite,Grip+FVector(0,0,Z),Grip+FVector(X*8,0,Z),6,6);
+                H.Beam(Amber,{220+X*49,S*127,-80},{220+X*49,S*149,-80},3,2);
+            }
+            H.ServiceCover({36,S*151,44},{-S,0,0},{0,0,1},36,18);
+            FBuilder Leaf;
+            Leaf.Ring(Paint,Door-Axis*5,Axis,98,0,7);
+            Leaf.Ring(Alloy,Door+Axis*2,Axis,93,85,2);
+            Leaf.Ring(Rubber,Door+Axis*3,Axis,69,0,3);
+            Leaf.Ring(PressureFace,Door+Axis*6,Axis,61,0,2);
+            for(double Side:{-1.,1.})
+            {
+                const FVector Catch=Door+FVector(Side*76,0,0)+Axis*5.;
+                Leaf.Beam(Composite,Catch,Catch+FVector(Side*13,0,0),8.,24.);
+                for(int I=-2;I<=2;++I)
+                    Leaf.Beam(Alloy,Catch+Axis*4.+FVector(0,0,I*3),Catch+Axis*4.+FVector(Side*6,0,I*3),1.4,1.2);
+            }
+            Leaf.Ring(PressureFace,Door-Axis*6.,-Axis,60.,0.,2.);
+
+            Leaf.Ring(Alloy,Door+Axis*8,Axis,19,12,2);
+            // Inside release and recessed concentric seal are visible from the aisle.
+            Leaf.Ring(Rubber,Door-Axis*5,-Axis,92,83,2.5);
+            Leaf.Ring(Alloy,Door-Axis*7,-Axis,31,27,2);
+            Leaf.Beam(Amber,Door-Axis*11-FVector(18,0,4),Door-Axis*11+FVector(18,0,4),5,6);
+            // The release legend travels on the door leaf and faces the standing passenger.
+            DoorLeaf=Leaf.Install(Ship,TEXT("PortHatch"),ECC_GameTraceChannel2);
+            auto* Legend=NewObject<UTextRenderComponent>(&Ship,TEXT("PortExitLegend"));
+            Legend->SetupAttachment(DoorLeaf);
+            Legend->SetRelativeLocationAndRotation(Door-Axis*10+FVector(0,0,38),(-Axis).Rotation());
+            Legend->SetHorizontalAlignment(EHTA_Center);
+            Legend->SetVerticalAlignment(EVRTA_TextCenter);
+            Legend->SetText(FText::FromString(TEXT("EXIT   /   PORT")));
+            Legend->SetWorldSize(6.f);
+            Legend->SetTextMaterial(LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineMaterials/UnlitText")));
+            Legend->SetTextRenderColor(FColor(156,191,183));
+            Legend->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Legend->SetCastShadow(false);
+            Legend->RegisterComponent();
+            FBuilder Skin;
+            // Two pressed facets meet at the chine. The rim overlaps the entire
+            // pressure seal, including its upper lugs when the outer latch is shut.
+            auto SkinPoint=[](double X,double Z){
+                return FVector(220.+X,-174.+.065*FMath::Max(0.,Z-26.)+.038*FMath::Max(0.,-Z),9.+Z);
+            };
+            auto Panel=[&](Finish M,std::initializer_list<FVector2D> Outline,double Lift)
+            {
+                TArray<FVector> Points;
+                for(FVector2D Q:Outline) Points.Add(SkinPoint(Q.X,Q.Y)+FVector(0,-Lift,0));
+                Skin.Plate(M,Points,{0,5,0});
+            };
+            Panel(Slate,{{-132,-70},{-79,-123},{84,-123},{133,-76},{133,22},{-132,22}},0);
+            Panel(Slate,{{-132,22},{133,22},{133,75},{76,126},{-78,126},{-132,78}},0);
+            Panel(Enamel,{{-119,32},{118,32},{101,50},{-88,56},{-120,51}},2);
+            Panel(Composite,{{-115,-72},{97,-72},{119,-49},{-86,-53}},2);
+            Skin.Beam(Alloy,SkinPoint(-110,17),SkinPoint(106,17),2.,2.);
+            for(double X:{-102.,96.}) for(double Z:{-73.,82.})
+                Skin.Ring(Alloy,SkinPoint(X,Z)-FVector(0,2,0),Axis,2.6,1.3,1.3);
+            Skin.Quad(Stencil,SkinPoint(-98,98)+Axis*2,SkinPoint(-42,98)+Axis*2,
+                SkinPoint(-42,83)+Axis*2,SkinPoint(-98,83)+Axis*2);
+            Armour=Skin.Install(Ship,TEXT("PortSlidingArmour"),ECC_GameTraceChannel2);
+            InstallPlate(TEXT("PortFairing"),Armour);
         }
         // Layered cheek armour leaves a narrow shadow line above the nose rail.
         auto Cheek=[&](double X,double Y,double Z){return FVector(X,S*Y,Z);};
@@ -308,46 +425,14 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
         H.Quad(Stencil,Cheek(450,157,27),Cheek(376,161,24),Cheek(376,161,7),Cheek(450,157,10));
         for(int I=0;I<7;++I) H.Beam(Composite,Cheek(485+I*16,148-I*2,10-I),
             Cheek(497+I*16,148-I*2,1-I),3,2);
-        H.Plate(Paint,{Cheek(-150,155,96),Cheek(-310,200,125),Cheek(-746,209,120),
-            Cheek(-841,166,85),Cheek(-650,147,71)},FVector(0,-S*10,-11));
-        for(int I=0;I<5;++I) H.Beam(Composite,Cheek(-443-I*41,177,116),Cheek(-463-I*41,198,121),6,6);
-        H.Fairing(S*177.,{{-58,56,7,10},{-169,63,35,38},{-371,68,58,43},{-669,68,63,48},{-822,52,49,35}});
-        H.Fairing(S*102.,{{-165,131,14,12},{-305,164,42,41},{-450,169,43,40},{-670,136,36,29},{-795,104,18,12}});
-        for(int I=0;I<6;++I)
+        // Recessed load spindle and fixed bearing races beneath the folding roots.
+        for(double Z:{-44.,112.})
         {
-            const double X=-456.-I*32.;
-            H.Beam(Composite,{X,S*238,51},{X-10,S*239,83},9,5);
-            H.Beam(Alloy,{X-3,S*240,52},{X-12,S*240,79},2.5,2.5);
+            H.Ring(Composite,{60.,S*207.,Z},Axis,33.,17.,29.);
+            H.Ring(Alloy,{60.,S*233.,Z},Axis,24.,18.,3.5);
         }
-        H.Quad(Stencil,{-463,S*241.,83},{-560,S*241.,83},{-560,S*241.,59},{-463,S*241.,59});
-        // Twin recessed exhaust bells, jackets, longitudinal conduits and hot rings.
-        const FVector Exhaust(-850,S*92,8), Back(-1,0,0);
-        H.Ring(Composite,Exhaust+Back*2,Back,79,52,72);
-        H.Ring(Alloy,Exhaust+Back*9,Back,84,74,11);
-        H.Ring(Alloy,Exhaust+Back*44,Back,78,69,9);
-        H.Ring(Rubber,Exhaust+Back*18,Back,55,0,3);
-        H.Ring(Lamp,Exhaust+Back*22,Back,47,40,2);
-        for(int I=0;I<14;++I)
-        {
-            const double A=UE_TWO_PI*I/14.,B=A+UE_TWO_PI/14.-.024;
-            auto Petal=[&](double T,double R,double Axial){return Exhaust+FVector(-Axial,R*FMath::Cos(T),R*FMath::Sin(T));};
-            H.Quad(Enamel,Petal(A,83,20),Petal(B,83,20),Petal(B,69,100),Petal(A,69,100));
-            H.Quad(Alloy,Petal(A,69,100),Petal(B,69,100),Petal(B,64,99),Petal(A,64,99));
-            H.Quad(Composite,Petal(A,64,99),Petal(B,64,99),Petal(B,50,34),Petal(A,50,34));
-            H.Quad(Alloy,Petal(A,83,20),Petal(A,69,100),Petal(A,64,99),Petal(A,72,20));
-        }
-        for(double Z : {-1.,1.})
-        {
-            H.Beam(Composite,{-795,S*149,8+Z*61},{-869,S*142,8+Z*49},16,13);
-            H.Beam(Alloy,{-808,S*153,8+Z*63},{-867,S*147,8+Z*50},5,5);
-        }
-        for(int I=0;I<6;++I) H.Ring(Alloy,{-580.-I*38,S*92,65},Back,74,61,13);
-        H.Beam(Alloy,{-820,S*88,115},{-126,S*97,154},23,22);
-        H.Beam(Composite,{-657,S*72,162},{-283,S*76,202},42,40);
-        H.Beam(Alloy,{-492,S*77,209},{-297,S*76,222},12,15);
-        H.Beam(Alloy,{-325,S*76,225},{-297,S*76,225},12,10);
         // Deployed composite ladder sleeves and alloy rungs nest below each hatch.
-        for(int I=0;I<4;++I)
+        if(S<0.) for(int I=0;I<4;++I)
         {
             FBuilder Steps;
             const FVector Step(220,S*(173+I*21),-107-I*32);
@@ -356,16 +441,18 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
                 Steps.Beam(Rubber,Step+FVector(-40,Groove*6.,3.2),Step+FVector(40,Groove*6.,3.2),2,1);
             for(double X : {-46.,46.})
                 Steps.Beam(Composite,Step+FVector(X,-S*14,20),Step+FVector(X,S*10,-15),11-I,11-I);
-            LadderStages.Add(Steps.Install(Ship,*FString::Printf(TEXT("Ladder_%s_%d"),S<0?TEXT("Port"):TEXT("Starboard"),I),ECC_GameTraceChannel3));
+            LadderStages.Add(Steps.Install(Ship,*FString::Printf(TEXT("Ladder_Port_%d"),I),ECC_GameTraceChannel3));
         }
         // Landing skids support the closed hull independently of ladder deployment.
         for(double X : {-540.,320.})
         {
-            H.Beam(Alloy,{X,S*80,-99},{X-42,S*119,-211},18,19);
-            H.Beam(Composite,{X+46,S*67,-86},{X-30,S*115,-196},15,16);
-            H.Beam(Alloy,{X-80,S*75,-101},{X-46,S*118,-201},7,9);
-            H.Ring(Alloy,{X-41,S*124,-199},Axis,12,5,5);
-            H.Beam(Composite,{X-108,S*119,-213},{X+37,S*119,-213},30,14);
+            FBuilder Leg;
+            Leg.Beam(Alloy,{X,S*80,-99},{X-42,S*119,-211},18,19);
+            Leg.Beam(Composite,{X+46,S*67,-86},{X-30,S*115,-196},15,16);
+            Leg.Beam(Alloy,{X-80,S*75,-101},{X-46,S*118,-201},7,9);
+            Leg.Ring(Alloy,{X-41,S*124,-199},Axis,12,5,5);
+            Leg.Beam(Composite,{X-108,S*119,-213},{X+37,S*119,-213},30,14);
+            Skids.Add(Leg.Install(Ship,*FString::Printf(TEXT("LandingSkid%d"),Skids.Num()),ECC_GameTraceChannel2));
         }
         H.Beam(Lamp,{120,S*93,-84},{421,S*93,-84},4,3);
         H.Beam(Alloy,{606,S*59,-85},{646,S*59,16},12,14);
@@ -373,6 +460,21 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
         H.Beam(Composite,{508,S*32,-27},{551,S*32,-27},10,7);
         H.Beam(Composite,{157,S*60,-95},{438,S*60,-95},4,2);
     }
+    // A continuous inner pressure liner closes the far side of the vestibule.
+    // Its locker and status panel face the port entrance across the aisle.
+    H.Plate(Slate,{{97,100,-97},{349,100,-97},{349,141,63},{97,141,63}},{0,4,0});
+    H.Plate(Slate,{{97,141,63},{349,141,63},{349,90,137},{97,90,137}},{0,4,0});
+    H.Plate(Composite,{{156,99,-69},{276,99,-69},{288,99,-53},{288,99,73},
+        {276,99,89},{158,99,89},{146,99,75},{146,99,-52}},{0,9,0});
+    H.Plate(Slate,{{160,97,-53},{268,97,-53},{277,97,-43},{277,97,21},
+        {160,97,21},{150,97,11},{150,97,-41}},{0,3,0});
+    H.ServiceCover({214,96,-16},{1,0,0},{0,0,1},38,22);
+    H.Plate(Rubber,{{167,96,37},{266,96,37},{266,96,78},{167,96,78}},{0,4,0});
+    H.Beam(Lamp,{181,95,65},{219,95,65},1.9,1.9);
+    H.Beam(Alloy,{181,95,56},{249,95,56},1.3,1.3);
+    H.Beam(Amber,{249,95,65},{253,95,65},2.,2.);
+    for(double Z:{-41.,-27.,-13.,1.,15.})
+        H.Beam(Composite,{295,111,Z},{325,111,Z+5},3.,3.);
     // Raised non-slip deck tiles with a recessed joint and directional tread at each threshold.
     for(int I=0;I<5;++I)
     {
@@ -422,6 +524,10 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
             Face(33,17),Face(30,20),Face(-30,20),Face(-33,17)},-Mount.GetUnitAxis(EAxis::X)*3.5);
         H.Plate(Composite,{Face(-27.5,-16.3,.3),Face(27.5,-16.3,.3),Face(27.5,16.3,.3),Face(-27.5,16.3,.3)},
             -Mount.GetUnitAxis(EAxis::X)*.25);
+        H.Plate(Avionics,{Face(-30,-15,-4.4),Face(-26,-18,-4.4),Face(26,-18,-4.4),Face(30,-14,-4.4),
+            Face(30,14,-4.4),Face(26,18,-4.4),Face(-26,18,-4.4),Face(-30,14,-4.4)},Mount.GetUnitAxis(EAxis::X)*.6);
+        for(double V:{-10.,-6.,-2.})
+            H.Beam(Composite,Face(-16,V,-5.),Face(16,V,-5.),1.4,1.3);
         for(int End:{-1,1})
         {
             for(int Row=0;Row<5;++Row)
