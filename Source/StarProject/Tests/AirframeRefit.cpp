@@ -8,6 +8,9 @@
 #include "EngineUtils.h"
 #include "ImageUtils.h"
 #include "ProceduralMeshComponent.h"
+#if WITH_EDITOR
+#include "StaticMeshResources.h"
+#endif
 
 namespace
 {
@@ -66,6 +69,26 @@ void CaptureAirframe(AActor& Ship,const FInspectionView& View,FAutomationTestBas
         const FString File=Dir/(FString(View.Name)+(BaseColor?TEXT("-paint.png"):TEXT("-lit.png")));
         Test.TestTrue(TEXT("Saved native airframe comparison plate"),FImageUtils::SaveImageByExtension(*File,FImageView(Pixels.GetData(),Width,Height)));
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("ReliefEvidence")))
+    {
+        RT->InitCustomFormat(Width,Height,PF_A32B32G32R32F,false);
+        Capture->CaptureSource=SCS_SceneDepth;
+        Capture->CaptureScene();
+        TArray<FLinearColor> Depth;
+        if(RT->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Depth,FReadSurfaceDataFlags(RCM_MinMax)) && Depth.Num()==Width*Height)
+        {
+            TArray<FColor> Packed;
+            for(const FLinearColor& P:Depth)
+            {
+                const int D=FMath::Abs(P.R-View.Distance)<2400. ?
+                    1+FMath::RoundToInt((P.R-View.Distance+2400.)*10.) : 0;
+                Packed.Emplace(D>>8,D&255,0,255);
+            }
+            Test.TestTrue(TEXT("Captured geometric depth in millimetres"),FImageUtils::SaveImageByExtension(
+                *(Dir/(FString(View.Name)+TEXT("-depth.png"))),FImageView(Packed.GetData(),Width,Height)));
+        }
+        else Test.AddError(TEXT("Could not read the native geometry depth buffer"));
+    }
     Capture->DestroyComponent();
 }
 }
@@ -84,6 +107,26 @@ bool FAirframeRefit::RunTest(const FString&)
         if((Cover=FindObjectFast<UProceduralMeshComponent>(*It,TEXT("PortSlidingArmour")))) break;
     if(!TestNotNull(TEXT("Sliding port armour"),Cover))return false;
     AActor* Ship=Cover->GetOwner();
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("ReliefEvidence")))
+    {
+        TInlineComponentArray<UStaticMeshComponent*> Panels(Ship);
+        int Checked=0,Invalid=0;
+        for(const auto* Panel:Panels)
+        {
+            const UStaticMesh* Mesh=Panel->GetStaticMesh();
+            if(!Mesh || !Mesh->GetName().StartsWith(TEXT("SM_Flight"))) continue;
+            const auto& Data=Mesh->GetRenderData()->LODResources[0].VertexBuffers.StaticMeshVertexBuffer;
+            for(uint32 I=0;I<Data.GetNumVertices();++I)
+            {
+                if(Data.VertexTangentX(I).SizeSquared()<.5f || Data.VertexTangentY(I).SizeSquared()<.5f) ++Invalid;
+                ++Checked;
+            }
+        }
+        AddInfo(FString::Printf(TEXT("Inspected %d exterior render vertices; %d invalid tangent frames"),Checked,Invalid));
+        TestTrue(TEXT("Normal maps have a valid basis on the articulated hull"),Checked>0 && Invalid==0);
+    }
+#endif
     auto* Door=FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("PortHatch"));
     auto* Rung=FindObjectFast<UProceduralMeshComponent>(Ship,TEXT("Ladder_Port_3"));
     TArray<UStaticMeshComponent*> Wings;

@@ -2,6 +2,11 @@
 
 import unreal as u
 from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from HullMaterial import install
 
 src = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir())) / "ArtSource" / "Vessel"
 dst = "/Game/Survey/Vessel"
@@ -27,45 +32,28 @@ def load_file(name, extension, options=None):
     return item
 
 
-m = (
-    u.load_asset(dst + "/M_FlightShell")
-    if u.EditorAssetLibrary.does_asset_exist(dst + "/M_FlightShell")
-    else tools.create_asset("M_FlightShell", dst, u.Material, u.MaterialFactoryNew())
-)
-edit.delete_all_material_expressions(m)
-m.set_editor_property("two_sided", True)
+if not u.EditorAssetLibrary.does_asset_exist(dst + "/M_FlightShell"):
+    tools.create_asset("M_FlightShell", dst, u.Material, u.MaterialFactoryNew())
 prop = u.MaterialProperty
-for row, (suffix, kind) in enumerate(
-    [
-        ("Skin", u.MaterialSamplerType.SAMPLERTYPE_COLOR),
-        ("Finish", u.MaterialSamplerType.SAMPLERTYPE_MASKS),
-        ("Normal", u.MaterialSamplerType.SAMPLERTYPE_NORMAL),
-    ]
-):
+for row, suffix in enumerate(("Skin", "Finish", "Normal")):
     tex = load_file("T_FlightShell" + suffix, ".png")
+    tex.set_editor_property("max_texture_size", 8192)
+    tex.set_editor_property(
+        "mip_gen_settings",
+        u.TextureMipGenSettings.TMGS_SHARPEN2 if row == 0 else u.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+    )
     if row:
         tex.set_editor_property(
             "compression_settings",
-            u.TextureCompressionSettings.TC_MASKS
-            if row == 1
-            else u.TextureCompressionSettings.TC_NORMALMAP,
+            u.TextureCompressionSettings.TC_MASKS if row == 1 else u.TextureCompressionSettings.TC_NORMALMAP,
         )
         tex.set_editor_property("srgb", False)
     u.EditorAssetLibrary.save_loaded_asset(tex, False)
-    node = edit.create_material_expression(m, u.MaterialExpressionTextureSample, -500, row * 200)
-    node.texture = tex
-    node.sampler_type = kind
-    outputs = (
-        [("RGB", prop.MP_BASE_COLOR)]
-        if row == 0
-        else [("R", prop.MP_ROUGHNESS), ("G", prop.MP_METALLIC)]
-        if row == 1
-        else [("RGB", prop.MP_NORMAL)]
-    )
-    for channel, out in outputs:
-        assert edit.connect_material_property(node, channel, out)
-edit.recompile_material(m)
-u.EditorAssetLibrary.save_loaded_asset(m, False)
+tooling = load_file("T_FlightTooling", ".png")
+tooling.set_editor_property("compression_settings", u.TextureCompressionSettings.TC_BC7)
+tooling.set_editor_property("srgb", False)
+u.EditorAssetLibrary.save_loaded_asset(tooling, False)
+install(dst, tooling)
 armour = (
     u.load_asset(dst + "/M_FlightArmour")
     if u.EditorAssetLibrary.does_asset_exist(dst + "/M_FlightArmour")
@@ -105,18 +93,6 @@ led.constant = u.LinearColor(14.0, 0.18, 0.042, 1.0)
 assert edit.connect_material_property(led, "", prop.MP_EMISSIVE_COLOR)
 edit.recompile_material(lamp)
 u.EditorAssetLibrary.save_loaded_asset(lamp, False)
-u.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
-for part in ("Backbone", "PortFairing", "PortUpper", "PortLower", "StarboardUpper", "StarboardLower"):
-    opt = u.FbxImportUI()
-    opt.import_materials = False
-    opt.import_textures = False
-    opt.static_mesh_import_data.auto_generate_collision = False
-    opt.static_mesh_import_data.generate_lightmap_u_vs = False
-    mesh = load_file("SM_Flight" + part, ".fbx", opt)
-    mesh.set_editor_property("allow_cpu_access", False)
-    mesh.set_material(0, m)
-    mesh.get_editor_property("body_setup").set_editor_property(
-        "collision_trace_flag", u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE
-    )
-    assert u.EditorAssetLibrary.save_loaded_asset(mesh, False)
-    u.log("Flight shell " + part + " bounds " + str(mesh.get_bounding_box()))
+from ImportFlightMeshes import import_airframe
+
+import_airframe()

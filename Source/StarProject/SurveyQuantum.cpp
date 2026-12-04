@@ -17,27 +17,7 @@ namespace
 constexpr double ReleaseRadius=15.e5; // centimetres
 
 
-FVector RouteDirection(FVector From,FVector To)
-{
-    const FVector Track=To-From;
-    if(Track.IsNearlyZero()) return FVector::ZeroVector;
-    const FVector Up=From.GetSafeNormal(), TargetUp=To.GetSafeNormal();
-    const FVector Closest=From+Track*FMath::Clamp(-From.Dot(Track)/Track.SizeSquared(),0.,1.);
-    const double Angle=FMath::Acos(FMath::Clamp(Up.Dot(TargetUp),-1.,1.));
-    const double Shell=SurveyTerrain::MeanRadius+20.e5;
-    // Long chord routes can cut through the planet. Climb first, then follow
-    // short great-circle segments until a direct approach clears the surface.
-    if(Closest.Size()<Shell && Angle*SurveyTerrain::MeanRadius>10.e5)
-    {
-        if(From.Size()<Shell-1.e5) return Up;
-        FVector Tangent=FVector::VectorPlaneProject(TargetUp,Up).GetSafeNormal();
-        if(Tangent.IsNearlyZero()){FVector Spare;Up.FindBestAxisVectors(Tangent,Spare);}
-        const double Lead=FMath::Min(Angle,.025);
-        const FVector Waypoint=(Up*FMath::Cos(Lead)+Tangent*FMath::Sin(Lead))*FMath::Max(From.Size(),Shell);
-        return (Waypoint-From).GetSafeNormal();
-    }
-    return Track.GetSafeNormal();
-}
+
 }
 
 double ASurveyPawn::CruiseLimitMS(double AltitudeM)
@@ -200,7 +180,7 @@ void ASurveyPawn::StopQuantum()
 bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
 {
     if(!Held){HoldB=0.;bHoldConsumed=false;}
-    if(!bFlying){StopQuantum();return false;}
+    if(!bFlying && DrivePhase!=EQuantumPhase::Travelling){StopQuantum();return false;}
     if(Held && !bHoldConsumed && (HoldB+=Dt)>=1.)
     {
         bHoldConsumed=true;
@@ -254,40 +234,43 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         if(HoldLaunch<1.) return false;
         DrivePhase=EQuantumPhase::Travelling;
         DriveTime=0.;
-        DriveStartDistance=FVector::Distance(ShipPosition(),Target);
+        DriveRoute=SurveyFlight::FQuantumArc::Plan(ShipPosition(),Target,SurveyTerrain::MeanRadius,ReleaseRadius);
+        HullVelocity=FVector::ZeroVector; RollRate=0.;
         PlotQuantumArrival();
     }
 
-    DriveTime+=Dt;
+    const double Previous=DriveTime;
+    DriveTime=FMath::Min(DriveTime+Dt,DriveRoute.Duration);
     const FVector Start=ShipPosition();
-    const double Remaining=FVector::Distance(Start,Target)-ReleaseRadius;
-
-    const FVector Direction=RouteDirection(Start,Target);
-    // Accelerate over two seconds. Limit the final approach, but keep enough
-    // closing speed to intercept an orbiting beacon.
-    const double Speed=FMath::Min(FMath::Lerp(2.e5,30.e5,FMath::Clamp(DriveTime/2.,0.,1.)),
-        6.e5+Remaining*.6);
-    const double Step=FMath::Clamp(Remaining,0.,Speed*FMath::Min(double(Dt),.1));
-    const FVector End=Start+Direction*Step;
-    FHitResult Hit;
+    FVector End=Start;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(QuantumFlight),false,this);
     Query.AddIgnoredActor(Ship);
-    if(End.Size()<SurveyTerrain::GroundRadius(End)+160. ||
-        GetWorld()->SweepSingleByChannel(Hit,Start,End,FQuat::Identity,ECC_GameTraceChannel1,
-            FCollisionShape::MakeSphere(160.f),Query))
+    // Sweep sub-arcs even after a long frame. A chord across a planet is not a flight path.
+    const int32 Steps=FMath::Max(1,FMath::CeilToInt((DriveTime-Previous)*30.));
+    for(int32 I=1;I<=Steps;++I)
     {
-        StopQuantum();Report(TEXT("Quantum interrupted / route obstructed"));return true;
+        const double T=FMath::Lerp(Previous,DriveTime,double(I)/Steps)/DriveRoute.Duration;
+        const FVector Next=DriveRoute.Position(SurveyFlight::FQuantumArc::Progress(T));
+        FHitResult Hit;
+        if(Next.Size()<SurveyTerrain::GroundRadius(Next)+160. ||
+            (!Next.Equals(End,.01) && GetWorld()->SweepSingleByChannel(Hit,End,Next,FQuat::Identity,
+                ECC_GameTraceChannel1,FCollisionShape::MakeSphere(160.f),Query)))
+        {
+            StopQuantum();Report(TEXT("Quantum interrupted / route obstructed"));return true;
+        }
+        End=Next;
     }
-    // Slew the cockpit down the track without a singular look-at at zenith.
+    const double U=SurveyFlight::FQuantumArc::Progress(DriveTime/DriveRoute.Duration);
+    const FVector Direction=DriveRoute.Direction(U);
     const FQuat Old=Ship->GetActorQuat();
     const FQuat Facing=FQuat::FindBetweenNormals(Old.GetForwardVector(),Direction)*Old;
-    const FQuat Frame=FQuat::Slerp(Old,Facing,1.-FMath::Exp(-Dt*4.)).GetNormalized();
-    SetActorLocationAndRotation(End,Frame);
+    const FQuat Frame=FQuat::Slerp(Old,Facing,1.-FMath::Exp(-Dt*5.)).GetNormalized();
     Ship->SetActorLocationAndRotation(End,Frame);
+    if(bFlying) SetActorLocationAndRotation(End,Frame);
     SetDeckStatus(EDeckStatus::Flight);
-    FlightSpeedMS=Step/(100.*FMath::Max(double(Dt),1.e-6));
+    FlightSpeedMS=(End-Start).Size()/(100.*FMath::Max(double(Dt),1.e-6));
     VerticalSpeed=(End.Size()-Start.Size())/(100.*FMath::Max(double(Dt),1.e-6));
-    if(FVector::Distance(End,Target)<=ReleaseRadius+10.)
+    if(DriveTime>=DriveRoute.Duration)
     {LastArrival=DriveTarget;StopQuantum();Report(TEXT("Quantum complete / manual flight"));}
     return true;
 }

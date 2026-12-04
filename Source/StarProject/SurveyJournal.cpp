@@ -1,6 +1,7 @@
 #include "SurveyJournal.h"
 #include "SurveyMode.h"
 #include "SurveyTerrain.h"
+#include "SurveyVessel.h"
 FVector FSurveyFix::Resolve() const
 {
     const FVector N=Direction.GetSafeNormal();
@@ -23,8 +24,11 @@ bool USurveyJournal::Valid() const
         !FMath::IsFinite(HatchTravel) || !FMath::IsFinite(WingDeployment) ||
         Forward.ContainsNaN() || ShipForward.ContainsNaN() || (!FMath::IsFinite(MouseBank) || VesselTilt.ContainsNaN()) || !FMath::IsFinite(Pitch) ||
         (Version==2 && Destination>ASurveyPawn::StationBeacon && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
+    if(HullVelocity.ContainsNaN() || SuitDrift.ContainsNaN() || !FMath::IsFinite(RollRate) ||
+        (ExteriorSuit && (InCabin || Flying || !FMath::IsFinite(CabinYaw)))) return false;
     if(InCabin && (Flying || CabinEye.ContainsNaN() || !FMath::IsFinite(CabinYaw) ||
-        CabinEye.X<129. || CabinEye.X>461. || FMath::Abs(CabinEye.Y)>112. || FMath::Abs(CabinEye.Z-79.)>1.)) return false;
+        CabinEye.X<129. || CabinEye.X>461. || CabinEye.Y<SurveyVessel::AirlockSillY-1. || CabinEye.Y>112. ||
+        FMath::Abs(CabinEye.Z-SurveyVessel::AisleEye.Z)>1.)) return false;
     for(const auto& M:Marks) if(!M.Fix.Valid() || M.Name.IsEmpty() || M.Name.Len()>64) return false;
     return true;
 }

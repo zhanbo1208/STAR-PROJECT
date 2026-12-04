@@ -6,6 +6,7 @@
 #include "../SurveyWorld.h"
 #include "SurveyFlightFixture.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
@@ -15,6 +16,31 @@
 #include "InputKeyEventArgs.h"
 #include "ProceduralMeshComponent.h"
 #include "UnrealClient.h"
+#if WITH_EDITOR
+#include "StaticMeshResources.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPilotTrimSurface,"StarProject.Flight.PilotTrimSurface",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FPilotTrimSurface::RunTest(const FString&)
+{
+    const auto* Mesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Survey/Vessel/SM_PilotStation"));
+    if(!TestNotNull(TEXT("Pilot trim render mesh"),Mesh)) return false;
+    const auto& Buffers=Mesh->GetRenderData()->LODResources[0].VertexBuffers;
+    int32 Invalid=0;
+    for(uint32 I=0;I<Buffers.PositionVertexBuffer.GetNumVertices();++I)
+    {
+        if(Buffers.StaticMeshVertexBuffer.VertexTangentX(I).SizeSquared()<.5f ||
+           Buffers.StaticMeshVertexBuffer.VertexTangentY(I).SizeSquared()<.5f)
+        {
+            if(Invalid<6) AddInfo(TEXT("Invalid trim basis at ")+Buffers.PositionVertexBuffer.VertexPosition(I).ToString());
+            ++Invalid;
+        }
+    }
+    TestEqual(TEXT("Rendered trim vertices support tangent-space normal mapping"),Invalid,0);
+    return true;
+}
+#endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurveyCabinTest,"StarProject.Flight.PressurizedCabin",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
@@ -57,9 +83,36 @@ bool FSurveyCabinTest::RunTest(const FString&)
             Manager->GetFOVAngle());
         FScreenshotRequest::RequestScreenshot(FString(File),false,false);
     };
+    auto Take=[=](const TCHAR* File,FVector Eye,FRotator Aim,float Fov,bool Portrait=false){
+        After(.1f,[=]{
+            const FTransform Frame=Ship->GetActorTransform();
+            auto* Lens=View->GetCameraComponent();
+            Lens->SetAspectRatio(Portrait?960.f/1564.f:16.f/9.f);
+            Lens->SetConstraintAspectRatio(true);
+            Lens->SetFieldOfView(Fov);
+            View->SetActorLocationAndRotation(Frame.TransformPosition(Eye),Frame.GetRotation()*Aim.Quaternion());
+            PC->SetViewTarget(View);
+        });
+        After(.8f,[=]{Capture(File);});
+    };
+    const bool InspectPilot=FParse::Param(FCommandLine::Get(),TEXT("PilotDetailEvidence"));
     PC->GetHUD()->bShowHUD=false;
     Frame({1030,-980,640});
     After(1.f,[=]{Capture(TEXT("VesselAtHangar.png"));});
+    if(InspectPilot)
+    {
+        const auto* Seat=FindObjectFast<UStaticMeshComponent>(Ship,TEXT("PilotStation"));
+        if(!TestNotNull(TEXT("Physical pilot station"),Seat) || !TestNotNull(TEXT("Pilot station mesh"),Seat->GetStaticMesh().Get()))
+            return false;
+        TestTrue(TEXT("Pilot station stays forward of the port vestibule"),Seat->GetStaticMesh()->GetBoundingBox().Min.X>400.);
+        Take(TEXT("PilotFront.png"),{622,0,31},FRotator(-9,180,0),FMath::RadiansToDegrees(2.*FMath::Atan(550./560.)));
+        Take(TEXT("PilotShoulder.png"),{441.68,41.51,54.47},FRotator(-12.77,-14.07,-19.66),42.13f,true);
+        Take(TEXT("PilotControls.png"),{575,5,42},FRotator(-29,134,0),69.f);
+        Take(TEXT("HullPanel.png"),{298,-417,58},(FVector(201,-296,22)-FVector(298,-417,58)).Rotation(),63.f);
+        Take(TEXT("HullInsert.png"),{240,-605,27},(FVector(214,-310,12)-FVector(240,-605,27)).Rotation(),55.f);
+        Take(TEXT("HullDorsal.png"),{-215,-226,327},(FVector(-180,-85,139)-FVector(-215,-226,327)).Rotation(),58.f);
+        After(.1f,[=]{View->GetCameraComponent()->SetConstraintAspectRatio(false);View->GetCameraComponent()->SetFieldOfView(90);});
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("InspectVessel")))
     {
         After(.2f,[]{}); // Allow the front still to resolve before moving the camera.
@@ -165,6 +218,23 @@ bool FSurveyCabinTest::RunTest(const FString&)
         Input(EKeys::F,false);TestTrue(TEXT("Take controls only at seat"),Pilot->IsFlying());
         Pilot->SetActorLocation(FVector(1,.45,.2).GetSafeNormal()*(SurveyTerrain::MeanRadius+24000000.));
     });
+    if(InspectPilot)
+    {
+        After(.2f,[=]{
+            const auto Up=Ship->GetActorLocation().GetSafeNormal();
+            Ship->SetActorRotation(FRotationMatrix::MakeFromZX(Up,Ship->GetActorForwardVector()).ToQuat()*FRotator(-24,0,-8).Quaternion());
+        });
+        Take(TEXT("FlightStationFront.png"),{622,0,31},FRotator(-9,180,0),FMath::RadiansToDegrees(2.*FMath::Atan(550./560.)));
+        Take(TEXT("FlightStationShoulder.png"),{441.68,41.51,54.47},FRotator(-12.77,-14.07,-19.66),42.13f,true);
+        After(.1f,[=]{Input(EKeys::K,true);});
+        After(.2f,[=]{Input(EKeys::K,false);});
+        After(2.1f,[=]{});
+        Take(TEXT("WingSkin.png"),{-375,-605,365},(FVector(-402,-627,242)-FVector(-375,-605,365)).Rotation(),75.f);
+        Take(TEXT("FlankFinish.png"),{232,-578,16},(FVector(213,-307,12)-FVector(232,-578,16)).Rotation(),68.f);
+        After(.1f,[=]{Input(EKeys::K,true);});
+        After(.2f,[=]{Input(EKeys::K,false);});
+        After(.1f,[=]{View->GetCameraComponent()->SetConstraintAspectRatio(false);View->GetCameraComponent()->SetFieldOfView(90);});
+    }
     After(.3f,[=]{Frame({1030,-980,640});});
     After(1.f,[=]{Capture(TEXT("VesselExterior.png"));});
     After(.25f,[=]{Frame({-1160,-990,600});});
@@ -237,7 +307,8 @@ bool FSurveyCabinTest::RunTest(const FString&)
         TPair<FKey,FVector>(EKeys::LeftControl,-FVector::UpVector)})
     {
         auto Origin=MakeShared<FVector>();
-        After(.1f,[=]{Ship->SetActorRotation(Pose);*Origin=Ship->GetActorLocation();Input(Axis.Key,true);});
+        // Let the previous axis coast to rest before measuring thrust in isolation.
+        After(.4f,[=]{Ship->SetActorRotation(Pose);*Origin=Ship->GetActorLocation();Input(Axis.Key,true);});
         After(.25f,[=,this]{
             Input(Axis.Key,false);
             const FVector Direction=(Ship->GetActorLocation()-*Origin).GetSafeNormal();

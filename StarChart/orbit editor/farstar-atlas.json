@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "bodies": [
+    {
+      "id": "ferrum",
+      "name": "Ferrum",
+      "kind": "planet",
+      "parent": "star",
+      "radius": 4900,
+      "a": 2870000,
+      "e": 0,
+      "phase": 325,
+      "peri": 0
+    },
+    {
+      "id": "cinder",
+      "name": "Cinder",
+      "kind": "planet",
+      "parent": "star",
+      "radius": 3400,
+      "a": 4305000,
+      "e": 0,
+      "phase": 200,
+      "peri": 0
+    },
+    {
+      "id": "meridian",
+      "name": "Meridian",
+      "kind": "planet",
+      "parent": "star",
+      "radius": 1500,
+      "a": 6457500,
+      "e": 0,
+      "phase": 62,
+      "peri": 0
+    },
+    {
+      "id": "rime",
+      "name": "Rime",
+      "kind": "planet",
+      "parent": "star",
+      "radius": 2200,
+      "a": 9686250,
+      "e": 0,
+      "phase": 240,
+      "peri": 0
+    },
+    {
+      "id": "q2",
+      "name": "Meridian Station",
+      "kind": "station",
+      "parent": "meridian",
+      "radius": 0,
+      "a": 1720,
+      "e": 0,
+      "phase": 38,
+      "peri": 0
+    },
+    {
+      "id": "body-fdc61ff2-9204-4725-b47d-c42596d8cd16",
+      "name": "Meridian I",
+      "parent": "meridian",
+      "kind": "moon",
+      "radius": 0,
+      "a": 25600,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-f44d6358-b087-4e74-ab64-983ef325af2f",
+      "name": "Cinder i",
+      "parent": "cinder",
+      "kind": "moon",
+      "radius": 0,
+      "a": 18986,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-4b920fdc-d035-47a1-952d-dd5d6e27a005",
+      "name": "Cinder II",
+      "parent": "cinder",
+      "kind": "moon",
+      "radius": 0,
+      "a": 33217,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-c2e55caa-f6ef-45ea-8bba-60db26b38680",
+      "name": "Port Omecron",
+      "parent": "cinder",
+      "kind": "station",
+      "radius": 0,
+      "a": 3629,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-f9c36123-6bb5-44d1-8ab5-ca6cbf592567",
+      "name": "Ferrum I",
+      "parent": "ferrum",
+      "kind": "moon",
+      "radius": 0,
+      "a": 22567,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-592bb870-9e32-4130-9399-488b1268361e",
+      "name": "Ferrum II",
+      "parent": "ferrum",
+      "kind": "moon",
+      "radius": 0,
+      "a": 29968,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-79e4fd3b-8416-44a6-a477-a6e5bb1a1e14",
+      "name": "Ferrum III",
+      "parent": "ferrum",
+      "kind": "moon",
+      "radius": 0,
+      "a": 39544,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    },
+    {
+      "id": "body-c03945d3-6ec1-44b6-aad1-e1722b08c878",
+      "name": "Froicum Station",
+      "parent": "ferrum",
+      "kind": "station",
+      "radius": 0,
+      "a": 5224,
+      "e": 0,
+      "phase": 45,
+      "peri": 0
+    }
+  ],
+  "marks": []
+}

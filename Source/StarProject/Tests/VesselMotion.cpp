@@ -57,6 +57,12 @@ bool FVesselMotion::RunTest(const FString&)
         TEXT("straight cruise"),TEXT("cruise turn"),TEXT("turn after releasing Shift")};
     for(int Leg=0;Leg<UE_ARRAY_COUNT(Legs);++Leg)
     {
+        if(Leg==5)
+        {
+            // The short frames above catch the boost ramp. Keep W+Shift held long enough
+            // to exercise the same turn at terminal cruise as well.
+            After(5.8f,[]{});
+        }
         auto Error=MakeShared<double>(0.);
         auto SightError=MakeShared<double>(0.);
         auto RotationError=MakeShared<double>(0.);

@@ -8,6 +8,15 @@
 struct FSurveyFlightFixture
 {
     static void AtSeat(ASurveyPawn* Pilot) { Pilot->EnterCabin(SurveyVessel::AisleEye); }
+    static FVector Velocity(const ASurveyPawn& Pilot) { return Pilot.HullVelocity; }
+    static double RollRate(const ASurveyPawn& Pilot) { return Pilot.RollRate; }
+
+    static FVector StartUncrewedCoast(ASurveyPawn* Pilot)
+    {
+        Pilot->Ship->AddActorWorldOffset(Pilot->ShipPosition().GetSafeNormal() * 3000.);
+        Pilot->HullVelocity = Pilot->Ship->GetActorForwardVector() * 3000.;
+        return Pilot->ShipPosition();
+    }
 
     static void When(UWorld* World,TFunction<bool()> Reached,TFunction<void()> Inspect,float Timeout=5.f)
     {

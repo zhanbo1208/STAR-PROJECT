@@ -1,0 +1,39 @@
+// Tool marks stay in each rigid part's frame, including the fairing and folding wings.
+float3 dx = ddx(LocalCM), dy = ddy(LocalCM);
+float3 normal = cross(dx, dy);
+float3 weight = pow(abs(normal) / max(length(normal), 1.e-8), 8.);
+weight /= max(dot(weight, 1.), 1.e-6);
+float4 alongX = Texture2DSample(Tooling, ToolingSampler, LocalCM.yz / float2(224.,178.) + float2(.13,.51));
+float4 alongY = Texture2DSample(Tooling, ToolingSampler, LocalCM.xz / float2(224.,178.) + float2(.42,.23));
+float4 alongZ = Texture2DSample(Tooling, ToolingSampler, LocalCM.xy / float2(224.,178.) + float2(.75,.31));
+float4 detail = alongX*weight.x + alongY*weight.y + alongZ*weight.z;
+float3 grad = weight.x * float3(0.,alongX.r-.5,alongX.g-.5)
+            + weight.y * float3(alongY.r-.5,0.,alongY.g-.5)
+            + weight.z * float3(alongZ.r-.5,alongZ.g-.5,0.);
+float2 ux = ddx(AtlasUV), uy = ddy(AtlasUV);
+float signUV = sign(ux.x*uy.y-ux.y*uy.x);
+float3 tangent = (dx*uy.y-dy*ux.y)*signUV;
+float3 bitangent = (dy*ux.x-dx*uy.x)*signUV;
+tangent /= max(length(tangent),1.e-6);
+bitangent /= max(length(bitangent),1.e-6);
+// The airlock badge and its neighbouring rectified service cover have their own engraving.
+float plated = (AtlasUV.y>=.5 && AtlasUV.x>=.5) ? 0. : 1.;
+// The registered source has fewer independent samples than the finish atlas.
+// As its minor axis becomes magnified, resolve the enamel from the traced paint boundaries.
+float2 cell = floor(AtlasUV * float2(4.,2.));
+float2 sourcePixels = cell.y < 1. ?
+    (cell.x < 2. ? float2(1180.,1420.) : float2(2520.,800.)) :
+    (cell.x < 1. ? float2(2560.,660.) : float2(860.,170.));
+float2 px = ux * float2(4.,2.) * sourcePixels, py = uy * float2(4.,2.) * sourcePixels;
+float major = max(max(length(px),length(py)),1.e-6);
+float density = abs(px.x*py.y-px.y*py.x) / major;
+float closeCoat = plated * max(1.-smoothstep(.20,.95,density),1.-smoothstep(175.,640.,ViewDepth));
+float luma = dot(Paint,float3(.2126,.7152,.0722));
+float3 pigment = clamp(Paint / max(luma,.005),.55,1.52);
+float3 pressed = pow(max(Finish.b,.002),2.2) * lerp(1.,pigment,.84);
+float3 coating = lerp(Paint,pressed,closeCoat*.98);
+float strength = plated*(1.-.35*smoothstep(.21,.66,luma));
+ReliefNormal = normalize(float3(BaseNormal.xy*(1.-.76*closeCoat) + 2.0*strength*float2(dot(grad,tangent),dot(grad,bitangent)),BaseNormal.z));
+Roughness = saturate(lerp(Finish.r,.56,.9*closeCoat) + (detail.a-.53)*strength);
+Metallic = saturate(lerp(Finish.g,.34,.84*closeCoat) + max(.52-detail.a,0.)*.38*strength);
+return max(0., coating*(1.+(detail.b-.5)*1.75*strength));

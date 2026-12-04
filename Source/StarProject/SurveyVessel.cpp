@@ -494,33 +494,37 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
         H.Beam(Alloy,{358,S*116.,-70},{540,S*105.,-70},3.,3.);
         H.Beam(Amber,{348,S*113.,-69},{362,S*112.,-69},3.,2.);
         H.Beam(Composite,{300,S*101.,128},{328,S*113.,92},8.,9.);
-        // Load rails and shoulder bolsters round the back of the flight seat.
-        H.Beam(Alloy,{498,S*27,-65},{484,S*23,15},4.5,6);
-        H.Beam(Rubber,{504,S*23,-38},{495,S*20,17},11,14);
-        H.Beam(Composite,{494,S*23,-41},{482,S*21,14},5,8);
     }
-    H.Plate(Enamel,{{492,-18,-43},{492,18,-43},{481,19,10},{479,13,20},{479,-13,20},{481,-19,10}},{4,0,1});
-    H.ServiceCover({486,0,-16},{0,-1,0},{-.18,0,.984},13,12);
-    H.Beam(Rubber,{493,-17,28},{493,17,28},15,21);
     // Broad headliner ribs end outside the standing route and carry the paired lamp housings.
     for(double X : {137.,314.,415.})
         H.Beam(Composite,{X,-70,143},{X,70,143},6,4);
     H.Plate(Rubber,{{115,-63,147},{409,-68,147},{470,-45,146},{470,45,146},
         {409,68,147},{115,63,147}},{0,0,3});
-    // Pilot's station, with a clear standing aisle behind the seat.
-    H.Beam(Alloy,{540,0,-94},{540,0,-58},17,22);
-    H.Beam(Composite,{508,0,-55},{560,0,-55},55,14);
-    H.Beam(Composite,{507,0,-54},{496,0,23},52,12);
+    auto* Station=NewObject<UStaticMeshComponent>(&Ship,TEXT("PilotStation"));
+    Station->SetupAttachment(Ship.GetRootComponent());
+    Station->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Survey/Vessel/SM_PilotStation")));
+    Station->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Station->SetCollisionResponseToChannel(ECC_GameTraceChannel2,ECR_Block);
+    Station->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Station->SetLightingChannels(false,true,false);
+    Station->RegisterComponent();
     // Three inset instrument screens face the seated pilot. Keep the panel
     // below the horizon so the wraparound windshield stays clear.
-    H.Beam(Composite,{651,-86,16},{651,86,16},26,13);
-    H.Plate(Composite,{{635,-23,14},{635,23,14},{641.5,23,32},{641.5,-23,32}},{4,0,-1});
+    H.bPaintForwardHardware=false;
+    const FTransform Landing=LandingMount();
+    TArray<FVector> Annunciator;
+    for(FVector2D P : {FVector2D(-18,-4),{-16,-6},{16,-6},{18,-4},{18,4},{16,6},{-16,6},{-18,4}})
+        Annunciator.Add(Landing.TransformPosition(FVector(0,P.X,P.Y)));
+    H.Beam(Composite,{654,-29,3},{654,25,3},5,3);
+    H.Plate(Rubber,Annunciator,-3.*Landing.GetUnitAxis(EAxis::X));
     for(int Side : {-1,1})
     {
         const FTransform Mount=InstrumentMount(Side);
         auto Face=[&](double U,double V,double Depth=0.){return Mount.TransformPosition(FVector(Depth,-U,V));};
+        H.Beam(Composite,{649,Side*87.,-13},Face(0,-13,-5),8.,7.);
+        H.Beam(Alloy,{638,Side*83.,-12},Face(Side*21,-18,-4),3.,3.);
         // Chamfered die-cast surround, recessed dark face, side keys and mounting rails.
-        H.Plate(Alloy,{Face(-33,-17),Face(-30,-20),Face(30,-20),Face(33,-17),
+        H.Plate(Rubber,{Face(-33,-17),Face(-30,-20),Face(30,-20),Face(33,-17),
             Face(33,17),Face(30,20),Face(-30,20),Face(-33,17)},-Mount.GetUnitAxis(EAxis::X)*3.5);
         H.Plate(Composite,{Face(-27.5,-16.3,.3),Face(27.5,-16.3,.3),Face(27.5,16.3,.3),Face(-27.5,16.3,.3)},
             -Mount.GetUnitAxis(EAxis::X)*.25);
@@ -539,6 +543,12 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
             H.Beam(Alloy,Face(End*21,-16,-2),Face(End*21,-24,-8),2.8,3.3);
             H.Beam(Composite,Face(End*21,-24,-8),{656,Side*61.,-19},3.2,4.);
         }
+        for(int Switch=0;Switch<4;++Switch)
+        {
+            const double U=-17.+Switch*11.;
+            H.Beam(Composite,Face(U-3,-18.4,1.),Face(U+3,-18.4,1.),1.7,1.2);
+            H.Beam(Switch==3?Amber:Lamp,Face(U-1.7,-18.3,1.7),Face(U+1.7,-18.3,1.7),.48,.45);
+        }
         // Paired lower canopy struts converge on the centre glare shield.
         H.Beam(Alloy,{615,Side*104.,39},{672,Side*66.,22},3.3,3.7);
         H.Beam(Composite,{614,Side*104.,40},{671,Side*66.,23},1.3,1.4);
@@ -549,9 +559,48 @@ void SurveyVessel::Build(AActor& Ship,TArray<TObjectPtr<UProceduralMeshComponent
     const FVector Normal=Scope.GetUnitAxis(EAxis::X);
     H.Ring(Composite,Scope.GetLocation()-Normal*2.4,Normal,9.4,0.,2.4);
     H.Ring(Alloy,Scope.GetLocation(),Normal,9.3,8.1,.45);
-    H.Beam(Composite,{633,0,3},Scope.GetLocation()-Normal*3.,14.,7.);
-    H.Beam(Composite,{499,0,17},{496,0,36},35,11);
+    H.Beam(Composite,{654,16,3},Scope.GetLocation()-Normal*3.,12.,5.);
     H.Install(Ship,TEXT("SurveyVesselHull"),ECC_GameTraceChannel2);
+    // A local console downlight reaches the upholstery and control collars in shadow.
+    auto* TaskLight=NewObject<UPointLightComponent>(&Ship,TEXT("PilotStationDownlight"));
+    TaskLight->SetupAttachment(Ship.GetRootComponent());
+    TaskLight->SetRelativeLocation(FVector(584.,0.,87.));
+    TaskLight->SetIntensityUnits(ELightUnits::Lumens);
+    TaskLight->SetLightingChannels(false,true,false);
+    TaskLight->SetIntensity(62.f);
+    TaskLight->SetLightColor(FLinearColor(1.f,.94f,.86f));
+    TaskLight->SetSourceRadius(11.f);
+    TaskLight->SetAttenuationRadius(150.f);
+    TaskLight->SetSpecularScale(.36f);
+    TaskLight->SetCastShadows(true);
+    TaskLight->RegisterComponent();
+    auto* Fill=NewObject<UPointLightComponent>(&Ship,TEXT("PilotInstrumentBounce"));
+    Fill->SetupAttachment(Ship.GetRootComponent());
+    Fill->SetRelativeLocation(FVector(598.,0.,5.));
+    Fill->SetLightingChannels(false,true,false);
+    Fill->SetIntensityUnits(ELightUnits::Lumens);
+    Fill->SetIntensity(22.f);
+    Fill->SetSourceRadius(15.f);
+    Fill->SetAttenuationRadius(175.f);
+    Fill->SetSpecularScale(.28f);
+    Fill->SetLightColor(FLinearColor(.62f,.76f,1.f));
+    Fill->SetCastShadows(true);
+    Fill->RegisterComponent();
+    for(int Side:{-1,1})
+    {
+        UPointLightComponent* SillLight=NewObject<UPointLightComponent>(&Ship,Side<0?TEXT("PortSeatRailLight"):TEXT("StarboardSeatRailLight"));
+        SillLight->SetupAttachment(Ship.GetRootComponent());
+        SillLight->SetRelativeLocation(FVector(467.,Side*48.,59.));
+        SillLight->SetLightingChannels(false,true,false);
+        SillLight->SetIntensityUnits(ELightUnits::Lumens);
+        SillLight->SetIntensity(25.f);
+        SillLight->SetLightColor(FLinearColor(.90f,.94f,1.f));
+        SillLight->SetSourceRadius(8.f);
+        SillLight->SetAttenuationRadius(110.f);
+        SillLight->SetSpecularScale(.23f);
+        SillLight->SetCastShadows(true);
+        SillLight->RegisterComponent();
+    }
     auto* Light=NewObject<UPointLightComponent>(&Ship,TEXT("CabinReadingLight"));
     Light->SetupAttachment(Ship.GetRootComponent());
     Light->SetRelativeLocation(FVector(363,0,112));

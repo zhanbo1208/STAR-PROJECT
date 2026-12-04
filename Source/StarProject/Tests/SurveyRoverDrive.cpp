@@ -51,6 +51,7 @@ bool FSurveyRoverDrive::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("At least one safe boarding side"), Rover->FindExit(*Pilot, 1., BoardingEye))) return false;
 
     const FVector Origin = Rover->GetActorLocation();
+    const auto CoastStart = MakeShared<FVector>(FVector::ZeroVector);
     const FVector Forward = Rover->GetActorForwardVector();
     auto Key = [PC](const FKey& K, bool Down)
     {
@@ -75,6 +76,7 @@ bool FSurveyRoverDrive::RunTest(const FString& Parameters)
     {
         Key(EKeys::F, false);
         TestTrue(TEXT("Normal interact input enters driver's seat"), Pilot->IsDrivingRover());
+        *CoastStart = FSurveyFlightFixture::StartUncrewedCoast(Pilot);
         TestTrue(TEXT("Pilot is at the authored eye socket"), Pilot->GetActorLocation().Equals(Rover->DriverEye(), 1.));
         Key(EKeys::W, true);
         Key(EKeys::V, true);
@@ -92,6 +94,8 @@ bool FSurveyRoverDrive::RunTest(const FString& Parameters)
     FSurveyFlightFixture::When(World, [=]{ return DistanceDriven() >= 600.; }, [=, this]
     {
         Key(EKeys::W, false);
+        TestTrue(TEXT("Unattended ship keeps coasting while the rover is driven"),
+            FVector::Dist(Pilot->ShipPosition(), *CoastStart) > 5.);
         TestTrue(TEXT("TR-06 drives six metres along the surface"), DistanceDriven() >= 600.);
         AddInfo(FString::Printf(TEXT("Driven %.2f m forward"), DistanceDriven() * .01));
         TestTrue(TEXT("Seat follows moving chassis"), Pilot->GetActorLocation().Equals(Rover->DriverEye(), 1.));
@@ -151,6 +155,7 @@ bool FSurveyRoverDrive::RunTest(const FString& Parameters)
         TestTrue(TEXT("Vehicle approaches and stops at a solid wall"), Travel > 40. && Travel < 170. && Rover->SpeedCmPerSecond() < 25.);
         AddInfo(FString::Printf(TEXT("Travel toward a barrier 1.5 m beyond the nose: %.2f m"), Travel * .01));
         Barrier->Destroy();
+        Pilot->ResetDeveloperPosition();
     });
     return true;
 }

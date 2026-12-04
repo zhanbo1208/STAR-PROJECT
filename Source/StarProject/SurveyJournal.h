@@ -38,6 +38,10 @@ public:
     UPROPERTY() FRotator VesselTilt=FRotator::ZeroRotator;
     UPROPERTY() bool Flying=false;
     UPROPERTY() bool InCabin=false;
+    UPROPERTY() bool ExteriorSuit=false;
+    UPROPERTY() FVector HullVelocity=FVector::ZeroVector;
+    UPROPERTY() FVector SuitDrift=FVector::ZeroVector;
+    UPROPERTY() double RollRate=0.;
     UPROPERTY() bool PortHatchOpen=false;
     UPROPERTY() bool StarboardHatchOpen=false;
     UPROPERTY() float HatchTravel=-1.f;

@@ -4,6 +4,7 @@
 #include "../SurveyOrbitalStation.h"
 #include "../SurveyTerrain.h"
 #include "../SurveyVessel.h"
+#include "SurveyFlightFixture.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -75,23 +76,32 @@ class FDockArrivalRun final : public IAutomationLatentCommand
         const double Pitch=FMath::RadiansToDegrees(FMath::Atan2(LocalDir.Z,LocalDir.Size2D()));
         Axis(EKeys::MouseX,Yaw,.45); Axis(EKeys::MouseY,Pitch,.45);
         double Roll=0.;
+        const double RollRate=FSurveyFlightFixture::RollRate(Pawn);
         if(Level) {
             const FVector Up=Ship.GetActorQuat().UnrotateVector(Station.GetUnitAxis(EAxis::Z));
             Roll=FMath::RadiansToDegrees(FMath::Atan2(Up.Y,Up.Z));
-            if(FMath::Abs(Roll)>FMath::Max(1.45,45.*Dt)) NextKeys.Add(Roll>0.?EKeys::E:EKeys::Q);
+            double FreeRoll=RollRate;
+            const double Residual=Roll-SurveyFlight::Roll(FreeRoll,0,1.);
+            if(FMath::Abs(Residual)>FMath::Max(1.45,45.*Dt)) NextKeys.Add(Residual>0.?EKeys::E:EKeys::Q);
         }
-        return FMath::Abs(Yaw)<.35 && FMath::Abs(Pitch)<.22 && FMath::Abs(Roll)<1.9;
+        return FMath::Abs(Yaw)<.35 && FMath::Abs(Pitch)<.22 && FMath::Abs(Roll)<1.9 && (!Level || FMath::Abs(RollRate)<3.);
     }
     bool Fly(FVector Target,double Tolerance)
     {
         const FVector Delta=World(Target)-Ship.GetActorLocation();
         const double Distance=Delta.Size()*.01;
-        if(Distance<Tolerance) return true;
+        FVector Velocity=FSurveyFlightFixture::Velocity(Pawn);
+        const double Speed=Velocity.Size()*.01;
+        if(Distance<Tolerance) return Tolerance>=1. || Speed<1.;
         Face(Delta);
         if(Ship.GetActorForwardVector().Dot(Delta.GetSafeNormal())>.98) {
+            // Reserve the distance needed to coast down from the current speed
+            // before changing from cruise to normal or precision thrust.
+            const double Limit=Pawn.CruiseLimitMS((Ship.GetActorLocation().Size()-SurveyTerrain::MeanRadius)*.01);
+            const double Stop=SurveyFlight::Thrust(Velocity,FVector::ZeroVector,Limit,false,false,60.).Size()*.01+Speed*Dt;
             NextKeys.Add(EKeys::W);
-            if(Distance>FMath::Max(180.,1300.*Dt)) NextKeys.Add(EKeys::LeftShift);
-            else if(Distance<5.) NextKeys.Add(EKeys::LeftAlt);
+            if(Distance>180.+Stop) NextKeys.Add(EKeys::LeftShift);
+            else if(Distance<5.+Stop) NextKeys.Add(EKeys::LeftAlt);
         }
         return false;
     }

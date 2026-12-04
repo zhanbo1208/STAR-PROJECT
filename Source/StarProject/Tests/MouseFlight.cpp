@@ -3,7 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "SurveyFlightFixture.h"
 #include "Camera/CameraComponent.h"
-#include "Components/TextRenderComponent.h"
+#include "Widgets/Text/STextBlock.h"
 #include "Components/WidgetComponent.h"
 #include "Materials/Material.h"
 #include "Engine/Engine.h"
@@ -24,7 +24,9 @@ public:
 
     bool Update() override
     {
-        const float Dt=Controller->GetWorld()->GetDeltaSeconds();
+        // Keep a slow screenshot or a first-frame shader stall from consuming
+        // the entire drag in a single synthetic mouse sample.
+        const double Dt=FMath::Min3<double>(Controller->GetWorld()->GetDeltaSeconds(), .05, Remaining);
         for(const auto& Axis : {TPair<FKey,double>(EKeys::MouseX,CountsPerSecond.X),
                                 TPair<FKey,double>(EKeys::MouseY,CountsPerSecond.Y)})
             Controller->InputKey(FInputKeyEventArgs::CreateSimulated(Axis.Key,IE_Axis,Axis.Value*Dt,1));
@@ -171,8 +173,10 @@ bool FSurveyMouseFlight::RunTest(const FString&)
         Key(EKeys::F,true);
     });
     After(.2f,[=]{Key(EKeys::F,false);});
-    auto* Display=FindObjectFast<UTextRenderComponent>(Ship,TEXT("LandingScreen"));
+    auto* Display=FindObjectFast<UWidgetComponent>(Ship,TEXT("LandingScreen"));
     if(!TestNotNull(TEXT("Centre cockpit display"),Display)) return false;
+    const auto Label=StaticCastSharedRef<STextBlock>(Display->GetSlateWidget()->GetChildren()->GetChildAt(0));
+    TestTrue(TEXT("Landing messages bypass motion history"),Display->GetMaterial(0)->GetMaterial()->TranslucencyPass==MTP_AfterMotionBlur);
     After(.12f,[=]{*Held=Ship->GetActorQuat();});
     Fly(700,700,.45);
     After(.1f,[=,this]{
@@ -181,13 +185,13 @@ bool FSurveyMouseFlight::RunTest(const FString&)
     });
     After(.35f,[=]{Key(EKeys::SpaceBar,false);Key(EKeys::LeftControl,true);Key(EKeys::LeftAlt,true);});
     After(.35f,[=,this]{
-        TestTrue(TEXT("Approach cue on physical display"),Display->Text.ToString().Contains(TEXT("LANDING")));
+        TestTrue(TEXT("Approach cue on physical display"),Label->GetText().ToString().Contains(TEXT("LANDING")));
         FScreenshotRequest::RequestScreenshot(TEXT("CockpitLanding.png"),false,false);
         Key(EKeys::LeftAlt,false);
     });
     After(.6f,[=,this]{
         Key(EKeys::LeftControl,false);
-        TestTrue(TEXT("Touchdown confirmation on display"),Display->Text.ToString().Contains(TEXT("AIM LOCKED")));
+        TestTrue(TEXT("Touchdown confirmation on display"),Label->GetText().ToString().Contains(TEXT("AIM LOCKED")));
         *Held=Ship->GetActorQuat();
         FScreenshotRequest::RequestScreenshot(TEXT("CockpitTouchdown.png"),false,false);
     });
@@ -220,25 +224,25 @@ bool FSurveyMouseFlight::RunTest(const FString&)
         Key(EKeys::F,true);
     });
     After(.15f,[=]{Key(EKeys::F,false); Key(EKeys::Q,true);});
-    After(.25f,[=,this]{
+    FSurveyFlightFixture::When(World,[=]{return Attitude().Roll< -13.;},[=,this]{
         Key(EKeys::Q,false);
         TestTrue(TEXT("Q banks left at ground contact and does not disembark"),Pilot->IsFlying() && Attitude().Roll< -12.);
-        TestFalse(TEXT("Rolled hull contact leaves aim unlocked"),Display->Text.ToString().Contains(TEXT("LOCKED")));
+        TestFalse(TEXT("Rolled hull contact leaves aim unlocked"),Label->GetText().ToString().Contains(TEXT("LOCKED")));
         *Held=Ship->GetActorQuat();
-    });
+    },.5f);
     Fly(0,700,.55);
     After(.15f,[=,this]{
         TestTrue(TEXT("Mouse pitches a banked ship at ground contact"),Attitude().Pitch>4. && !Held->Equals(Ship->GetActorQuat(),.01));
         Key(EKeys::E,true);
     });
-    After(.65f,[=,this]{
+    FSurveyFlightFixture::When(World,[=]{return Attitude().Roll>13.;},[=,this]{
         Key(EKeys::E,false);
         TestTrue(TEXT("E banks right through level without leaving seat"),Pilot->IsFlying() && Attitude().Roll>12.);
         Key(EKeys::LeftControl,true);
-    });
+    },1.1f);
     After(.5f,[=,this]{
         Key(EKeys::LeftControl,false);
-        TestFalse(TEXT("Pitched and rolled contact is not a touchdown"),Display->Text.ToString().Contains(TEXT("LANDED")));
+        TestFalse(TEXT("Pitched and rolled contact is not a touchdown"),Label->GetText().ToString().Contains(TEXT("LANDED")));
         Pilot->ResetDeveloperPosition(); FSurveyFlightFixture::AtSeat(Pilot); Key(EKeys::F,true);
     });
     After(.15f,[=]{Key(EKeys::F,false);Key(EKeys::SpaceBar,true);});
@@ -248,7 +252,7 @@ bool FSurveyMouseFlight::RunTest(const FString&)
     After(.8f,[=,this]{
         Key(EKeys::LeftControl,false); *Held=Ship->GetActorQuat();
         TestTrue(TEXT("Nose-low contact alone requests gear alignment"),Attitude().Pitch< -8.
-            && Display->Text.ToString().Contains(TEXT("ALIGN GEAR")));
+            && Label->GetText().ToString().Contains(TEXT("ALIGN GEAR")));
         FScreenshotRequest::RequestScreenshot(TEXT("CockpitAlignGear.png"),false,false);
     });
     Fly(0,600,.2);

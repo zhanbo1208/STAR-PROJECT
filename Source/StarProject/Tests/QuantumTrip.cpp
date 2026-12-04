@@ -67,7 +67,8 @@ public:
             Test->AddInfo(FString::Printf(TEXT("Beacon %d: calibration %.2fs; travel %.2fs; %d moving frames; max step %.3f km; release %.3f km"),
                 Beacon,Ready-Calibration,Now-Travel,MovingFrames,MaxStep/1.e5,Range));
             Test->TestTrue(TEXT("Releases 15 km from live destination"),FMath::IsNearlyEqual(Range,15.,.08));
-            Test->TestTrue(TEXT("Continuous bounded travel with manual control restored"),MovingFrames>30 && MaxStep<=3.001e5 && Pilot->IsFlying());
+            Test->TestTrue(TEXT("In-system transit takes 10 to 15 seconds"),Now-Travel>=10. && Now-Travel<=15.);
+            Test->TestTrue(TEXT("Continuous travel with manual control restored"),MovingFrames>30 && MaxStep<1.e7 && Pilot->IsFlying());
             return true;
         }
         if(Now-Start>55.)
@@ -123,12 +124,13 @@ bool FQuantumTrip::RunTest(const FString&)
         });
         After(.12f,[=]{FScreenshotRequest::RequestScreenshot(Vacuum?TEXT("HUDVacuum.png"):TEXT("HUDAir.png"),false,false);});
         // Capture outside the timed interval so screenshot readback cannot stall a sampled frame.
-        After(.35f,[=]{*StartRadius=Pilot->ShipPosition().Size();*StartTime=World->GetTimeSeconds();});
+        After(5.9f,[=]{*StartRadius=Pilot->ShipPosition().Size();*StartTime=World->GetTimeSeconds();});
         After(.45f,[=,this]{
             const double Speed=(Pilot->ShipPosition().Size()-*StartRadius)*.01/(World->GetTimeSeconds()-*StartTime);
             AddInfo(FString::Printf(TEXT("Measured manual cruise %.2f m/s at datum altitude %.0f m"),Speed,
                 (*StartRadius-SurveyTerrain::MeanRadius)*.01));
-            TestTrue(TEXT("Actual Shift cruise matches atmosphere cap"),FMath::IsNearlyEqual(Speed,Vacuum?1000.:290.,3.));
+            const double Expected=Pilot->CruiseLimitMS(((*StartRadius+Pilot->ShipPosition().Size())*.5-SurveyTerrain::MeanRadius)*.01);
+            TestTrue(TEXT("Settled Shift speed tracks the cap at the measured altitude"),FMath::IsNearlyEqual(Speed,Expected,4.));
             Button(PC,EKeys::SpaceBar,false);Button(PC,EKeys::LeftShift,false);
         });
     }

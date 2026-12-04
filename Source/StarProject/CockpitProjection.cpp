@@ -10,7 +10,10 @@
 #include "Fonts/FontMeasure.h"
 #include "Materials/MaterialInterface.h"
 #include "Styling/CoreStyle.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Widgets/SLeafWidget.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -236,7 +239,7 @@ public:
             const FVector Target=P->BeaconPosition(Focus);
             const bool HasFix=Focus!=INDEX_NONE;
             const double Range=HasFix?FVector::Dist(Pos,Target):0.;
-            const double Fraction=Travel?(P->DriveStartDistance-Range)/FMath::Max(1.,P->DriveStartDistance-15.e5):
+            const double Fraction=Travel?SurveyFlight::FQuantumArc::Progress(P->DriveTime/P->DriveRoute.Duration):
                 Focus==P->DriveTarget?P->CalibrationFraction():0.;
             const bool Clear=P->QuantumAltitudeClear(), Aligned=P->BeaconAligned();
             const bool TooClose=HasFix && !P->BeaconInRange(Target);
@@ -436,6 +439,9 @@ public:
         if(Page==EConsolePage::Bearing)
         {
             const FVector2D C(128,128);
+            static const FSlateRoundedBoxBrush Glass(FLinearColor::White,128.f);
+            FSlateDrawElement::MakeBox(Out,Layer,G.ToPaintGeometry(),&Glass,ESlateDrawEffect::None,
+                FLinearColor(.009f,.012f,.022f));
             for(int Ring=1;Ring<=3;++Ring)
             {
                 TArray<FVector2f> Points;
@@ -467,14 +473,15 @@ public:
             return Layer+2;
         }
         const bool bNavigation=Page==EConsolePage::Navigation;
-        Box(0,0,600,350,FLinearColor(.017f,.029f,.05f));
-        Box(0,0,600,53,FLinearColor(.055f,.12f,.19f));
-        Box(0,51,600,3,Blue);
+        Box(0,0,600,350,FLinearColor(.009f,.012f,.022f));
+        Box(0,0,600,51,FLinearColor(.019f,.029f,.049f));
+        Box(0,51,600,1.5,Blue);
         Box(12,15,6,21,Gold);
         Text(29,5,bNavigation?TEXT("NAVIGATION"):TEXT("FLIGHT SYSTEMS"),26,Pale);
         Text(478,14,bNavigation?TEXT("MFD  02"):TEXT("MFD  01"),16,Cyan);
         if(!bNavigation)
         {
+            Line({231,64},{231,247},Blue,1.4);
             const FVector Up=P->ShipPosition().GetSafeNormal();
             const double Pitch=FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(P->Ship->GetActorForwardVector().Dot(Up),-1.,1.)));
             const double Roll=FMath::Atan2(-P->Ship->GetActorRightVector().Dot(Up),P->Ship->GetActorUpVector().Dot(Up));
@@ -515,6 +522,7 @@ public:
             const int Beacon=P->DisplayBeacon();
             const FVector Fix=P->BeaconPosition(Beacon);
             const double Range=FVector::Dist(P->ShipPosition(),Fix);
+            Line({18,99},{579,99},Blue,1.4);
             Text(21,61,P->TargetLabel(Beacon),23,Pale);
             Text(21,110,Fix.IsNearlyZero()?TEXT("SEARCHING"):FString::Printf(TEXT("%.1f km"),Range/1.e5),36,Cyan);
             double Fraction=Beacon==P->DriveTarget?P->CalibrationFraction():0.;
@@ -522,7 +530,7 @@ public:
             if(P->DrivePhase==EQuantumPhase::Travelling)
             {
                 State=TEXT("IN TRANSIT");
-                Fraction=(P->DriveStartDistance-Range)/FMath::Max(1.,P->DriveStartDistance-15.e5);
+                Fraction=SurveyFlight::FQuantumArc::Progress(P->DriveTime/P->DriveRoute.Duration);
             }
             else if(Active)
             {
@@ -571,6 +579,12 @@ void ASurveyPawn::InstallCockpitProjection()
     };
     Install(TEXT("CockpitHologram"),FTransform(FRotator(0,180,0),SurveyVessel::SeatEye+FVector(DepthCm,0,0)),
         {Width,Height},PixelCm,SNew(SCockpitProjection,this));
+    auto Landing=SurveyVessel::LandingMount();
+    Landing.AddToTranslation(Landing.GetUnitAxis(EAxis::X)*.35);
+    Install(TEXT("LandingScreen"),Landing,{480,160},.07,
+        SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [SAssignNew(LandingLabel,STextBlock).Justification(ETextJustify::Center)
+            .Font(FCoreStyle::GetDefaultFontStyle("Bold",32))]);
     for(int Side : {-1,1})
     {
         auto Frame=SurveyVessel::InstrumentMount(Side);

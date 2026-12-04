@@ -6,10 +6,11 @@
 #include "GameFramework/HUD.h"
 #include "SurveyJournal.h"
 #include "QuantumSight.h"
+#include "SurveyFlightDynamics.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
-class UTextRenderComponent;
+class STextBlock;
 enum class EDeckStatus { Offline, Flight, Landing, AlignGear, Landed };
 enum class EQuantumPhase { Idle, Calibrating, Ready, Travelling };
 struct FQuantumBeacon
@@ -120,7 +121,7 @@ private:
     double Pitch = 0; // Free look when walking.
     double MouseBank=0.;
     double JumpSpeed = 0;
-    UPROPERTY() TObjectPtr<UTextRenderComponent> LandingScreen;
+    TSharedPtr<STextBlock> LandingLabel;
     EDeckStatus DeckStatus=EDeckStatus::Offline;
     void RefreshSkidContact(bool RestoreParked=false);
     void SetDeckStatus(EDeckStatus Status);
@@ -129,7 +130,13 @@ private:
     UPROPERTY() TObjectPtr<ASurveyOrbitalStation> OrbitalStation;
     EQuantumPhase DrivePhase=EQuantumPhase::Idle;
     int DriveTarget=INDEX_NONE, LastArrival=INDEX_NONE;
-    double DriveTime=0., HoldB=0., DriveStartDistance=0., FlightSpeedMS=0.;
+    SurveyFlight::FQuantumArc DriveRoute;
+    double DriveTime=0., HoldB=0., FlightSpeedMS=0.;
+    FVector HullVelocity=FVector::ZeroVector, SuitDrift=FVector::ZeroVector;
+    double RollRate=0.;
+    bool bExteriorSuit=false;
+    void CoastVessel(double Dt);
+    void MoveSuit(APlayerController& PC,float Dt,float Dx,float Dy);
     FVector2D MouseCue=FVector2D::ZeroVector;
     double CalibrationTime=0., HoldLaunch=0.;
     bool bLaunchArmed=false;

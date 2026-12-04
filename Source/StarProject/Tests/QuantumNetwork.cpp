@@ -62,6 +62,33 @@ bool FQuantumNetworkTest::RunTest(const FString&)
         for(int I=0;I<11;++I) P->TickQuantum(true,false,0,.1f);
         P->TickQuantum(false,false,0,.1f);
     };
+    int PairCount=0, Curves=0;
+    double Shortest=DBL_MAX,Longest=0.,WorstKink=0.,MinimumGround=DBL_MAX;
+    for(const auto& Origin:P->QuantumBeacons)
+        for(const auto& Destination:P->QuantumBeacons)
+        {
+            if(Origin.Id==Destination.Id) continue;
+            const FVector Start=Origin.Position+Origin.Position.GetSafeNormal()*40.e5;
+            const FVector Target=P->BeaconPosition(Destination.Id);
+            if(FVector::Dist(Start,Target)<P->QuantumMinRangeKm*1.e5) continue;
+            const auto Route=SurveyFlight::FQuantumArc::Plan(Start,Target,SurveyTerrain::MeanRadius,15.e5);
+            ++PairCount;Curves+=Route.Angle>0.;
+            Shortest=FMath::Min(Shortest,Route.Duration);Longest=FMath::Max(Longest,Route.Duration);
+            TestTrue(TEXT("Route ends on the destination release sphere"),FMath::IsNearlyEqual(FVector::Dist(Route.End,Target),15.e5,.01));
+            FVector Last=Route.Direction(0.);
+            for(int I=0;I<=240;++I)
+            {
+                const double U=SurveyFlight::FQuantumArc::Progress(double(I)/240.);
+                const FVector Point=Route.Position(U),Direction=Route.Direction(U);
+                MinimumGround=FMath::Min(MinimumGround,Point.Size()-SurveyTerrain::GroundRadius(Point));
+                WorstKink=FMath::Max(WorstKink,FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Last.Dot(Direction),-1.,1.))));
+                Last=Direction;
+            }
+        }
+    AddInfo(FString::Printf(TEXT("%d facility pairs (%d curved), %.2f to %.2f s, largest sampled tangent change %.3f deg, minimum AGL %.2f km"),
+        PairCount,Curves,Shortest,Longest,WorstKink,MinimumGround/1.e5));
+    TestTrue(TEXT("Every eligible facility pair stays clear and within the travel window"),
+        PairCount>0 && Curves>0 && Shortest>=10. && Longest<=15. && MinimumGround>160. && WorstKink<4.);
     auto Completed=MakeShared<int>(0);
     // Each run advances the same drive, input gates, collision sweeps and arrival
     // code as the pawn tick. Fixed input intervals avoid a 20-minute real-time wait.
@@ -91,8 +118,14 @@ bool FQuantumNetworkTest::RunTest(const FString&)
                 P->TickQuantum(false,false,0,.1f);
                 for(int I=0;I<11;++I) P->TickQuantum(false,true,0,.1f);
                 TestTrue(B.Label+TEXT(" / launch"),P->QuantumPhase()==EQuantumPhase::Travelling && P->DriveTarget==B.Id);
+                double Transit=P->DriveTime;
                 for(int I=0;I<300 && P->QuantumPhase()==EQuantumPhase::Travelling;++I)
-                    P->TickQuantum(false,false,0,.1f);
+                {
+                    const float Step=I%2 ? .16f : .04f;
+                    Transit+=Step;
+                    P->TickQuantum(false,false,0,Step);
+                }
+                TestTrue(B.Label+TEXT(" / native drive releases in 10¨C15 seconds"),Transit>=10. && Transit<=15.);
                 const bool Reached=P->QuantumPhase()==EQuantumPhase::Idle && P->LastArrival==B.Id &&
                     FMath::IsNearlyEqual(FVector::Dist(P->ShipPosition(),Fix)*1.e-5,15.,.01) && P->PlottedBeacon()==B.Id;
                 TestTrue(B.Label+TEXT(" / arrived at matching facility"),Reached);

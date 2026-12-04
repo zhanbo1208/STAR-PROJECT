@@ -182,7 +182,12 @@ bool ASurveyPawn::WriteCheckpoint()
     const FQuat Level=FRotationMatrix::MakeFromZX(ShipPosition().GetSafeNormal(),S->ShipForward).ToQuat();
     S->VesselTilt=(Level.Inverse()*Ship->GetActorQuat()).Rotator();
     S->MouseBank=MouseBank;
-    S->Flying=bFlying;S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding || (bFlying ? DeckStatus==EDeckStatus::Landed : SurfaceClearance()<=176.);
+    S->HullVelocity=HullVelocity; S->RollRate=RollRate;
+    S->ExteriorSuit=bExteriorSuit; S->SuitDrift=bExteriorSuit?SuitDrift:FVector::ZeroVector;
+    if(bExteriorSuit) S->CabinYaw=CabinYaw;
+    S->Flying=bFlying;
+    S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding ||
+        (bFlying ? DeckStatus==EDeckStatus::Landed : !bExteriorSuit && SurfaceClearance()<=176.);
     S->PortHatchOpen=bHatchOpen; S->HatchTravel=AccessPose;
     S->WingsExtended=bWingsExtended; S->WingDeployment=WingDeployment;
     S->VesselLanded=DeckStatus==EDeckStatus::Landed;
@@ -268,6 +273,9 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     const FQuat Level=FRotationMatrix::MakeFromZX(ShipUp,Tangent(Best->ShipForward,ShipUp)).ToQuat();
     Ship->SetActorLocationAndRotation(V,Level*Best->VesselTilt.Quaternion());
     if(bFlying) SetActorRotation(Ship->GetActorQuat());
+    HullVelocity=Best->HullVelocity; RollRate=Best->RollRate;
+    bExteriorSuit=Best->ExteriorSuit; SuitDrift=Best->SuitDrift;
+    if(bExteriorSuit) CabinYaw=Best->CabinYaw;
     bInCabin=Best->InCabin;
     if(bInCabin){
         EnterCabin(Best->CabinEye);CabinYaw=Best->CabinYaw;Pitch=Best->Pitch;
