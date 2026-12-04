@@ -102,15 +102,23 @@ void ASurveyPort::BuildTransitArchitecture()
             if(Span<UE_SMALL_NUMBER)continue;
             PlaceRail(Path[I-1],Path[I]);
             const double A=FMath::Max(Start,Chain),B=FMath::Min(Length-End,Chain+Span);
-            const int Bays=FMath::CeilToInt((B-A)/12.);
-            for(int J=0;J<Bays;++J){
-                const double BayLength=(B-A)/Bays;
-                const double Mid=A+(J+.5)*BayLength;
-                // Between the two station approaches, expose the existing continuous curtain glass.
-                const int Layer=FMath::Min(Mid-Start,Length-End-Mid)<125.?IrisPortal:Observation;
-                const FVector P=Path[I-1]+D*((Mid-Chain)/Span);
-                Parts[Layer].Emplace(D.Rotation(),P*100.,FVector(BayLength/12.,Radius/5.,Radius/5.));
-            }
+            // Split at the two station limits before subdividing into modules. A shield on a
+            // curved or graded alignment must end at 125 m measured along that alignment.
+            const double Approach=FMath::Min(125.,(Length-Start-End)*.5);
+            auto PlaceBays=[&](double First,double Last,int Layer){
+                const double Run=Last-First;
+                if(Run<=UE_SMALL_NUMBER)return;
+                const int Count=FMath::CeilToInt(Run/12.);
+                const double BayLength=Run/Count;
+                for(int J=0;J<Count;++J){
+                    const double Mid=First+(J+.5)*BayLength;
+                    const FVector P=Path[I-1]+D*((Mid-Chain)/Span);
+                    Parts[Layer].Emplace(D.Rotation(),P*100.,FVector(BayLength/12.,Radius/5.,Radius/5.));
+                }
+            };
+            PlaceBays(A,FMath::Min(B,Start+Approach),IrisPortal);
+            PlaceBays(FMath::Max(A,Start+Approach),FMath::Min(B,Length-End-Approach),Observation);
+            PlaceBays(FMath::Max(A,Length-End-Approach),B,IrisPortal);
             Chain+=Span;
         }
     };

@@ -127,7 +127,7 @@ bool FCityFinishWalk::RunTest(const FString&)
             }
             AddError(FString::Printf(TEXT("Missing component %s"),Component));
         };
-        Binding(Port,TEXT("MetroDeck"),1,TEXT("M_ArcadePaving"));
+        Binding(Port,TEXT("MetroDeck"),1,TEXT("MI_CivicDeck"));
         Binding(Port,TEXT("ContinuousGlazing"),1,TEXT("M_ArcadeGlass"));
         Binding(Port,TEXT("Steel"),0,TEXT("M_Steel"));
         Binding(Port,TEXT("Ceramic"),0,TEXT("M_PolarCeramic"));

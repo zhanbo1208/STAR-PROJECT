@@ -6,6 +6,17 @@
 class UHierarchicalInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
+class USpotLightComponent;
+
+USTRUCT()
+struct FCivicLamp
+{
+    GENERATED_BODY()
+    UPROPERTY() FVector Local=FVector::ZeroVector; // optical centre, metres in the port frame
+    UPROPERTY() float Floor=0.f;
+    UPROPERTY() bool Home=false;
+    UPROPERTY() bool Warm=false;
+};
 
 USTRUCT()
 struct FInteriorStop
@@ -61,6 +72,7 @@ public:
     bool IsMoving() const { return Progress<1.; }
     bool CityBound() const { return bCityBound; }
 private:
+    friend class FCivicInteriorFinishes;
     struct FDoorPair {
         UStaticMeshComponent* Leaves[2]{};
         void Open(double Fraction) const;
@@ -92,6 +104,14 @@ private:
     UFUNCTION(BlueprintCallable,CallInEditor,Category="Meridian")
     void BuildDistricts();
     void BuildInteriors();
+    void IndexCivicLights();
+    void RefreshCivicLights();
+    UPROPERTY() TArray<FCivicLamp> CivicLamps;
+    UPROPERTY() double CivicEnvelopeArea=0.; // developed square metres
+    UPROPERTY() double CivicPanelArea=0.;
+    UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> CivicLightPool;
+    TMap<FIntVector,TArray<int32>> CivicLightCells;
+    TArray<int32> ActiveCivicLamps;
     static bool InteriorParcel(double East,double North);
     static double MetroRoofLimit(double East,double North);
     void LabelInteriorStops();

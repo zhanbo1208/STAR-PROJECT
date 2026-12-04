@@ -160,8 +160,10 @@ void ASurveySettlement::BeginPlay()
     if(!bQuarry){
         using namespace MeridianSites;
         SiteMeshes[Glass]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/M_CurtainGlass")));
-        SiteMeshes[Stone]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/M_CastStone")));
-        SiteMeshes[Shell]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/M_ZincCladding")));
+        SiteMeshes[Stone]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/Transit/MI_CivicDeck")));
+        SiteMeshes[Shell]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/Transit/M_Porcelain")));
+        SiteMeshes[Steel]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/Transit/M_Graphite")));
+        SiteMeshes[Luminaire]->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/Transit/M_Diffuser")));
         CivicJoinery::InstallCounter(*this);
     }
     if (bQuarry)
@@ -294,7 +296,9 @@ void ASurveySettlement::OnConstruction(const FTransform& Transform)
             const double X = Sign*7.05;
             Box(Stone, X, 1.60, .10, 3.25, .55, .37);
             Box(Bronze, X, 1.60, .47, 3.5, .73, .09);
-            Box(Glass, Sign*9.85, 1.4, .20, .21, 5.55, 3.93);
+            Box(Stone, Sign*9.85, 1.4, .20, .28, 5.55, .70);
+            Box(Glass, Sign*9.85, 1.4, .90, .21, 5.55, 2.54);
+            Box(Steel, Sign*9.85, 1.4, 3.44, .28, 5.55, .69);
             for (int Slat=0; Slat<8; ++Slat)
                 Box(Bronze, Sign*10.08, -1.35+.75*Slat, .22, .32, .09, 3.87);
         }

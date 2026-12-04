@@ -4,6 +4,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Components/RectLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 
 namespace
 {
@@ -129,6 +130,18 @@ void CivicJoinery::Install(ASurveyPort& Port)
 void CivicJoinery::InstallCounter(ASurveySettlement& Exchange)
 {
     FKit K;
+    auto* Fittings=NewObject<UInstancedStaticMeshComponent>(&Exchange,TEXT("ExchangeTaskCassettes"));
+    Fittings->SetupAttachment(Exchange.GetRootComponent());
+    Fittings->SetMobility(EComponentMobility::Static);
+    Fittings->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Survey/Port/Transit/SM_CivicLightCassette")));
+    Fittings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Fittings->SetCanEverAffectNavigation(false);
+    Exchange.AddInstanceComponent(Fittings);
+    for(double X:{-670.,0.,670.}){
+        Fittings->AddInstance(FTransform(FVector(X,-125.,448.)));
+        Luminaire(Exchange,{X,-125.,415.},{0.,.12,-1.},150.f,185.f);
+    }
+    Fittings->RegisterComponent();
     K.Bronze.Bar({-185,141.9,104.75},{185,141.9,104.75},2.1,2.2,.40);
     K.Seal.Bar({-178,142.,92.2},{178,142.,92.2},2.4,1.7,.25);
     // Recessed reader surround and a removable brushed service fascia.

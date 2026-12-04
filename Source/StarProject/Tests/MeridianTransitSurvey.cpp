@@ -39,7 +39,9 @@ bool FMeridianTransitSurvey::RunTest(const FString&)
     }
     const auto* Glazing=CastChecked<UProceduralMeshComponent>(Port->GetDefaultSubobjectByName(TEXT("ContinuousGlazing")));
     TestEqual(TEXT("Continuous track glazing uses the observation glass"),GetNameSafe(Glazing->GetMaterial(0)),FString(TEXT("M_CurtainGlass")));
-    TArray<FVector> GlassBays,ShieldBays;
+    struct FBay {FVector Centre;double Half;bool Shield;};
+    TArray<FBay> Bays;
+    int Checked=0,GlassCount=0;
     for(auto* Batch:TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*>(Port)){
         const FName ModelName=GetFNameSafe(Batch->GetStaticMesh());
         if(Batch->GetInstanceCount()==0)continue;
@@ -52,20 +54,43 @@ bool FMeridianTransitSurvey::RunTest(const FString&)
         for(int I=0;I<Batch->GetInstanceCount();++I){
             FTransform Bay;
             Batch->GetInstanceTransform(I,Bay);
-            (Shield?ShieldBays:GlassBays).Add(Bay.GetLocation()/100.);
+            Bays.Add({Bay.GetLocation()*.01,Bay.GetScale3D().X*6.,Shield});
+            if(!Shield)++GlassCount;
         }
     }
-    TArray<FVector> Ends;
-    auto CheckCover=[&](const TArray<FVector>& Path){
-        Ends.Append({Path[0],Path.Last()});
-        auto HasBay=[](const TArray<FVector>& Bays,FVector P){
-            return Bays.ContainsByPredicate([&](FVector C){return FVector::DistSquared(C,P)<FMath::Square(7.);});
-        };
-        TestTrue(TEXT("Both station approaches have solid shields"),
-            HasBay(ShieldBays,Path[0]+(Path[1]-Path[0]).GetSafeNormal()*70.) &&
-            HasBay(ShieldBays,Path.Last()+(Path.Last(1)-Path.Last()).GetSafeNormal()*70.));
-        for(int Part=1;Part<=3;++Part)
-            TestTrue(TEXT("Open line uses observation bays"),HasBay(GlassBays,Path[(Path.Num()-1)*Part/4]));
+    auto CheckCover=[&](const TArray<FVector>& Path,double Start,double End){
+        double Length=0.;
+        for(int I=1;I<Path.Num();++I)Length+=FVector::Dist(Path[I],Path[I-1]);
+        double Chain=0.,Next=Start;
+        struct FInterval {double First,Last;bool Shield;};
+        TArray<FInterval> Runs;
+        for(int I=1;I<Path.Num();++I){
+            const FVector D=Path[I]-Path[I-1],Axis=D.GetSafeNormal();
+            for(const FBay& Bay:Bays){
+                const FVector Offset=Bay.Centre-Path[I-1];
+                const double Along=Offset.Dot(Axis);
+                if(Along<=0. || Along>=D.Size() || (Offset-Axis*Along).SizeSquared()>.015*.015)continue;
+                Runs.Add({Chain+Along-Bay.Half,Chain+Along+Bay.Half,Bay.Shield});
+            }
+            Chain+=D.Size();
+        }
+        Runs.Sort([](const FInterval& A,const FInterval& B){return A.First<B.First;});
+        double ShieldLength=0.;
+        for(const FInterval& Run:Runs){
+            const bool CorrectFinish=Run.Shield?
+                (Run.Last<=Start+125.015 || Run.First>=Length-End-125.015):
+                (Run.First>=Start+124.985 && Run.Last<=Length-End-124.985);
+            if(!CorrectFinish || FMath::Abs(Next-Run.First)>.015){
+                AddError(FString::Printf(TEXT("Track cover mismatch at %.3f to %.3f m (previous %.3f, shield %d)"),
+                    Run.First,Run.Last,Next,Run.Shield));
+                return;
+            }
+            if(Run.Shield)ShieldLength+=Run.Last-Run.First;
+            Next=Run.Last;
+        }
+        TestTrue(TEXT("Glazing and shields cover the alignment up to the far throat"),FMath::Abs(Next-Length+End)<.015);
+        TestTrue(TEXT("Exactly 125 m of violet shield adjoins each station throat"),FMath::Abs(ShieldLength-250.)<.015);
+        Checked+=Runs.Num();
     };
     auto Gate=[=](FVector Track,FVector Side){
         FHitResult Hit;
@@ -91,7 +116,7 @@ bool FMeridianTransitSurvey::RunTest(const FString&)
         if(A<0 || B<0){AddError(TEXT("Missing track endpoint"));return false;}
         if(!Port->MetroAt(A))Swap(A,B);
         auto Path=Port->MetroPath(A,B);
-        CheckCover(Path);
+        CheckCover(Port->MetroPath(FMath::Min(A,B),FMath::Max(A,B)),39.,Line==0?45.:36.);
         Sill(Path[0],FVector::ForwardVector);
         Sill(Path.Last(),FVector::ForwardVector);
         TestFalse(TEXT("Only the occupied station unlocks"),Gate(Path[0],FVector::ForwardVector));
@@ -110,14 +135,10 @@ bool FMeridianTransitSurvey::RunTest(const FString&)
     const FVector Airport=Port->RailPoint(0),Civic=Port->RailPoint(Port->Spans);
     TArray<FVector> ExpressPath;
     for(int I=0;I<=Port->Spans;++I)ExpressPath.Add(Port->RailPoint(I));
-    CheckCover(ExpressPath);
-    for(FVector Bay:ShieldBays){
-        // The longest throat is 45 m; beyond the next 125 m every route is glazed.
-        if(!Ends.ContainsByPredicate([&](FVector P){return FVector::DistSquared(Bay,P)<=FMath::Square(170.01);})){
-            AddError(FString::Printf(TEXT("Opaque shield in open line at %s"),*Bay.ToString()));
-            break;
-        }
-    }
+    CheckCover(ExpressPath,24.,24.);
+    TestEqual(TEXT("Every installed bay belongs to exactly one of the six verified routes"),Checked,Bays.Num());
+    AddInfo(FString::Printf(TEXT("Track cover: %d observation glass bays, %d violet approach bays, 12 station throats"),
+        GlassCount,Bays.Num()-GlassCount));
     Sill(Airport,FVector::RightVector);
     Sill(Civic,FVector::RightVector);
     TestEqual(TEXT("Airport gate follows the express"),Gate(Airport,FVector::RightVector),Port->CityBound());

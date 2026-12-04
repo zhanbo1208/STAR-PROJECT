@@ -35,8 +35,13 @@ def constant(mat,value,slot,y):
 
 
 materials={}
+civic_only="-civicfixturesonly" in u.SystemLibrary.get_command_line().lower()
 for name,(rgb,metal,rough,glow) in palette.items():
     path=folder+"/M_"+name
+    if civic_only:
+        materials[name]=lib.load_asset(path)
+        assert materials[name],path
+        continue
     mat=lib.load_asset(path) if lib.does_asset_exist(path) else assets.create_asset(
         "M_"+name,folder,u.Material,u.MaterialFactoryNew())
     edit.delete_all_material_expressions(mat)
@@ -108,6 +113,8 @@ float gain=(.89+.09*batch)*(.52+.48*seam)+.09*lip-.37*bolt;
     materials[name]=mat
 
 for file in sorted(source.glob("SM_*.fbx")):
+    if civic_only and not file.stem.startswith("SM_Civic"):
+        continue
     task=u.AssetImportTask()
     task.filename=str(file)
     task.destination_path=folder
@@ -122,9 +129,9 @@ for file in sorted(source.glob("SM_*.fbx")):
     assets.import_asset_tasks([task])
     mesh=lib.load_asset(folder+"/"+file.stem)
     assert mesh,file
-    if file.stem in ("SM_SlidingLeaf","SM_TransitPlatform"):
+    if file.stem in ("SM_SlidingLeaf","SM_TransitPlatform","SM_CivicSeatLight","SM_CivicGalleryRib"):
         count=u.get_editor_subsystem(u.StaticMeshEditorSubsystem).get_convex_collision_count(mesh)
-        assert count >= (1 if file.stem=="SM_SlidingLeaf" else 10),(file,count)
+        assert count >= {"SM_SlidingLeaf":1,"SM_TransitPlatform":10,"SM_CivicSeatLight":4,"SM_CivicGalleryRib":3}[file.stem],(file,count)
         mesh.get_editor_property("body_setup").set_editor_property(
             "collision_trace_flag",u.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
     for i,slot in enumerate(mesh.get_editor_property("static_materials")):
@@ -135,4 +142,20 @@ for file in sorted(source.glob("SM_*.fbx")):
     assert lib.save_loaded_asset(mesh,False)
     bounds=mesh.get_bounds()
     print("TRANSIT_IMPORT",file.stem,bounds.origin,bounds.box_extent)
+# A graphite-blue floor tile at architectural scale. The city slabs are hundreds
+# of metres wide; the existing civic coating provides world-scaled joints on them.
+floor_name="MI_CivicDeck"
+floor=lib.load_asset(folder+"/"+floor_name) if lib.does_asset_exist(folder+"/"+floor_name) else assets.create_asset(
+    floor_name,folder,u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
+parent=lib.load_asset("/Game/Survey/Port/M_PolarCeramic")
+assert parent
+edit.set_material_instance_parent(floor,parent)
+deck_tint=(.050,.074,.095)
+edit.set_material_instance_vector_parameter_value(floor,"Tint",u.LinearColor(*deck_tint,1.))
+for key,value in {"BaseRough":.66,"Metalness":.10,"Variation":.30,"UseWear":.32}.items():
+    edit.set_material_instance_scalar_parameter_value(floor,key,value)
+edit.update_material_instance(floor)
+actual=edit.get_material_instance_vector_parameter_value(floor,"Tint")
+assert max(abs(a-b) for a,b in zip((actual.r,actual.g,actual.b),deck_tint))<.0001,actual
+assert lib.save_loaded_asset(floor,False)
 print("TRANSIT_ASSETS_READY")

@@ -130,6 +130,17 @@ ASurveyPort::ASurveyPort()
     }
     Car=CreateDefaultSubobject<USceneComponent>(TEXT("ExpressCar")); Car->SetupAttachment(RootComponent);
     Car->SetMobility(EComponentMobility::Movable);
+    for(const auto& Layer:CivicJoinery::Layers){
+        auto* Mesh=CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(Layer.Name);
+        Mesh->SetupAttachment(RootComponent);
+        Mesh->SetMobility(EComponentMobility::Static);
+        Mesh->SetCollisionProfileName(Layer.Solid?TEXT("BlockAll"):TEXT("NoCollision"));
+        if(Layer.Solid)Mesh->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Block);
+        if(!Layer.Asset)Mesh->SetStaticMesh(Box.Object);
+        if(Layer.Asset)Mesh->SetCullDistances(11500,16500);
+        Mesh->SetCanEverAffectNavigation(false);
+        DistrictGeometry.Add(Mesh);
+    }
     for(const auto& Layer:MeridianTransit::Layers){
         auto* Mesh=CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(Layer.Name);
         Mesh->SetupAttachment(RootComponent);
@@ -142,8 +153,11 @@ ASurveyPort::ASurveyPort()
 void ASurveyPort::BeginPlay()
 {
     Super::BeginPlay();
-    if(InteriorStops.IsEmpty()) BuildDistricts();
-    GlazedFloor->SetMaterial(1,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Port/M_ArcadePaving")));
+    auto Count=[&](FName Name){return CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Name))->GetInstanceCount();};
+    if(InteriorStops.IsEmpty() || CivicLamps.IsEmpty() || Count("CivicGalleryRibs")==0 ||
+        Count("CivicCassettes")+Count("CivicSeatBays")!=CivicLamps.Num())
+        BuildDistricts();
+    IndexCivicLights();
     CivicJoinery::Install(*this);
     if(CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(TEXT("IrisExpressThroat")))->GetInstanceCount()!=2)
         BuildTransitArchitecture();
@@ -160,7 +174,7 @@ void ASurveyPort::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     AdvanceMetroServices(DeltaSeconds);
     BoardClock+=DeltaSeconds;
-    if(BoardClock>=.25){BoardClock=0.;RefreshPlatformBoards();}
+    if(BoardClock>=.25){BoardClock=0.;RefreshPlatformBoards();RefreshCivicLights();}
     if(IsMoving()){ Progress=FMath::Min(1.,Progress+DeltaSeconds/100.); PositionCar(); }
 }
 void ASurveyPort::PositionCar()
@@ -208,6 +222,12 @@ void ASurveyPort::BuildDistricts()
     DistrictGeometry.SetNum(LayerCount);
     for(int I=0;I<LayerCount;++I)
         DistrictGeometry[I]=CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(PortComponentNames[I]));
+    // Keep hard references on the placed actor. Newly introduced native components
+    // on an older map otherwise lose their instance transforms during cooking.
+    for(const auto& Layer:CivicJoinery::Layers)
+        DistrictGeometry.Add(CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Layer.Name)));
+    for(const auto& Layer:MeridianTransit::Layers)
+        DistrictGeometry.Add(CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Layer.Name)));
     TArray<FTransform> Parts[LayerCount];
     auto Block=[&](ELayer L,double E,double N,double Base,double W,double D,double H,double Yaw=0.){
         Parts[L].Emplace(FRotator(0,Yaw,0),FVector(E,N,Base+H*.5)*100.,FVector(W,D,H));

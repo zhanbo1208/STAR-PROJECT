@@ -1,4 +1,5 @@
 #include "SurveyPort.h"
+#include "CivicJoinery.h"
 #include "SurveyTerrain.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/PointLightComponent.h"
@@ -88,22 +89,32 @@ bool HasShopBay(const TArray<FStreetSection>& Street,int I)
 struct FSkin
 {
     bool bCity=false;
+    bool Detailed=false,TwoSided=false;
     TArray<FVector> V;
     TArray<int32> T;
     TArray<FVector> Normals;
+    TArray<FVector2D> UV;
     void Quad(FVector A,FVector B,FVector C1,FVector D)
     {
         if(bCity){A=CityPoint(A);B=CityPoint(B);C1=CityPoint(C1);D=CityPoint(D);Swap(B,D);}
-        const int I=V.Num();
         const FVector N=((B-A).Cross(C1-A)+(C1-A).Cross(D-A)).GetSafeNormal();
-        for(FVector P:{A,B,C1,D}){V.Add(P*100.);Normals.Add(N);}
-        if((B-A).Cross(C1-A).SizeSquared()>1.e-12)T.Append({I,I+2,I+1});
-        if((C1-A).Cross(D-A).SizeSquared()>1.e-12)T.Append({I,I+3,I+2});
+        const bool First=(B-A).Cross(C1-A).SizeSquared()>1.e-12,Second=(C1-A).Cross(D-A).SizeSquared()>1.e-12;
+        const FVector U=FMath::Abs(N.Z)>.9?FVector::ForwardVector:FVector::UpVector.Cross(N).GetSafeNormal();
+        const FVector W=N.Cross(U).GetSafeNormal();
+        for(int Side=0;Side<=(TwoSided?1:0);++Side){
+            const int I=V.Num();
+            for(FVector P:{A,B,C1,D}){
+                V.Add(P*100.);Normals.Add(Side?-N:N);
+                if(Detailed)UV.Emplace(P.Dot(U),P.Dot(W));
+            }
+            if(First){T.Add(I);T.Add(I+(Side?1:2));T.Add(I+(Side?2:1));}
+            if(Second){T.Add(I);T.Add(I+(Side?2:3));T.Add(I+(Side?3:2));}
+        }
     }
-    void Apply(UProceduralMeshComponent* Mesh,const TCHAR* Material,int Section=0)
+    void Apply(UProceduralMeshComponent* Mesh,const TCHAR* Material,int Section=0,bool Collision=true)
     {
         if(Section==0)Mesh->ClearAllMeshSections();
-        Mesh->CreateMeshSection_LinearColor(Section,V,T,Normals,{}, {},{},true);
+        Mesh->CreateMeshSection_LinearColor(Section,V,T,Normals,UV,{}, {},Collision);
         Mesh->SetMaterial(Section,LoadObject<UMaterialInterface>(nullptr,Material));
     }
 };
@@ -365,22 +376,59 @@ void ASurveyPort::LabelInteriorStops()
 }
 void ASurveyPort::BuildInteriors()
 {
-    InteriorStops.Reset();HousingArea=0.;
+    InteriorStops.Reset();CivicLamps.Reset();HousingArea=0.;CivicEnvelopeArea=CivicPanelArea=0.;
     TMap<FName,TArray<FTransform>> Batches;
-    FSkin Glass,Deck,Canopy,ArcadeFloor;
+    FSkin Glass,Deck,Canopy,ArcadeFloor,Pearl,Fascia,Runner,PassageFloor;
+    Pearl.Detailed=Pearl.TwoSided=Fascia.Detailed=Fascia.TwoSided=true;
+    Runner.Detailed=true;
+    bool Refit=true;
     ArcadeFloor.bCity=true;
     Canopy.bCity=true;
-    auto CityMode=[&](bool Enabled){Glass.bCity=Deck.bCity=Enabled;};
+    auto CityMode=[&](bool Enabled){Glass.bCity=Deck.bCity=Pearl.bCity=Fascia.bCity=Runner.bCity=PassageFloor.bCity=Enabled;};
     auto Position=[&](FVector P){return Glass.bCity?CityPoint(P):P;};
     auto Ground=[&](double X,double Y){return Glass.bCity?PlanGrade(X,Y):Grade(X,Y);};
     CityMode(true);
     auto Box=[&](FName Layer,FVector Center,FVector Size){
+        if(Refit && Layer=="Terrazzo")Layer="CivicDeck";
         if(Glass.bCity)Swap(Size.X,Size.Y);
         Batches.FindOrAdd(Layer).Emplace(FQuat::Identity,Position(Center)*100.,Size);
     };
     auto Girder=[&](FName Layer,FVector A,FVector B,double W,double H){
         A=Position(A);B=Position(B);
         Batches.FindOrAdd(Layer).Emplace((B-A).Rotation(),(A+B)*50.,FVector((B-A).Size(),W,H));
+    };
+    auto Envelope=[&](FSkin& Skin,FVector A,FVector B,FVector C,FVector D){
+        const double Area=((B-A).Cross(C-A).Size()+(C-A).Cross(D-A).Size())*.5;
+        CivicEnvelopeArea+=Area;
+        if(&Skin==&Pearl || &Skin==&Fascia)CivicPanelArea+=Area;
+        Skin.Quad(A,B,C,D);
+    };
+    // Front points out of a seat bay. The ceiling cassette's long axis follows
+    // the same frontage, including where the city drawing exchanges east and north.
+    auto Fixture=[&](FVector Floor,FVector Front,double Mount,bool Seat,bool Home,bool Warm){
+        const FVector Out=(Position(Floor+Front)-Position(Floor)).GetSafeNormal2D();
+        const FQuat Facing=FRotationMatrix::MakeFromYZ(-Out,FVector::UpVector).ToQuat();
+        const FVector Base=Position(Floor);
+        const FVector Anchor=Seat?Base:Base+FVector(0,0,Mount);
+        Batches.FindOrAdd(Seat?"CivicSeatBays":"CivicCassettes").Emplace(Facing,Anchor*100.,FVector::OneVector);
+        FCivicLamp Lamp;
+        Lamp.Local=Seat?Base+Out*.34+FVector(0,0,3.10):Anchor-FVector(0,0,.32);
+        Lamp.Floor=Base.Z;Lamp.Home=Home;Lamp.Warm=Warm;
+        CivicLamps.Add(Lamp);
+    };
+    auto GalleryRib=[&](FVector P,FVector Along){
+        const FVector Axis=(Position(P+Along)-Position(P)).GetSafeNormal2D();
+        Batches.FindOrAdd("CivicGalleryRibs").Emplace(FRotationMatrix::MakeFromYZ(Axis,FVector::UpVector).ToQuat(),
+            Position(P)*100.,FVector::OneVector);
+    };
+    auto Walkway=[&](FVector A,FVector B,double Width,FName Colour){
+        const FVector Side=FVector::UpVector.Cross(B-A).GetSafeNormal()*Width*.5;
+        const FVector Lift(0,0,.018);
+        Runner.Quad(A-Side+Lift,B-Side+Lift,B+Side+Lift,A+Side+Lift);
+        for(int S:{-1,1}){
+            const FVector Edge=Side*S+FVector(0,0,.035);
+            Girder(Colour,A+Edge,B+Edge,.064,.026);
+        }
     };
     auto Stop=[&](FString Name,FName Net,FVector P){
         FInteriorStop S;S.Label=MoveTemp(Name);S.Network=Net;S.Local=Position(P);
@@ -392,11 +440,27 @@ void ASurveyPort::BuildInteriors()
         return I;
     };
     // Wall faces with a centred full-height passage at floor level.
-    auto Wall=[&](FVector A,FVector B,double H,double Door){
+    auto Wall=[&](FVector A,FVector B,double H,double Door,bool Finish=true){
         const FVector Axis=(B-A).GetSafeNormal(),Mid=(A+B)*.5,Up(0,0,1);
         auto Panel=[&](FVector L,FVector R,double Bottom,double Top){
             if((R-L).SizeSquared()<.0001 || Top<=Bottom)return;
-            Glass.Quad(L+Up*Bottom,R+Up*Bottom,R+Up*Top,L+Up*Top);
+            if(!Refit || !Finish){
+                Glass.Quad(L+Up*Bottom,R+Up*Bottom,R+Up*Top,L+Up*Top);
+                return;
+            }
+            // Project the same sill/head grid through door headers. Floor-level and
+            // clerestory windows stay continuous between ceramic and graphite courses.
+            const double Pitch=H/FMath::Max(1,FMath::RoundToInt(H/6.));
+            auto Band=[&](FSkin& Skin,double Low,double High){
+                Low=FMath::Max(Bottom,Low);High=FMath::Min(Top,High);
+                if(High>Low+.00001)Envelope(Skin,L+Up*Low,R+Up*Low,R+Up*High,L+Up*High);
+            };
+            for(int I=FMath::FloorToInt(Bottom/Pitch);I*Pitch<Top-.00001;++I){
+                const double Z=I*Pitch;
+                Band(Pearl,Z,Z+.13*Pitch);Band(Glass,Z+.13*Pitch,Z+.72*Pitch);
+                Band(Fascia,Z+.72*Pitch,Z+.82*Pitch);Band(Glass,Z+.82*Pitch,Z+.91*Pitch);
+                Band(Pearl,Z+.91*Pitch,Z+Pitch);
+            }
         };
         if(Door>0.){
             const FVector Gap=Axis*Door*.5;
@@ -421,8 +485,8 @@ void ASurveyPort::BuildInteriors()
             for(int SX:{-1,1})for(int SY:{-1,1})Bottom=FMath::Min(Bottom,Ground(P.X+SX*W*.5,P.Y+SY*D*.5));
             const double Depth=P.Z-Bottom+2.;
             const FVector Down(0,0,Depth);
-            Wall(P-X-Y-Down,P-X+Y-Down,Depth,0);Wall(P+X-Y-Down,P+X+Y-Down,Depth,0);
-            Wall(P-X-Y-Down,P+X-Y-Down,Depth,0);Wall(P-X+Y-Down,P+X+Y-Down,Depth,0);
+            Wall(P-X-Y-Down,P-X+Y-Down,Depth,0,false);Wall(P+X-Y-Down,P+X+Y-Down,Depth,0,false);
+            Wall(P-X-Y-Down,P+X-Y-Down,Depth,0,false);Wall(P-X+Y-Down,P+X+Y-Down,Depth,0,false);
         }
         if(Glass.bCity && H>=100.){
             // Recessed glazing between alloy spandrels, with open eye-level sight lines.
@@ -464,7 +528,7 @@ void ASurveyPort::BuildInteriors()
             }
         }
     };
-    auto Bridge=[&](FVector A,FVector B,double Width=10.){
+    auto Bridge=[&](FVector A,FVector B,double Width=10.,bool ClearCrown=false){
         const FVector Right=FVector::CrossProduct(FVector::UpVector,B-A).GetSafeNormal()*(Width*.5);
         if(Glass.bCity && Width>=9. && FMath::Abs(A.Z-B.Z)<.01 && FVector::Dist(A,B)>17.){
             const FVector Axis=(B-A).GetSafeNormal(),Up(0,0,1);
@@ -475,6 +539,7 @@ void ASurveyPort::BuildInteriors()
                 return P+Right*FMath::Cos(Angle)+Up*(1.15+4.25*FMath::Sin(Angle));
             };
             ArcadeFloor.Quad(A-Right,B-Right,B+Right,A+Right);
+            Walkway(A,B,3.35,"CivicLine");
             for(int J=0;J<=Bays;++J){
                 const FVector P=FMath::Lerp(A,B,double(J)/Bays);
                 for(int K=0;K<12;++K){
@@ -483,7 +548,9 @@ void ASurveyPort::BuildInteriors()
                     if(K==2 || K==9)Girder("IceLight",L-Up*.12,R-Up*.12,.18,.14);
                     if(J<Bays){
                         const FVector Advance=Axis*(Length/Bays);
-                        Canopy.Quad(L,L+Advance,R+Advance,R);
+                        const bool Liner=ClearCrown?(K==4 || K==7):(K==5 || K==6);
+                        FSkin& Skin=Liner?Fascia:((J%2==0 && (K==3 || K==8))?Pearl:Canopy);
+                        Envelope(Skin,L,L+Advance,R+Advance,R);
                     }
                 }
                 for(int Side:{-1,1}){
@@ -491,7 +558,8 @@ void ASurveyPort::BuildInteriors()
                     Box("Ceramic",Foot+Up*.58,{.4,.4,1.16});
                     if(J<Bays){
                         const FVector End=Foot+Axis*(Length/Bays);
-                        Canopy.Quad(Foot,End,End+Up*1.15,Foot+Up*1.15);
+                        Envelope(Pearl,Foot,End,End+Up*.70,Foot+Up*.70);
+                        Envelope(Canopy,Foot+Up*.70,End+Up*.70,End+Up*1.15,Foot+Up*1.15);
                         Girder("Steel",Foot+Up*.96,End+Up*.96,.12,.13);
                     }
                 }
@@ -512,6 +580,11 @@ void ASurveyPort::BuildInteriors()
                 }
                 if(J<Bays){
                     const FVector Mid=P+Axis*(Length/(2*Bays));
+                    if(ClearCrown){
+                        // The elevated medical cross is visible through the roof on the
+                        // approach from West. Mount its lights on the two shoulders.
+                        Fixture(Mid+Right*(J%2==0?.50:-.50),Right,1.15+4.25*FMath::Sqrt(.75),false,false,false);
+                    }else Fixture(Mid,Right,5.38,false,false,false);
                     // Matte tread cassettes keep the reflected skyline off the walking surface.
                     for(int T=-1;T<=1;++T){
                         const FVector Centre=Mid+Axis*(T*Length/(3.*Bays));
@@ -524,10 +597,24 @@ void ASurveyPort::BuildInteriors()
             return;
         }
         const FVector Cap(0,0,5.);
-        Deck.Quad(A-Right,B-Right,B+Right,A+Right);
-        Glass.Quad(A-Right,B-Right,B-Right+Cap,A-Right+Cap);
-        Glass.Quad(B+Right,A+Right,A+Right+Cap,B+Right+Cap);
-        Glass.Quad(A-Right+Cap,B-Right+Cap,B+Right+Cap,A+Right+Cap);
+        (Refit?PassageFloor:Deck).Quad(A-Right,B-Right,B+Right,A+Right);
+        if(Refit){
+            for(int S:{-1,1}){
+                const FVector L=A+S*Right,R=B+S*Right;
+                Envelope(Pearl,L,R,R+Cap*.16,L+Cap*.16);
+                Envelope(Glass,L+Cap*.16,R+Cap*.16,R+Cap*.85,L+Cap*.85);
+                Envelope(Fascia,L+Cap*.85,R+Cap*.85,R+Cap,L+Cap);
+                Envelope(Glass,L+Cap,R+Cap,B+Right*(S*.28)+Cap,A+Right*(S*.28)+Cap);
+            }
+            Envelope(Fascia,A-Right*.28+Cap,B-Right*.28+Cap,B+Right*.28+Cap,A+Right*.28+Cap);
+            Walkway(A,B,Width*.45,"CivicLine");
+            const int Count=FMath::Max(1,FMath::CeilToInt(FVector::Distance(A,B)/13.));
+            for(int I=0;I<Count;++I)Fixture(FMath::Lerp(A,B,(I+.5)/Count),Right,5.,false,false,false);
+        }else{
+            Glass.Quad(A-Right,B-Right,B-Right+Cap,A-Right+Cap);
+            Glass.Quad(B+Right,A+Right,A+Right+Cap,B+Right+Cap);
+            Glass.Quad(A-Right+Cap,B-Right+Cap,B+Right+Cap,A+Right+Cap);
+        }
         for(int S:{-1,1}){
             Girder("Steel",A+S*Right+Cap,B+S*Right+Cap,.19,.22);
             Girder("IceLight",A+S*Right*.94+FVector(0,0,.035),B+S*Right*.94+FVector(0,0,.035),.10,.06);
@@ -560,11 +647,13 @@ void ASurveyPort::BuildInteriors()
     const double Main=DeckDatum();
     const double LobbyPitch=(G+HubRoof-Main)/9.;
     const FVector Hub(CityStationEast,78.,Main);
+    const FVector East(1,0,0),North(0,1,0);
     // The observation roof supports the beacon above all occupied floors.
     const double HubHeight=G+HubRoof-Main;
     // Lift transfer from the retained lower lobby to the observation and train floors.
     const FVector Low(CityStationEast,78.,City.Z+17.);
     Shell(Low,140.,116.,Main-Low.Z,0,false);
+    for(int S:{-1,1})Fixture(Low+North*(S*12.),-North*S,0.,true,false,false);
     const FVector HX(70,0,0),HY(0,58,0);
     for(int SX:{-1,1})for(int SY:{-1,1}){
         FVector Toe=Low+SX*HX*.88+SY*HY*.88;
@@ -629,6 +718,9 @@ void ASurveyPort::BuildInteriors()
     const double Arrival=City.Z-.30;
     Bridge({CityStationEast,City.Y+72.,Arrival},{CityStationEast,48.,Arrival},10.);
     Shell({CityStationEast,70.,Arrival},32.,44.,13.,4|8,true);
+    Walkway({CityStationEast,48.,Arrival},{CityStationEast,92.,Arrival},4.8,"CivicLine");
+    for(int Side:{-1,1})for(double Y:{57.,77.})
+        Fixture({CityStationEast+Side*10.,Y,Arrival},-East*Side,0.,true,false,false);
     const FVector Map(CityStationEast-7.,84.,Arrival);
     Box("Asphalt",Map+FVector(0,0,2.5),{12.,.22,4.7});
     for(int S:{-1,1})Box("Steel",Map+FVector(S*5.95,-.04,2.5),{.12,.26,4.85});
@@ -647,6 +739,7 @@ void ASurveyPort::BuildInteriors()
     Shell({CityStationEast,117.,Arrival},18.,14.,9.,4,true);
     const double Street=Grade(CityStationEast,117.)+.6;
     Shell({CityStationEast,117.,Street},18.,14.,9.,8,true);
+    for(double Floor:{Arrival,Street})Fixture({CityStationEast-5.,117.,Floor},East,0.,true,false,false);
     Bridge({CityStationEast,124.,Street},{CityStationEast,133.,Grade(CityStationEast,133.)+.05},6.);
     Stop(TEXT("Civic street entrance"),"HubLift",{CityStationEast,117.,Street});
     for(int Side:{-1,1}){
@@ -666,12 +759,26 @@ void ASurveyPort::BuildInteriors()
     Stop(TEXT("Civic station / lobby"),"HubLift",HubGround);
     CityMode(true);
     Stop(TEXT("Trade skywalk"),"HubLift",Hub+FVector(0,0,0));
+    for(int F=0;F<=8;++F){
+        const FVector Level=Hub+FVector::UpVector*(F*LobbyPitch);
+        // The centre remains free for the lift and the transverse rail path. Raised
+        // station-side courts have their own flooring inside the boarding gates.
+        Walkway(Level+FVector(-61.,18.,0),Level+FVector(61.,18.,0),5.2,"CivicLine");
+        for(double X:{-39.,36.})GalleryRib(Level+FVector(X,18.,0),East);
+        if(F==0)Walkway(Level+East*5.,Level+East*69.,5.2,"CivicIris");
+        for(int Side:{-1,1})for(double X:{-50.,-18.,16.,48.}){
+            Fixture(Level+FVector(X,Side*22.,0),-North*Side,0.,true,false,false);
+            Fixture(Level+FVector(X,Side*46.,0),-North*Side,0.,true,false,false);
+        }
+        Fixture(Level+FVector(4.,8.,0),-North,0.,true,false,false);
+    }
     for(int F=1;F<=8;++F){
         double H=F*LobbyPitch;
         Box("Terrazzo",Hub+FVector(0,0,H-.25),{139.7,115.7,.5});
         Stop(FString::Printf(TEXT("Central hub / level %02d"),F+1),"HubLift",Hub+FVector(0,0,H));
     }
     CityMode(false);
+    Refit=false;
     const double AirFloor=Airport.Z-.30;
     const FVector Air(Airport.X,196.,AirFloor);
     Shell(Air,50.,100.,122.,7,true);
@@ -685,6 +792,7 @@ void ASurveyPort::BuildInteriors()
         Bridge(Air+FVector(Side*25.,0,0),Hall-FVector(Side*183.,0,0));
     }
     CityMode(true);
+    Refit=true;
     // West station and its two glass pedestrian links.
     const double WestDeck=Main-24.;
     const FVector West(CityStationEast-1500.,260.,WestDeck);
@@ -696,12 +804,28 @@ void ASurveyPort::BuildInteriors()
         Girder("Enamel",ClinicPath[I-1]+FVector(0,0,.058),ClinicPath[I]+FVector(0,0,.058),.095,.014);
     FVector Shops=West+FVector(0,270.,0),Clinic=West-FVector(0,210.,0);
     Shell(Shops,240.,180.,146.,4|2,true);Shell(Clinic,150.,110.,110.,8,true);
+    Walkway(West+FVector(0,13.,0),West+North*30.,4.4,"CivicLine");
+    Walkway(Shops-North*89.,Shops+North*38.,5.4,"CivicIris");
+    Walkway(Shops+East*4.,Shops+East*119.,5.4,"CivicIris");
+    Walkway(Clinic+North*54.,Clinic-North*43.,4.2,"CivicLine");
+    for(double Y:{-78.,-52.,-29.,-6.})GalleryRib(Shops+North*Y,North);
+    for(double X:{29.,61.,99.})GalleryRib(Shops+East*X,East);
+    for(double Y:{-39.,-14.,15.,41.})GalleryRib(Clinic+North*Y,North);
+    GalleryRib(West-North*23.,North);
+    for(int S:{-1,1}){
+        Fixture(West+FVector(S*22.,18.,0),-North,0.,true,false,false);
+        Fixture(West+FVector(S*14.,-18.,0),North,0.,true,false,false);
+        for(double Y:{-67.,-14.,21.,69.})for(double X:{17.,53.,88.})
+            Fixture(Shops+FVector(S*X,Y,0),-East*S,0.,true,false,false);
+        for(double X:{11.,38.,61.})for(double Y:{-36.,-9.,38.})
+            Fixture(Clinic+FVector(S*X,Y,0),-East*S,0.,true,false,false);
+    }
     for(int Side:{-1,1}){
         Planter(Shops+FVector(Side*31.,-25.,0),6.4,Side);
         Planter(Clinic+FVector(Side*17.,12.,0),3.0,Side);
     }
     Bridge(West+FVector(0,30,0),Shops-FVector(0,90,0));
-    Bridge(West-FVector(0,30,0),Clinic+FVector(0,55,0));
+    Bridge(West-FVector(0,30,0),Clinic+FVector(0,55,0),10.,true);
     // Green portal, repeated guide strips and the illuminated clinical cross align along the same sightline.
     for(FVector Door:{West-FVector(0,30,0),Clinic+FVector(0,55,0)}){
         for(int S:{-1,1}){
@@ -733,18 +857,19 @@ void ASurveyPort::BuildInteriors()
     }
     for(int I=-3;I<=3;++I){
         for(int S:{-1,1}){
-            Box("Enamel",Shops+FVector(I*30.+(I>=0?13.:-13.),S*48.,1.6),{19.,13.,3.2});
-            Box("AmberLight",Shops+FVector(I*30.+(I>=0?13.:-13.),S*41.3,2.8),{16.,.16,.22});
-            Box("Shell",Clinic+FVector(I*16.+(I>=0?6.:-6.),S*26.,.65),{4.,7.,1.3});
+            Box("CivicPearl",Shops+FVector(I*30.+(I>=0?13.:-13.),S*48.,1.6),{19.,13.,3.2});
+            Box("CivicIris",Shops+FVector(I*30.+(I>=0?13.:-13.),S*41.4,2.8),{16.,.16,.16});
+            Box("CivicPearl",Clinic+FVector(I*16.+(I>=0?6.:-6.),S*26.,.65),{4.,7.,1.3});
         }
     }
     for(int I=-3;I<=3;++I)for(int S:{-1,1}){
         const double E=I*30.+(I>=0?13.:-13.);
         Box("Steel",Shops+FVector(E,S*48.,4.25),{21.,14.5,.35});
+        Fixture(Shops+FVector(E,S*42.8,0),North*S,4.075,false,false,true);
         for(int Post:{-1,1})Box("Steel",Shops+FVector(E+Post*9.,S*53.,2.35),{.19,.2,4.6});
         Box("IceLight",Shops+FVector(E,S*40.8,4.22),{19.,.18,.12});
         const double Bed=I*16.+(I>=0?6.:-6.);
-        Box("Enamel",Clinic+FVector(Bed,S*28.7,1.54),{3.3,1.35,.48});
+        Box("CivicSeatPad",Clinic+FVector(Bed,S*28.7,1.54),{3.3,1.35,.48});
         Box("Steel",Clinic+FVector(Bed+2.5,S*26.,1.55),{.16,.22,3.1});
         Box("IceLight",Clinic+FVector(Bed+2.5,S*26.,2.95),{1.,.19,.52});
     }
@@ -759,6 +884,7 @@ void ASurveyPort::BuildInteriors()
     const FVector DX(5.,0,0),DY(0,5.,0);
     Shell(Turn,10.,10.,5.,1|4,true);
     Shell(Elbow,10.,10.,5.,8|2,true);
+    for(FVector P:{Turn,Elbow})Fixture(P,East,5.,false,false,true);
     Bridge(MarketDoor,Turn-DX);Bridge(Turn-DY,Elbow+DY);
     FVector Previous=Elbow;
     for(int Tower=0;Tower<2;++Tower){
@@ -771,6 +897,7 @@ void ASurveyPort::BuildInteriors()
         }
         const FVector Junction(P.X,Elbow.Y,WestDeck);
         Shell(Junction,10.,10.,5.,1|8|(Tower==0?2:0),true);
+        Fixture(Junction,East,5.,false,false,true);
         Bridge(Previous+DX,Junction-DX);
         Bridge(Junction+DY,P-FVector(0,D*.5,0));
         Previous=Junction;
@@ -778,6 +905,10 @@ void ASurveyPort::BuildInteriors()
             const FVector Level=P+FVector(0,0,F*Pitch);
             if(F)Box("Terrazzo",Level-FVector(0,0,.25),{W-.2,D-.2,.5});
             Stop(FString::Printf(TEXT("Residence %c / floor %02d"),Tower?'B':'A',F+1),"Residence",Level);
+            const double Ceiling=F+1==Floors?Pitch:Pitch-.5;
+            Walkway(Level-North*258.,Level+North*258.,5.6,"CivicWarm");
+            for(int J=-8;J<=8;++J)GalleryRib(Level+North*(12.+J*30.),North);
+            for(int J=-12;J<=12;++J)Fixture(Level+North*(J*21.),East,Ceiling,false,true,true);
             for(int S:{-1,1}){
                 Box("Steel",Level+FVector(S*W*.48,0,5.7),{.4,D,.36});
                 for(int N=-5;N<=5;++N)
@@ -787,21 +918,23 @@ void ASurveyPort::BuildInteriors()
                     Box("Ceramic",Foot+FVector(0,0,2.15),{.30,.70,4.3});
                     Girder("Ceramic",Foot+FVector(0,0,4.25),Foot+FVector(-S*1.65,0,5.68),.68,.29);
                 }
-                Box("IceLight",Level+FVector(S*6.1,0,5.63),{.16,503.,.11});
+                Box("CivicWarm",Level+FVector(S*6.1,0,Ceiling-.12),{.13,503.,.095});
                 for(int Bay=-4;Bay<=4;++Bay){
-                    Box("Enamel",Level+FVector(S*47.,Bay*50.,2.4),{70.,.24,4.8});
+                    Box("CivicPearl",Level+FVector(S*47.,Bay*50.,2.4),{70.,.24,4.8});
                     const double N=Bay*50.;
+                    Box("CivicGraphite",Level+FVector(S*47.,N,.47),{69.7,.31,.80});
                     // Recessed entries and transverse privacy partitions form apartment bays.
-                    Box("Steel",Level+FVector(S*12.3,N+2.5,2.55),{.26,5.,5.1});
-                    Box("Steel",Level+FVector(S*12.3,N+15.,2.55),{.26,10.,5.1});
-                    Box("Ceramic",Level+FVector(S*12.3,N+7.5,4.89),{.64,5.7,.45});
-                    Box("IceLight",Level+FVector(S*11.96,N+7.5,4.84),{.08,4.7,.12});
+                    Box("CivicGraphite",Level+FVector(S*12.3,N+2.5,2.55),{.26,5.,5.1});
+                    Box("CivicPearl",Level+FVector(S*12.3,N+15.,2.55),{.26,10.,5.1});
+                    Box("CivicPearl",Level+FVector(S*12.3,N+7.5,4.89),{.64,5.7,.45});
+                    Box("CivicLine",Level+FVector(S*11.96,N+7.5,4.84),{.08,4.7,.12});
                     for(double Offset:{-26.,0.,26.}){
                         const double E=S*(48.+Offset);
-                        Box("Enamel",Level+FVector(E,N+10.,.31),{3.55,2.15,.62});
-                        Box("Shell",Level+FVector(E,N+10.,.72),{3.48,2.10,.20});
+                        Box("CivicGraphite",Level+FVector(E,N+10.,.31),{3.55,2.15,.62});
+                        Box("CivicSeatPad",Level+FVector(E,N+10.,.72),{3.48,2.10,.20});
                         Box("Shell",Level+FVector(E+1.12,N+10.,.89),{.60,1.65,.16});
                         Box("Alloy",Level+FVector(E,N+14.,.47),{3.15,.88,.94});
+                        for(double Depth:{13.,36.})Fixture(Level+FVector(E,N+Depth,0),East,Ceiling,false,true,true);
                     }
                     Box("Bronze",Level+FVector(S*32.,N+5.,1.12),{7.,.78,.20});
                     Box("Enamel",Level+FVector(S*32.,N+5.,.50),{6.8,.66,1.});
@@ -830,7 +963,7 @@ void ASurveyPort::BuildInteriors()
         for(int S=0;S<Slices;++S){
             FVector A=Pt(S,0),B=Pt(S+1,0);
             auto Corner=[&](FVector Q){FVector V=Q-P;const double K=R/FMath::Max(FMath::Abs(V.X),FMath::Abs(V.Y));return P+FVector(V.X*K,V.Y*K,9.);};
-            Canopy.Quad(Corner(A),Corner(B),B,A);
+            Envelope(Pearl,Corner(A),Corner(B),B,A);
             for(double Rise:{.35,1.65})
                 Girder("Ceramic",A+FVector(0,0,Rise),B+FVector(0,0,Rise),2.0,.75);
             // Closed structural ring at the foot of the glazing. Each main rib
@@ -856,7 +989,11 @@ void ASurveyPort::BuildInteriors()
                     Girder("Steel",A,Corner(A),.62,.58);
             }
             for(int J=0;J<Bands;++J){
-                Canopy.Quad(Pt(S,J),Pt(S+1,J),Pt(S+1,J+1),Pt(S,J+1));
+                // Alternating solid blade and shadow reveal between ribs. The horizon
+                // belt and the central oculus remain glazed on all three domes.
+                FSkin& Skin=(J>0 && J<Bands-2 && S%8==0)?Pearl:
+                    (J>0 && J<Bands-2 && S%8==7)?Fascia:Canopy;
+                Envelope(Skin,Pt(S,J),Pt(S+1,J),Pt(S+1,J+1),Pt(S,J+1));
                 // Each diagonal spans two latitude bands. Its ends bear on hoop beams.
                 if(J%2==0 && J<10 && S%2==0){
                     const int Hand=(J%4==0)?2:-2;
@@ -874,6 +1011,28 @@ void ASurveyPort::BuildInteriors()
     Bridge(Hub+FVector(70.,0,0),Trade-FVector(210.,0,0));
     const FVector Event1=Trade+FVector(-105.,-405.,0),Event2=Trade+FVector(105.,-405.,0);
     Dome(Event1,91.,118.,8|4);Dome(Event2,96.,124.,8|2);
+    for(int S:{-1,1}){
+        Walkway(Trade+FVector(S*105.,-208.,0),Trade+FVector(S*105.,-33.,0),5.2,"CivicIris");
+        for(double Y:{-177.,-117.,-49.})GalleryRib(Trade+FVector(S*105.,Y,0),North);
+        for(double Y:{-185.,-146.,-105.,-62.,-25.,33.,74.,147.})
+            Fixture(Trade+FVector(S*115.,Y,0),-East*S,0.,true,false,false);
+        for(double X:{-192.,-172.,-110.,-77.,-46.,-16.,20.,60.,101.,151.,190.}){
+            // Leave the cross aisle in front of the geological counter clear.
+            const double BayX=(S>0 && X==-46.)?-59.:X;
+            Fixture(Trade+FVector(BayX,S*12.,0),-North*S,0.,true,false,false);
+        }
+    }
+    Walkway(Trade-East*208.,Trade-East*43.,5.7,"CivicIris");
+    for(FVector P:{Event1,Event2}){
+        Walkway(P+North*88.,P+North*2.,5.4,"CivicIris");
+        for(double Y:{38.,70.})GalleryRib(P+North*Y,North);
+        const FVector Out=P.Equals(Event1)?-North:East;
+        Walkway(P+Out*4.,P+Out*89.,5.4,"CivicLine");
+        // Both the assembly's east exit and the exhibition's south exit use the
+        // central cross aisle. Keep each four-metre bench fully outside its width.
+        for(int S:{-1,1})for(double Y:{-69.,-42.,12.,34.,71.})
+            for(double X:{11.,48.})Fixture(P+FVector(S*X,Y,0),-East*S,0.,true,false,false);
+    }
     Bridge(Trade+FVector(-105.,-210.,0),Event1+FVector(0,91.,0));
     Bridge(Trade+FVector(105.,-210.,0),Event2+FVector(0,96.,0));
     const FVector Lintel=Trade-FVector(236.,0,0);
@@ -926,6 +1085,7 @@ void ASurveyPort::BuildInteriors()
             for(int Side:{-1,1})Box("Bronze",K+FVector(Side*(Width*.5-.3),Depth*.4,2.6),{.35,.35,5.2});
             Box("PorcelainRing",K+FVector(0,0,5.25),{Width*1.42,Depth*1.52,.65});
             Box("Solar",K+FVector(0,Depth*.35,3.1),{Width,.36,2.8});
+            Fixture(K-North*(Depth*.45),North,4.925,false,false,true);
             Box("IceLight",K+FVector(0,Depth*.35-.21,4.35),{Width-.6,.05,.09});
             Box("MarketBeacon",K+FVector(0,-Depth*.5-.55,5.17),{Width,.15,.14});
         }
@@ -969,7 +1129,7 @@ void ASurveyPort::BuildInteriors()
     }
     for(auto P:{Event1,Event2}){
         Box("Terrazzo",P+FVector(47.,26.,.35),{36.,18.,.7});
-        for(int I=0;I<5;++I)for(int S:{-1,1})Box("Enamel",P+FVector(S*16.,-I*4.-6.,.3),{22.,1.,.60});
+        for(int I=0;I<5;++I)for(int S:{-1,1})Box("CivicSeatPad",P+FVector(S*16.,-I*4.-6.,.3),{22.,1.,.60});
         const FVector Out=P.Equals(Event1)?FVector(0,-1,0):FVector(1,0,0);
         FVector A=P+Out*(P.Equals(Event1)?91.:96.),B=A+Out*720.;B.Z=PlanGrade(B.X,B.Y)+.05;
         Girder("Terrazzo",A-FVector(0,0,.15),B-FVector(0,0,.15),10.,.3);
@@ -1015,6 +1175,7 @@ void ASurveyPort::BuildInteriors()
             }
             Girder("Enamel",Door-Forward*5.+FVector(0,0,3.30),Door+Forward*5.+FVector(0,0,3.30),.40,.58);
             Girder("Shell",Door+FVector(0,0,3.58),Back+FVector(0,0,3.58),10.4,.3);
+            Fixture((Door+Back)*.5,-Side*S,3.43,false,false,true);
             Girder("Bronze",Back-Side*S*1.6-Forward*3.+FVector(0,0,.48),Back-Side*S*1.6+Forward*3.+FVector(0,0,.48),1.,.96);
         }
     }
@@ -1037,6 +1198,7 @@ void ASurveyPort::BuildInteriors()
         }
     }
     CityMode(false);
+    Refit=false;
     // Cover all express spans. Station vestibules join the arched route at both ends.
     TArray<FVector> Express;
     for(int I=0;I<=Spans;++I)Express.Add(RailPoint(I)-FVector(0,0,.08));
@@ -1066,6 +1228,7 @@ void ASurveyPort::BuildInteriors()
         Box("Shell",P+FVector(0,3.35,7.30),{48.,20.3,.2});
     }
     CityMode(true);
+    Refit=true;
     // Five district services with a physically traced glazed alignment.
     for(int Line=0;Line<5;++Line){
         bool Westbound=(Line<=2);
@@ -1082,6 +1245,10 @@ void ASurveyPort::BuildInteriors()
             double E=CityStationEast+S*3920.,N=(Line==1 || Line==3)?2050.:-2050.;
             B=FVector(E,N,PlanGrade(E,N)+1.5);
             Shell(B,72.,54.,103.,3,true);
+            Walkway(B+FVector(-32.,15.,0),B+FVector(32.,15.,0),4.4,"CivicLine");
+            for(double X:{-15.,15.})GalleryRib(B+FVector(X,15.,0),East);
+            for(int Side:{-1,1})for(double X:{-24.,0.,24.})
+                Fixture(B+FVector(X,Side*20.,0),-North*Side,0.,true,false,false);
             const FVector Door=B+FVector(S*36.,0,0);
             FVector Landing=Door+FVector(S*26.,0,0);Landing.Z=PlanGrade(Landing.X,Landing.Y)+.05;
             Girder("Terrazzo",Door-FVector(0,0,.14),Landing-FVector(0,0,.14),10.,.28);
@@ -1139,12 +1306,22 @@ void ASurveyPort::BuildInteriors()
         }
         Box("Ceramic",Jamb+FVector(0,0,4.66),{9.46,.74,.20});
     }
+    for(const auto& Spec:CivicJoinery::Layers){
+        auto* Layer=CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Spec.Name));
+        Layer->ClearInstances();
+        if(Spec.Asset)Layer->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Survey/Port/Transit/%s"),Spec.Asset)));
+        if(Spec.Finish)Layer->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Survey/Port/Transit/%s"),Spec.Finish)));
+    }
     for(auto& Pair:Batches){
         auto* Layer=CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Pair.Key));
         Layer->AddInstances(Pair.Value,false,false,false);
     }
     Glass.Apply(Glazing,TEXT("/Game/Survey/Port/M_CurtainGlass"));
     Canopy.Apply(Glazing,TEXT("/Game/Survey/Port/M_ArcadeGlass"),1);
+    Pearl.Apply(Glazing,TEXT("/Game/Survey/Port/Transit/M_Porcelain"),2);
+    Fascia.Apply(Glazing,TEXT("/Game/Survey/Port/Transit/M_Graphite"),3);
     Deck.Apply(GlazedFloor,TEXT("/Game/Survey/Port/M_Terrazzo"));
-    ArcadeFloor.Apply(GlazedFloor,TEXT("/Game/Survey/Port/M_PolarCeramic"),1);
+    ArcadeFloor.Apply(GlazedFloor,TEXT("/Game/Survey/Port/Transit/MI_CivicDeck"),1);
+    Runner.Apply(GlazedFloor,TEXT("/Game/Survey/Port/Transit/M_Graphite"),2,false);
+    PassageFloor.Apply(GlazedFloor,TEXT("/Game/Survey/Port/Transit/MI_CivicDeck"),3);
 }

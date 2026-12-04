@@ -245,7 +245,7 @@ bool FIndoorCity::RunTest(const FString&)
             FVector P=Stop.Local+FVector(Y,X,0);
             FHitResult Hit;
             if(!W->LineTraceSingleByChannel(Hit,World(P+FVector(0,0,.12)),World(P-FVector(0,0,.12)),ECC_GameTraceChannel1) ||
-                Hit.GetComponent()->GetFName()!=FName("Terrazzo") || World(P).Size()<SurveyTerrain::GroundRadius(World(P))){
+                Hit.GetComponent()->GetFName()!=FName("CivicDeck") || World(P).Size()<SurveyTerrain::GroundRadius(World(P))){
                 AddError(FString::Printf(TEXT("Missing indoor floor %s"),*Stop.Label));return false;
             }
         }
