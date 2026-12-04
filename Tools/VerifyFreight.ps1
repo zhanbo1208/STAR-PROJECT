@@ -1,6 +1,6 @@
 param(
     [string]$Delivery=(Join-Path $PSScriptRoot '../Build/MeridianFreightDelivery'),
-    [string[]]$Cases=@('GlobalSurvey','Haul','Restart','MediumHaul','Polar','Performance','FieldExchange','RockLanding','Navigation','HangarArrival')
+    [string[]]$Cases=@('GlobalSurvey','QuantumRoutes','QuantumSight','LegacyLayout','Haul','Restart','MediumHaul','Polar','Performance','FieldExchange','RockLanding','Navigation','HangarArrival')
 )
 $ErrorActionPreference='Stop'
 $game=(Resolve-Path (Join-Path $Delivery 'Windows/StarProject.exe')).Path
@@ -9,9 +9,12 @@ $run=[Guid]::NewGuid().ToString('N').Substring(0,10)
 $profile="Freight$run"
 $matrix=@{
     GlobalSurvey=@('StarProject.Freight.Catalog+StarProject.Freight.GroundSurvey','',2,120)
-    Haul=@('StarProject.Freight.Haul',"-SurveyTestProfile=$profile -FreightFilm",1,180)
+    QuantumRoutes=@('StarProject.Flight.EveryQuantumRoute',"-SurveyTestProfile=${profile}Matrix",1,2700)
+    QuantumSight=@('StarProject.Flight.QuantumBeaconNetwork','',1,390)
+    LegacyLayout=@('StarProject.Freight.LegacyLayout',"-SurveyTestProfile=${profile}Legacy",1,90)
+    Haul=@('StarProject.Freight.Haul',"-SurveyTestProfile=$profile -FreightFilm",1,330)
     Restart=@('StarProject.Freight.Haul',"-SurveyTestProfile=$profile -VerifyFreightRestart",1,60)
-    MediumHaul=@('StarProject.Freight.Haul',"-SurveyTestProfile=${profile}M -MediumHaul",1,180)
+    MediumHaul=@('StarProject.Freight.Haul',"-SurveyTestProfile=${profile}M -MediumHaul",1,330)
     Polar=@('StarProject.Freight.PolarBeacon',"-SurveyTestProfile=${profile}P -FlyPolarFreight",1,360)
     Performance=@('StarProject.Freight.FirstApproach',"-SurveyTestProfile=${profile}T -MeasureFreight",1,190)
     FieldExchange=@('StarProject.Settlement.FieldExchange','',1,90)

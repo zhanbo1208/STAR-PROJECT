@@ -15,6 +15,34 @@
 namespace
 {
 FString CleanName(const FString& S){return S.TrimStartAndEnd().Left(64);}
+
+// Only landed objects inside a shipped facility footprint are moved. Free-flight
+// fixes, field waypoints and objects parked elsewhere keep their geographic fix.
+void RestoreLegacyFreight(const ASurveyFreight& Network,FSurveyFix& Fix,FVector& Forward)
+{
+    struct FOldSite {const TCHAR* Id;double Latitude,Longitude,Heading;};
+    static const FOldSite OldSites[]={
+#include "LegacyFreightLayout.inl"
+    };
+    const FVector Old=Fix.Resolve();
+    for(const auto& Entry:OldSites)
+    {
+        const FVector Up=FRotator(Entry.Latitude,Entry.Longitude,0.).Vector();
+        if(FVector::DistSquared(Up,Fix.Direction)>FMath::Square(230000./SurveyTerrain::MeanRadius))continue;
+        const int Id=Network.ByCode(Entry.Id);
+        if(Id==INDEX_NONE)continue;
+        const auto& Site=Network.Sites()[Id];
+        const FVector East=FVector::UpVector.Cross(Up).GetSafeNormal();
+        const FVector North=Up.Cross(East);
+        const FQuat Frame=FRotationMatrix::MakeFromZX(Up,North.RotateAngleAxis(-Entry.Heading,Up)).ToQuat();
+        const FVector Local=Frame.UnrotateVector(Old-Up*SurveyTerrain::GroundRadius(Up))*.01;
+        const FVector2D Extent=Site.HalfExtent();
+        if(FMath::Abs(Local.X)>Extent.X || FMath::Abs(Local.Y)>Extent.Y)continue;
+        Fix=FSurveyFix::At(Site.At(Local.X,Local.Y,Fix.Height*.01));
+        Forward=Site.Frame.TransformVectorNoScale(Frame.UnrotateVector(Forward));
+        return;
+    }
+}
 }
 void ASurveyPawn::Report(const FString& Text)
 {
@@ -57,7 +85,7 @@ FString ASurveyPawn::TargetLabel(int I) const
 }
 FVector ASurveyPawn::TargetPosition() const
 {
-    if(Destination==CityBeacon || Destination==StationBeacon) return BeaconPosition(Destination);
+    if(FindQuantumBeacon(Destination) || FreightWaypoint(Destination)) return BeaconPosition(Destination);
     if(Destination>=20 && Marks.IsValidIndex(Destination-20)) return Marks[Destination-20].Fix.Resolve();
     if(Destination==ASurveyOrbitalStation::DatumDestination || Destination==ASurveyOrbitalStation::StationDestination){
         TActorIterator<ASurveyOrbitalStation> Station(GetWorld());
@@ -83,8 +111,9 @@ bool ASurveyPawn::MarkPosition(FString Name,const FVector& Position,const FStrin
     if(Name.IsEmpty() || Position.ContainsNaN() || Position.IsNearlyZero()) return false;
     if(!Source.IsEmpty())
         for(int I=0;I<Marks.Num();++I)
-            if(Marks[I].Source==Source && FVector::DistSquared(Marks[I].Fix.Resolve(),Position)<FMath::Square(300.))
-            {Destination=20+I;Report(TEXT("Existing contact selected"));return true;}
+            if(Marks[I].Source==Source && (Source.StartsWith(TEXT("Freight/")) ||
+                FVector::DistSquared(Marks[I].Fix.Resolve(),Position)<FMath::Square(300.)))
+            {Marks[I].Fix=FSurveyFix::At(Position);Destination=20+I;Report(TEXT("Existing contact selected"));return true;}
     FSurveyMark M; M.Name=Name; M.Fix=FSurveyFix::At(Position); M.Source=Source;
     Destination=20+Marks.Add(M); Report(TEXT("Recorded: ")+Name);
     return true;
@@ -175,6 +204,7 @@ bool ASurveyPawn::WriteCheckpoint()
     auto* S=NewObject<USurveyJournal>();
     const FVector P=TravelTarget!=INDEX_NONE && Port?Port->StopEye(TravelTarget):bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
     S->Version=2;
+    S->FreightLayout=1;
     S->Pilot=FSurveyFix::At(P);S->Vessel=FSurveyFix::At(ShipPosition());
     S->ShipForward=ShipLevelHeading();
     S->Forward=bFlying?S->ShipForward:Heading;
@@ -263,14 +293,22 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         }
         return Fix;
     };
-    if(Freight) Freight->Stream(Best->Pilot.Resolve(),Best->Vessel.Resolve());
-    const FVector P=RestoreFix(GetWorld(),MigrateLanded(Best->Pilot,Best->PilotLanded,bFlying),Best->PilotLanded,bFlying);
-    const FVector V=bFlying?P:RestoreFix(GetWorld(),MigrateLanded(Best->Vessel,Best->VesselLanded,true),Best->VesselLanded,true);
+    FSurveyFix PilotFix=MigrateLanded(Best->Pilot,Best->PilotLanded,bFlying);
+    FSurveyFix VesselFix=MigrateLanded(Best->Vessel,Best->VesselLanded,true);
+    FVector PilotForward=Best->Forward,VesselForward=Best->ShipForward;
+    if(Freight && Best->FreightLayout==0)
+    {
+        if(Best->PilotLanded)RestoreLegacyFreight(*Freight,PilotFix,PilotForward);
+        if(Best->VesselLanded)RestoreLegacyFreight(*Freight,VesselFix,VesselForward);
+    }
+    if(Freight) Freight->Stream(PilotFix.Resolve(),VesselFix.Resolve());
+    const FVector P=RestoreFix(GetWorld(),PilotFix,Best->PilotLanded,bFlying);
+    const FVector V=bFlying?P:RestoreFix(GetWorld(),VesselFix,Best->VesselLanded,true);
     const FVector Up=P.GetSafeNormal(),ShipUp=V.GetSafeNormal();
-    Heading=Tangent(Best->Forward,Up); Pitch=FMath::Clamp(Best->Pitch,-85.,85.);
+    Heading=Tangent(PilotForward,Up); Pitch=FMath::Clamp(Best->Pitch,-85.,85.);
     SetActorLocationAndRotation(P,FRotationMatrix::MakeFromZX(Up,Heading).Rotator());
     MouseBank=FMath::Clamp(Best->MouseBank,-12.,12.);
-    const FQuat Level=FRotationMatrix::MakeFromZX(ShipUp,Tangent(Best->ShipForward,ShipUp)).ToQuat();
+    const FQuat Level=FRotationMatrix::MakeFromZX(ShipUp,Tangent(VesselForward,ShipUp)).ToQuat();
     Ship->SetActorLocationAndRotation(V,Level*Best->VesselTilt.Quaternion());
     if(bFlying) SetActorRotation(Ship->GetActorQuat());
     HullVelocity=Best->HullVelocity; RollRate=Best->RollRate;
@@ -288,6 +326,11 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     bWingsExtended=Best->WingsExtended; WingDeployment=FMath::Clamp(Best->WingDeployment,0.f,1.f);
     UpdateVesselMechanisms(0.f);
     Marks=Best->Marks;Destination=Best->Destination;
+    for(auto& Mark:Marks)
+    {
+        if(!Mark.Source.StartsWith(TEXT("Freight/")))continue;
+        if(const int* Id=BeaconIdsBySource.Find(Mark.Source))Mark.Fix=FSurveyFix::At(BeaconPosition(*Id));
+    }
     // Journal entries retain their stable IDs (20+). Remap retired pad IDs spatially.
     if(Port && Best->Version==1 && Destination!=1 && Destination<20){
         const FVector Old=Port->LegacyPadPosition(Destination==0?0:Destination-1);

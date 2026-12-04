@@ -11,6 +11,35 @@ struct FSurveyFlightFixture
     static FVector Velocity(const ASurveyPawn& Pilot) { return Pilot.HullVelocity; }
     static double RollRate(const ASurveyPawn& Pilot) { return Pilot.RollRate; }
 
+    static void ClearParkedHull(ASurveyPawn* Pilot,FVector Goal,FAutomationTestBase* Test)
+    {
+        FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+            [Pilot,Goal,Test,Leg=0,Elapsed=0.]() mutable {
+                const FTransform Hull=Pilot->Ship->GetActorTransform();
+                const FVector Eye=Pilot->GetActorLocation(),Local=Hull.InverseTransformPosition(Eye);
+                const FVector End=Hull.InverseTransformPosition(Goal);
+                // The retractable stairs end on the port side. Walk outside
+                // the skids before joining the centreline on the other side.
+                const double Bow=End.X<0.?-1360.:1360.;
+                const FVector2D Stops[]={{220.,-560.},{Bow,-560.},{Bow,560.}};
+                const FVector2D Stop=Stops[Leg];
+                const FVector Delta=Hull.TransformVectorNoScale(FVector(Stop.X-Local.X,Stop.Y-Local.Y,0.));
+                const bool Reached=Delta.Size()<40.;
+                if(Reached)++Leg;
+                Elapsed+=FMath::Min(Pilot->GetWorld()->GetDeltaSeconds(),.05f);
+                const bool Done=Leg==3 || (Leg==1 && End.Y< -560.) || Elapsed>24.;
+                auto* PC=CastChecked<APlayerController>(Pilot->GetController());
+                auto Hold=[&](FKey Key,bool On){
+                    On=On && !Done && !Reached;
+                    if(PC->IsInputKeyDown(Key)!=On)PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,On?IE_Pressed:IE_Released,On?1.f:0.f));
+                };
+                const double F=Delta.Dot(Pilot->GetActorForwardVector()),R=Delta.Dot(Pilot->GetActorRightVector());
+                Hold(EKeys::W,F>22.);Hold(EKeys::S,F< -22.);Hold(EKeys::D,R>22.);Hold(EKeys::A,R< -22.);
+                if(Elapsed>24.)Test->AddError(TEXT("Could not walk around parked hull from ")+Local.ToString());
+                return Done;
+            }));
+    }
+
     static FVector StartUncrewedCoast(ASurveyPawn* Pilot)
     {
         Pilot->Ship->AddActorWorldOffset(Pilot->ShipPosition().GetSafeNormal() * 3000.);

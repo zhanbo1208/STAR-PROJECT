@@ -94,10 +94,16 @@ class Kit:
         mesh.from_pydata(self.vertices,[],[f for f,_ in self.faces])
         mesh.update()
         uv=mesh.uv_layers.new(name="FreightFinish")
+        detail=mesh.uv_layers.new(name="SurfaceMetres")
         for poly,(_,smooth),coords in zip(mesh.polygons,self.faces,self.uvs):
             poly.use_smooth=smooth
+            normal=poly.normal
+            across=Vector((-normal.y,normal.x,0)).normalized() if abs(normal.z)<.995 else Vector((1,0,0))
+            along=normal.cross(across)
             for loop,pair in zip(poly.loop_indices,coords):
                 uv.data[loop].uv=pair
+                p=mesh.vertices[mesh.loops[loop].vertex_index].co
+                detail.data[loop].uv=(p.dot(across)/2.8,p.dot(along)/2.8)
         obj=bpy.data.objects.new(label,mesh)
         bpy.context.collection.objects.link(obj)
         mesh.materials.append(bpy.data.materials.new("FreightFinish"))
@@ -195,6 +201,33 @@ def cabin(k):
             k.box((x-.11+channel*.20,y+.398,6.44+i*.77),(.13,.035,.062),"Lamp",.006)
     k.beam((-4.43,y+.23,1.65),(-4.43,y+.23,5.85),.09,.09,"Pipe",.015)
     k.plaque(-5.724,2.32,3.20,1.01,.54,"MineID")
+    # The exposed end frame carries two diagonal crash struts and a recessed sill.
+    for side in (-1,1):
+        k.beam((-5.89,side*1.54,1.68),(-5.85,side*2.42,2.58),.25,.22,"Shell")
+        k.beam((-5.83,side*2.43,2.59),(-5.82,side*2.43,4.02),.28,.19,"Frame")
+        k.box((-5.95,side*2.41,3.39),(.08,.22,.70),"Tread")
+        k.box((-5.98,side*2.41,3.66),(.07,.24,.09),"Lamp",.01)
+    # Skirt armour hangs from the pressure bays. Offset cut-outs reveal the
+    # transverse beams, feet and the long return line below the cabin.
+    for side in (-1,1):
+        for i,x in enumerate((-4.20,-1.72,.76,3.24)):
+            z=2.43 if i in (1,2) else 2.14
+            outline=[(x-.83,1.51),(x+.24,1.42),(x+1.02,1.95),
+                     (x+1.02,z+.28),(x-.66,z+.28),(x-.93,z-.08)]
+            k.side_plate(side*3.21,.18,outline,"Shell")
+            k.box((x+.12,side*3.32,z+.13),(1.21,.055,.105),"Clay",.016)
+        for x in (-4.19,.68,3.17):
+            k.beam((x,side*2.66,1.83),(x+.53,side*2.66,.75),.24,.23,"Frame")
+    # Rear exchanger: an asymmetric package with actual fins and two feed elbows.
+    k.hull(4.67,6.24,2.08,2.09,4.26,.34,"Frame",cy=-2.24)
+    for j in range(9):
+        k.box((4.82+j*.152,-3.32,3.15),(.071,.27,1.50),"Pipe",.012)
+    for z in (2.38,3.94):
+        k.beam((5.26,-2.98,z),(6.41,-2.98,z),.18,.18,"Pipe")
+        k.beam((6.41,-2.98,z),(6.41,-1.48,z),.18,.18,"Pipe")
+    k.hull(4.49,6.06,2.38,4.40,5.36,.35,"Clay",cy=1.20)
+    for x in (4.68,5.87):
+        k.hull(x-.065,x+.065,2.50,4.32,5.42,.37,"Frame",cy=1.20)
 
 
 def container(k):
@@ -238,6 +271,21 @@ def service_road(k):
             k.box((0,side*edge,.083),(11.97,.105,.028),"Bone",.005)
     k.box((0,0,.083),(11.97,.126,.028),"Bone",.005)
 
+def ops_pylon(k):
+    # Field-readable station ID panel on a narrow folded, free-standing spine.
+    k.box((.08,0,.14),(1.18,1.86,.28),"Tread",.09)
+    k.box((.10,.64,1.42),(.44,.34,2.57),"Frame",.07)
+    k.box((.08,-.64,1.02),(.38,.28,1.95),"Frame",.06)
+    k.hull(-.22,.27,2.76,1.36,2.94,.19,"Clay")
+    k.box((-.255,0,2.18),(.11,2.56,1.28),"Frame",.045)
+    k.plaque(-.32,0,2.19,2.37,1.09,"Liner")
+    k.box((-.31,0,2.91),(.36,2.72,.12),"Frame",.025)
+    k.plaque(-.494,-.85,2.91,.40,.06,"Lamp")
+    k.side_plate(.73,.28,[(0,2.8),(.37,2.78),(.44,3.76),(.08,4.10),(-.16,3.53)],"Clay")
+    k.box((-.01,.73,3.41),(.44,.39,.31),"Frame",.052)
+    k.plaque(-.239,.73,3.41,.20,.09,"Lamp")
+    k.plaque(-.146,.63,.99,.28,.41,"MineID")
+
 
 def manifold(k):
     k.cylinder(0,0,[(.25,.89),(.55,1.05),(1.25,.90),(1.56,.64)],"Shell",12)
@@ -271,6 +319,38 @@ def deck(k):
             k.box((sx*5.44,sy*3.29,.023),(.15,1.46,.03),"Stripe",.006)
         for i in range(3):
             k.box((sx*11.4,(i-1)*1.32,.018),(2.12,1.22,.026),"Tread",.006)
+    # Chamfered landing target and removable tie-down hatches read from the cockpit.
+    for cx,rx,ry in ((0,3.83,3.09),(-11.4,1.63,2.57),(11.4,1.63,2.57)):
+        c=.62
+        ring=[(-rx+c,-ry),(rx-c,-ry),(rx,-ry+c),(rx,ry-c),
+              (rx-c,ry),(-rx+c,ry),(-rx,ry-c),(-rx,-ry+c)]
+        for a,b in zip(ring,ring[1:]+ring[:1]):
+            k.beam((cx+a[0],a[1],.039),(cx+b[0],b[1],.039),.082,.031,"Handling",.008)
+    for side in (-1,1):
+        for x in (-10.8,0.,10.8):
+            k.box((x,side*12.67,.042),(4.63,.49,.066),"Frame",.03)
+            k.box((x,side*12.67,.082),(3.66,.31,.047),"Grille",.01)
+            for dx in (-1.86,1.86):
+                k.box((x+dx,side*12.67,.111),(.24,.19,.033),"Lamp",.006)
+        # Tapered docking flanges form the stepped silhouette of the dark pad.
+        for x in (-8.5,5.8):
+            end=side*14.33
+            k.box((x,side*13.56,-.021),(3.5,1.14,.11),"Frame",.06)
+            k.box((x,end,-.040),(2.83,.49,.09),"Deck",.035)
+            for dx in (-.9,.9):
+                k.box((x+dx,side*13.57,.052),(.19,1.11,.065),"Handling",.015)
+
+
+def apron_plates(k):
+    # Twelve-metre handling apron. Narrow joints, bolted drain and replaceable
+    # wheel plates retain their scale across a wide loading court.
+    for i in range(3):
+        for j in range(2):
+            k.box(((i-1)*4,(j-.5)*6,.006),(3.98,5.98,.012),"Liner",.002)
+    for x in (-4.,0.,4.):
+        k.box((x,5.50,.022),(3.64,.36,.025),"Grille",.005)
+    for y in (-2.2,2.2):
+        k.box((-4.93,y,.024),(.62,1.16,.029),"Deck",.004)
 
 
 def shed(k, x0, y, span, depth, eave, ridge, soffit=0.):
@@ -384,6 +464,55 @@ def refinery(k):
             k.box((x+.80,y,7.82),(1.35,.39,.20),"Lamp")
     for y in (-11.4,-4.2,4.2,11.4):
         k.box((-3.64,y,.06),(32.3,.18,.12),"Bone",.014)
+    # Unequal wings frame the two free lanes. A projecting control block,
+    # recessed service shutters and a faded bay number face the approach.
+    k.hull(-19.2,-4.7,15.8,3.02,9.42,.62,"Frame",cy=-26.4)
+    k.box((-19.29,-26.4,6.16),(.22,14.45,4.76),"Shell",.08)
+    for y in (-32.8,-30.2,-23.8,-19.9):
+        k.box((-19.45,y,6.26),(.12,.12,4.31),"Frame",.018)
+    for a,b in [((-1.28,1.43),(.88,1.43)),((.88,1.43),(1.19,1.12)),
+                ((1.19,1.12),(1.19,.36)),((1.19,.36),(-1.12,-.92)),
+                ((-1.12,-.92),(-1.12,-1.39)),((-1.12,-1.39),(1.25,-1.39))]:
+        u,v=Vector(a),Vector(b)
+        direction=(v-u).normalized()
+        edge=Vector((-direction.y,direction.x))*.23
+        first=len(k.vertices)
+        k.vertices.extend([(-19.49,-26.55-p.x,6.30+p.y) for p in (u-edge,v-edge,v+edge,u+edge)])
+        k.face(list(range(first,first+4)),"Clay")
+    for y in (-31.9,-20.65):
+        k.box((-18.7,y,1.67),(1.30,2.31,3.34),"Frame",.13)
+        k.plaque(-19.36,y,1.92,1.72,1.55,"Grille")
+    for side in (-1,1):
+        for dy in (0,.64):
+            yy=side*(34.16+dy)
+            k.beam((-10,yy,2.74),(18.4,yy,2.74),.30,.30,"Pipe")
+            k.beam((18.4,yy,2.74),(18.4,yy,8.38),.30,.30,"Pipe")
+        for xx in (-9.,-1.,7.,15.):
+            k.box((xx,side*34.46,2.48),(.32,1.32,.35),"Frame")
+    # Folded fascia and clerestory separate the two roof silhouettes at distance.
+    for y in range(-18,19,4):
+        k.box((22.25,y,24.67),(.42,3.74,1.31),"Frame",.035)
+        k.plaque(22.02,y,24.73,3.11,.67,"Glass")
+    for x,y,z in ((-12.1,35.5,9.3),(-15.8,-34.2,10.1)):
+        k.beam((x,y,.25),(x,y,z),.22,.24,"Frame")
+        k.beam((x,y,z),(x-1.29,y,z+.62),.24,.25,"Frame")
+        k.box((x-1.22,y,z+.58),(1.21,.43,.18),"Lamp")
+    # Lower refinery annex on the left and a cantilevered security gallery
+    # on the right leave a clear break in the skyline on either side.
+    k.hull(-14.4,9.7,17.2,.12,5.87,.61,"Shell",cy=40.5)
+    k.box((-1.85,40.5,5.92),(26.10,17.84,.42),"Frame",.10)
+    for yy in (35.2,41.1,46.2):
+        k.plaque(-14.45,yy,3.12,3.55,2.28,"Grille")
+        k.box((-14.77,yy,4.48),(1.22,4.29,.24),"Handling")
+    k.hull(-16.8,8.7,15.1,3.08,8.26,.38,"Shell",cy=-40.3)
+    k.box((-4.05,-40.3,8.35),(25.88,15.53,.34),"Frame")
+    for yy in (-35.2,-40.2,-45.3):
+        k.box((-13.8,yy,1.64),(1.72,1.31,3.28),"Frame",.10)
+    for yy in (-46.4,-42.1,-37.8):
+        k.plaque(-16.84,yy,4.25,3.19,.49,"Grille")
+    for xx in (-14.,-5.7,2.6,8.2):
+        k.box((xx,-47.35,8.91),(.10,.10,1.06),"Pipe",.02)
+    k.beam((-14.,-47.35,9.42),(8.2,-47.35,9.42),.10,.10,"Pipe",.02)
 
 
 def build_architecture():
@@ -391,7 +520,8 @@ def build_architecture():
     selected=set(filter(None,os.environ.get("MERIDIAN_FREIGHT_MESHES","").split(",")))
     for label,build in (("FieldCabin",cabin),("ISOBox",container),("Manifold",manifold),
                         ("GrateRun",walk),("BerthPanels",deck),("RefineryGate",refinery),
-                        ("TransferHall",transfer_hall),("ServicePod",service_pod),("ServiceRoad",service_road)):
+                        ("TransferHall",transfer_hall),("ServicePod",service_pod),("ServiceRoad",service_road),
+                        ("ApronPlates",apron_plates),("OpsPylon",ops_pylon)):
         if selected and "SM_"+label not in selected:
             continue
         bpy.ops.wm.read_factory_settings(use_empty=True)

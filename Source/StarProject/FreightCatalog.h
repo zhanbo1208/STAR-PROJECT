@@ -18,6 +18,7 @@ struct FFreightSite
     FVector Pad(int Index=0) const;
     FVector Desk() const;
     TArray<FVector2D> Berths() const;
+    FVector2D BerthHalfExtent() const;
     FVector2D HalfExtent() const;
     double FaceX() const { return Scale==EFreightScale::Medium?82.:48.; }
 };

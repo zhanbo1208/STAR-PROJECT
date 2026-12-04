@@ -85,8 +85,11 @@ private:
     friend class SCockpitProjection;
     friend class SFlightConsole;
     friend class FQuantumNetworkTest;
+    friend class FQuantumRoutesTest;
     TArray<FQuantumBeacon> QuantumBeacons;
+    TMap<FString,int> BeaconIdsBySource;
     void BuildQuantumBeacons();
+    SurveyFlight::FQuantumArc PlanQuantumRoute(FVector Start,FVector Target) const;
     const FQuantumBeacon* FindQuantumBeacon(int Id) const;
     int PlottedBeacon() const;
     int PickQuantumBeacon(int Cycle);

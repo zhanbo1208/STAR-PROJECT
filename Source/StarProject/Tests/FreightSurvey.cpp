@@ -48,7 +48,12 @@ bool FFreightAudit::RunTest(const FString&)
         const int Hub=Network->RegionHub(S.Region);Check(Hub!=INDEX_NONE,TEXT("Dispatch ownership"));
         if(Hub==INDEX_NONE)continue;
         double Nearest=DBL_MAX;
-        for(int J=0;J<Sites.Num();++J)if(I!=J)Nearest=FMath::Min(Nearest,FreightCatalog::DistanceKm(S.Up,Sites[J].Up));
+        for(int J=0;J<Sites.Num();++J)if(I!=J)
+        {
+            const double Spacing=FreightCatalog::DistanceKm(S.Up,Sites[J].Up);
+            Nearest=FMath::Min(Nearest,Spacing);
+            if(S.Hub() && Sites[J].Hub())Check(Spacing>=Config.RegionSpacingKm,TEXT("Regional hub separation"));
+        }
         Check(Nearest>=Config.SeparationKm,TEXT("Minimum separation"));
         Network->Stream(S.Pad(),S.Pad());
         Check(Network->LoadedTier(I)==3,TEXT("Touchdown detail ready"));
@@ -70,10 +75,12 @@ bool FFreightAudit::RunTest(const FString&)
                 const FVector Axis=FVector::VectorPlaneProject(S.Frame.GetUnitAxis(EAxis::Y),Base.GetSafeNormal()).GetSafeNormal();
                 const FVector Spot=Base+Axis*Offset*100.;
                 FHitResult Hit;
-                const bool Found=World->LineTraceSingleByChannel(Hit,Spot+S.Up*220.,Spot-S.Up*30.,ECC_GameTraceChannel1);
+                const bool Found=World->LineTraceSingleByChannel(Hit,Spot+S.Up*320.,Spot-S.Up*30.,ECC_GameTraceChannel1);
                 const auto* Mesh=Cast<UStaticMeshComponent>(Hit.GetComponent());
-                Check(Found && Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetFName()==TEXT("SM_FieldCabin") &&
-                      Hit.ImpactNormal.Dot(S.Up)>.95,TEXT("Personnel ramp tread and threshold support"));
+                const bool Supported=Found && Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetFName()==TEXT("SM_FieldCabin") &&
+                    Hit.ImpactNormal.Dot(S.Up)>.95;
+                if(!Supported)AddError(FString::Printf(TEXT("%s / ramp %.1f m, surface %s, normal %.4f, relative height %.2f cm"),*S.Code,
+                    Offset,*GetNameSafe(Mesh?Mesh->GetStaticMesh():nullptr),Hit.ImpactNormal.Dot(S.Up),(Hit.ImpactPoint-Spot).Dot(S.Up)));
             }
         }
         const auto Pads=S.Berths();
@@ -101,11 +108,62 @@ bool FFreightAudit::RunTest(const FString&)
             4.*S.HalfExtent().X*S.HalfExtent().Y*1.e-6,Nearest,FreightCatalog::DistanceKm(S.Up,Sites[Hub].Up),S.MaxGrade,S.PadGrade,S.ApproachMargin);
     }
     TestEqual(TEXT("Hubs"),Counts[0],Config.Hubs);TestEqual(TEXT("Small mines"),Counts[1],Config.Small);TestEqual(TEXT("Medium mines"),Counts[2],Config.Medium);
+    if(Config.Hubs==6 && Config.Small==120 && Config.Medium==36 && Sites.Num()==162)
+    {
+        double Closest=DBL_MAX,MaxEmpty=0.,LongestHaul=0.,ExcessHaul=0.;
+        int North=0;
+        for(int I=0;I<Sites.Num();++I)
+        {
+            North+=Sites[I].Up.Z>=0.;
+            for(int J=0;J<I;++J)Closest=FMath::Min(Closest,FreightCatalog::DistanceKm(Sites[I].Up,Sites[J].Up));
+            if(!Sites[I].Hub()){
+                const int Hub=Network->RegionHub(Sites[I].Region);
+                if(Hub==INDEX_NONE)continue;
+                double NearestHub=DBL_MAX;
+                for(const auto& Other:Sites)if(Other.Hub())NearestHub=FMath::Min(NearestHub,FreightCatalog::DistanceKm(Sites[I].Up,Other.Up));
+                const double Haul=FreightCatalog::DistanceKm(Sites[I].Up,Sites[Hub].Up);
+                LongestHaul=FMath::Max(LongestHaul,Haul);ExcessHaul=FMath::Max(ExcessHaul,Haul-NearestHub);
+            }
+        }
+        // Sample equal solid angles independently of the generator, including
+        // narrow polar caps, all longitudes and the cube face boundaries.
+        for(int Row=0;Row<90;++Row)for(int Col=0;Col<180;++Col)
+        {
+            const double Z=(Row+.5)/45.-1.,Lon=(Col+.5)*2.*PI/180.;
+            const FVector U(FMath::Sqrt(1.-Z*Z)*FMath::Cos(Lon),FMath::Sqrt(1.-Z*Z)*FMath::Sin(Lon),Z);
+            double Best=-1.;
+            for(const auto& S:Sites)Best=FMath::Max(Best,U.Dot(S.Up));
+            MaxEmpty=FMath::Max(MaxEmpty,SurveyTerrain::MeanRadius*1.e-5*FMath::Acos(FMath::Clamp(Best,-1.,1.)));
+        }
+        TestTrue(TEXT("Default land coverage has no dense cluster or empty hemisphere"),
+            Closest>=250. && MaxEmpty<=355. && North>=73 && North<=89);
+        TestTrue(TEXT("Capacity balancing keeps each mine within a regional service area"),LongestHaul<1750. && ExcessHaul<400.);
+        AddInfo(FString::Printf(TEXT("Longest assigned regional haul %.1f km, greatest excess over nearest hub %.1f km"),LongestHaul,ExcessHaul));
+        AddInfo(FString::Printf(TEXT("16200 equal-area land probes; minimum station spacing %.1f km, largest sampled empty radius %.1f km; hemispheres %d / %d"),
+            Closest,MaxEmpty,North,Sites.Num()-North));
+    }
     Manifest+=TEXT("\n]\n");
     TestTrue(TEXT("Manifest exported"),FFileHelper::SaveStringToFile(Manifest,*(Evidence()/TEXT("stations.json")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     AddInfo(FString::Printf(TEXT("Checked %d footprints, %d live berths, %d skid traces, %d full-hull sweeps; queried %d rock bounds."),Sites.Num(),Berths,4*Berths,Berths,Ground.Rocks.Num()));
     AddInfo(FString::Printf(TEXT("Checked %d personnel ramp tread contacts and %d open pedestrian lanes beneath the signed refinery gateway."),
         4*(Counts[1]+Counts[2]),2*Counts[0]));
+    FFreightSettings Custom;
+    Custom.Hubs=3;Custom.Small=8;Custom.Medium=4;Custom.Seed=2309;
+    const auto Odd=FreightCatalog::Generate(Custom,Ground);
+    TestEqual(TEXT("Non-divisible custom regional quotas"),Odd.Num(),15);
+    for(int Region=0;Region<3;++Region)
+    {
+        int Small=0,Medium=0;
+        for(const auto& Site:Odd)if(Site.Region==Region)
+        {Small+=Site.Scale==EFreightScale::Small;Medium+=Site.Scale==EFreightScale::Medium;}
+        TestTrue(TEXT("Each scale keeps its configured quota"),Small==2+(Region<2) && Medium==1+(Region==0));
+    }
+    ++Custom.Seed;
+    const auto Reseeded=FreightCatalog::Generate(Custom,Ground);
+    TestTrue(TEXT("Seed changes site positions while retaining identities"),Odd.Num()==15 && Reseeded.Num()==15 &&
+        Odd.Last().Code==Reseeded.Last().Code && FreightCatalog::DistanceKm(Odd.Last().Up,Reseeded.Last().Up)>1.);
+    Custom.Hubs=1;Custom.Small=Custom.Medium=0;
+    TestEqual(TEXT("Single freight station with empty district directories"),FreightCatalog::Generate(Custom,Ground).Num(),1);
     Network->Stream(P->GetActorLocation(),P->ShipPosition());
     return true;
 }
@@ -148,7 +206,7 @@ bool FFreightViews::RunTest(const FString&)
                 if(View==3){
                     const bool Medium=S.Scale==EFreightScale::Medium;
                     const double CX=Medium?-15.:-7.,CY=Medium?42.:31.;
-                    Eye=S.Hub()?S.At(2.,42.,2.05):S.At(CX-13.6,CY-18.7,2.05);
+                    Eye=S.Hub()?S.At(-6.,20.,2.05):S.At(CX-13.6,CY-18.7,2.05);
                     Aim=S.Hub()?S.At(0.,97.,12.6):S.At(CX,CY-1.7,3.53);
                 }
                 P->SetActorLocation(Air?S.At(0,0,2.):Eye);N->Stream(P->GetActorLocation(),P->ShipPosition());

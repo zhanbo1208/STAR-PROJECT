@@ -1,12 +1,12 @@
 # Meridian 地表采矿与货运
 
-按 **N** 打开导航簿，右栏显示区域货运目录。选择 **RF-01 · Aster Freight Exchange** 可设置货运站航点并展开该区矿站。每行显示站型、从当前位置量得的球面距离和初始方位。搜索框接受名称或编号。在主泊位侧边的调度台按 **F** 可打开该区清单。短程体验可选择 **R01-D1-S001 · Aster Claim 01**，地表航程约 5.90 公里。**R01-D1-M001 · Aster Works 01** 距调度站约 6.32 公里。
+按 **N** 打开导航簿，右栏显示区域货运目录。选择 **RF-01 · Aster Freight Exchange** 可设置货运站航点并展开该区矿站。每行显示站型、从当前位置量得的球面距离和初始方位。搜索框接受名称或编号。在主泊位侧边的调度台按 **F** 可打开该区清单。在默认布局中，从 RF-01 飞往 **R01-D1-S001 · Aster Claim 01** 的地表航程约 447 公里，飞往 **R01-D1-M001 · Aster Works 01** 约 537 公里。
 
 驾驶舱显示当前航点。长途飞行可以使用现有量子驱动，升至基准面以上 10 公里，长按 **B**，对准航标并完成 6 秒校准，再按住鼠标左键发航。驱动在目标约 15 公里外交还控制。从双列进近灯进入泊位，按 **左 Alt** 进行精细移动。降下并确认驾驶舱显示 **LANDED** 后，按 **F** 起身，在侧门开门并沿舷梯下船。在矿站终端按 **F** 查看矿种和所属货运站，选择 **Return to** 设置返航目标。**F5** 可保存当前航点、飞船与人物位置。
 
 ## 目录与场地
 
-默认种子为 84127。六个区域各有四个矿区，配置为每区 20 座小站、6 座中站和 1 座货运站。地表半径按主工程的 1,500 公里计算。候选点按球冠面积取样，选址检查大圆距离、32 公里都市保护圈、既有任务标志周边、现场岩体包围球、场地采样坡度与入场航线。加载顺序不参与生成。站号中包含区域、矿区、规模和序号。
+默认种子为 84127。半径 1,500 公里的主场景由连续岩质地表组成。系统将 162 个 Fibonacci 等面积球面候选点分配给六个服务区，每区保有 20 座小站、6 座中站和 1 座货运站。矿区按货运站周围方位分组，每座矿站先在所属单元内寻找已记录的岩床。重选使用固定种子与局部球冠面积采样。候选足迹检查大圆间距、32 公里都市保护圈、任务标志、岩体、坡度和各泊位进场净空。
 
 | 站型 | 规划足迹 | 可识别设施 |
 | --- | --- | --- |
@@ -36,19 +36,21 @@
 
 单独重建模型时，可将 `MERIDIAN_FREIGHT_MESHES` 设为以逗号分隔的网格名，供建筑建模与资产导入脚本使用。空值会重建全部网格。
 
-模型源文件在 [ArtSource/Freight](../ArtSource/Freight)，已导入的网格、三级 LOD 和表面材质在 [Content/Survey/Freight](../Content/Survey/Freight)。使用带 Pillow 和 NumPy 的 Python 运行 [材质图集生成脚本](../Tools/FreightFinishAtlas.py)，再用 Blender 运行 [设备建模脚本](../Tools/ModelFreightEquipment.py)。该脚本同时调用[建筑建模脚本](../Tools/ModelFreightArchitecture.py)。最后用完整 UE Editor 运行 [资产导入脚本](../Tools/ImportFreightEquipment.py)。图集中的颜色、切线空间法线和遮蔽／粗糙度／金属度／发光遮罩供 13 种网格共用。
+在 Python 环境执行 [图集烘焙脚本](../Tools/FreightFinishAtlas.py)，用 Blender 后台运行 [设备与建筑建模脚本](../Tools/ModelFreightEquipment.py)，再用完整 UE Editor 运行 [资产导入脚本](../Tools/ImportFreightEquipment.py)。十五种建筑、设备与场地板件共用颜色、法线和遮罩图集。第二套 UV 以 2.8 米为周期叠加细节，门槛、换装区和运输轮迹有各自的粗糙度与露底磨损。
 
-用 Blender 后台运行 [资产库脚本](../Tools/FreightBlenderLibrary.py)，在 `--` 后传入输出的 `.blend` 路径，即可把 13 个模型和三张贴图打入同一份可编辑文件。
+用 Blender 后台运行 [资产库脚本](../Tools/FreightBlenderLibrary.py)，在 `--` 后传入输出的 `.blend` 路径，可将 15 个模型和四张贴图打包为可编辑文件。
 
 从仓库根目录运行以下 PowerShell 命令。验收驱动使用独立测试存档。显存采样通过 DirectX 的本地显存段获取游戏进程用量。安装 nvidia-smi 的机器还会记录整卡用量。
 
 ```powershell
-.\PackageWindows.ps1 -EngineRoot 'E:\UNREAL ENGINE\UE_5.8' -ArchiveDirectory "$PWD\Build\MeridianFreightDelivery"
-.\Tools\VerifyFreight.ps1
-.\Tools\TestCheckpointRestart.ps1 -Game "$PWD\Build\MeridianFreightDelivery\Windows\StarProject.exe"
-python Tools/FreightAtlas.py Build/MeridianFreightDelivery/Evidence
-python Tools/FreightFootage.py Build/MeridianFreightDelivery/Evidence
-python Tools/FreightPerformance.py Build/MeridianFreightDelivery/Evidence
+$delivery = Join-Path $PWD 'Build/MeridianLandRoutes/Release'
+.\PackageWindows.ps1 -EngineRoot 'E:\UNREAL ENGINE\UE_5.8' -ArchiveDirectory $delivery
+.\Tools\VerifyFreight.ps1 -Delivery $delivery
+.\Tools\TestCheckpointRestart.ps1 -Game "$delivery/Windows/StarProject.exe"
+python Tools/FreightAtlas.py "$delivery/Evidence"
+python Tools/AuditFreightRoutes.py "$delivery/Evidence"
+python Tools/FreightFootage.py "$delivery/Evidence"
+python Tools/FreightPerformance.py "$delivery/Evidence"
 ```
 
-成品及本机实测数字见 [打包版验收报告](../Build/MeridianFreightDelivery/Evidence/AcceptanceReport.md)。
+[打包版验收报告](../Build/MeridianLandRoutes/Release/验收报告.md)包含三种站型的实机视图、跨区航线逐条记录与性能结果。

@@ -32,7 +32,6 @@ FIntVector Bin(FVector P)
 {
     return FIntVector(FMath::FloorToInt(P.X/4.e5),FMath::FloorToInt(P.Y/4.e5),FMath::FloorToInt(P.Z/4.e5));
 }
-FVector2D PadHalf(const FFreightSite& S) { return S.Hub()?FVector2D(46,30):FVector2D(18,13); }
 double Grade(FVector P)
 {
     const FVector U=P.GetSafeNormal(),E=East(U),N=U.Cross(E);
@@ -69,9 +68,13 @@ TArray<FVector2D> FFreightSite::Berths() const
     if(Hub()) return {{0,0},{-960,-810},{960,-810},{-960,810},{960,810},{0,810}};
     return {{0,0}};
 }
+FVector2D FFreightSite::BerthHalfExtent() const
+{
+    return Hub()?FVector2D(46.,30.):Scale==EFreightScale::Medium?FVector2D(31.,18.):FVector2D(21.,14.5);
+}
 FVector FFreightSite::Pad(int Index) const
 {
-    const FVector2D C=Index==0?FVector2D::ZeroVector:Berths()[Index],H=PadHalf(*this);
+    const FVector2D C=Index==0?FVector2D::ZeroVector:Berths()[Index],H=BerthHalfExtent();
     const FVector P=At(C.X,C.Y),U=P.GetSafeNormal();
     double Rise=0.;
     for(double X:{-H.X,0.,H.X}) for(double Y:{-H.Y,0.,H.Y})
@@ -164,7 +167,7 @@ bool FreightCatalog::Validate(FFreightSite& S,const FFreightGround& Ground)
     for(FVector2D B:S.Berths())
     {
         const FVector Deck=S.Pad(I++),U=Deck.GetSafeNormal();
-        const FVector2D Half=PadHalf(S);
+        const FVector2D Half=S.BerthHalfExtent();
         for(double X:{-Half.X,0.,Half.X}) for(double Y:{-Half.Y,0.,Half.Y})
             S.PadGrade=FMath::Max(S.PadGrade,Grade(S.At(B.X+X,B.Y+Y)));
         // The 19 x 5.84 m hull enters along -X. Sample both wing edges and centre below a 6% glide path.
@@ -176,92 +179,192 @@ bool FreightCatalog::Validate(FFreightSite& S,const FFreightGround& Ground)
     }
     return S.PadGrade<=1.6 && S.ApproachMargin>=.65;
 }
+namespace
+{
+FVector FibonacciCell(int Index,int Count)
+{
+    const double Z=1.-2.*(Index+.5)/Count;
+    const double Angle=Index*PI*(3.-FMath::Sqrt(5.));
+    const double Ring=FMath::Sqrt(1.-Z*Z);
+    return {Ring*FMath::Cos(Angle),Ring*FMath::Sin(Angle),Z};
+}
+
+int RegionalCount(int Total,int Region,int Hubs)
+{
+    return Total/Hubs+(Region<Total%Hubs);
+}
+
+// Exact capacitated assignment. When a preferred hub is full, an existing mine
+// can move to an adjacent region as part of a chain. Squared great-circle angle
+// penalizes long hauls. Every augmentation keeps the previous cells assigned.
+TArray<TArray<int>> AssignRegions(const TArray<FVector>& Cells,const TArray<int>& Centers,
+    const FFreightSettings& C)
+{
+    const int H=Centers.Num();
+    TArray<TArray<int>> Assigned;
+    Assigned.SetNum(H);
+    TArray<int> Capacity;
+    for(int I=0;I<H;++I)Capacity.Add(RegionalCount(C.Small,I,H)+RegionalCount(C.Medium,I,H));
+    TArray<double> Cost;
+    Cost.SetNumUninitialized(Cells.Num()*H);
+    for(int K=0;K<Cells.Num();++K)for(int I=0;I<H;++I)
+        Cost[K*H+I]=FMath::Square(FMath::Acos(FMath::Clamp(Cells[K].Dot(Cells[Centers[I]]),-1.,1.)));
+    struct FMove {double Extra=DBL_MAX;int Cell=INDEX_NONE;};
+    for(int NewCell=0;NewCell<Cells.Num();++NewCell)
+    {
+        if(Centers.Contains(NewCell))continue;
+        TArray<FMove> Edges;
+        Edges.SetNum(H*H);
+        for(int A=0;A<H;++A)for(int Cell:Assigned[A])for(int B=0;B<H;++B)
+        {
+            if(A==B)continue;
+            const double Extra=Cost[Cell*H+B]-Cost[Cell*H+A];
+            auto& Edge=Edges[A*H+B];
+            if(Extra<Edge.Extra)Edge={Extra,Cell};
+        }
+        TArray<double> Distance;TArray<int> Parent;
+        Parent.Init(INDEX_NONE,H);
+        for(int I=0;I<H;++I)Distance.Add(Cost[NewCell*H+I]);
+        for(int Pass=1;Pass<H;++Pass)
+        {
+            bool Changed=false;
+            for(int A=0;A<H;++A)for(int B=0;B<H;++B)
+            {
+                const auto& Edge=Edges[A*H+B];
+                if(Edge.Cell!=INDEX_NONE && Distance[A]+Edge.Extra<Distance[B]-1.e-12)
+                {
+                    Distance[B]=Distance[A]+Edge.Extra;Parent[B]=A;Changed=true;
+                }
+            }
+            if(!Changed)break;
+        }
+        int Free=INDEX_NONE;
+        for(int I=0;I<H;++I)
+            if(Assigned[I].Num()<Capacity[I] && (Free==INDEX_NONE || Distance[I]<Distance[Free]))Free=I;
+        while(Parent[Free]!=INDEX_NONE)
+        {
+            const int A=Parent[Free],Move=Edges[A*H+Free].Cell;
+            Assigned[A].RemoveSingle(Move);Assigned[Free].Add(Move);Free=A;
+        }
+        Assigned[Free].Add(NewCell);
+    }
+    return Assigned;
+}
+}
 TArray<FFreightSite> FreightCatalog::Generate(const FFreightSettings& C,const FFreightGround& Ground)
 {
-    TArray<FFreightSite> Sites,Hubs;
-    const FVector Anchors[]={FVector(1,.044,-.014),FVector(1,1,-.25),FVector(-.77,.61,.27),
-        FVector(-.5,-.85,-.18),FVector(.08,-.21,.98),FVector(-.15,.08,-.99)};
-    auto Place=[&](FFreightSite& S,FVector N,double Az){
-        S.Up=N.GetSafeNormal(); S.Azimuth=Az;
-        S.Frame=FTransform(FRotationMatrix::MakeFromZX(S.Up,Offset(S.Up,FMath::DegreesToRadians(Az),PI/2)).ToQuat(),Surface(S.Up));
-        for(const auto& Other:Sites){
-            const double Min=S.Hub()?C.RegionSpacingKm:C.SeparationKm;
-            if(DistanceKm(S.Up,Other.Up)<FMath::Max(Min,(S.HalfExtent().Size()+Other.HalfExtent().Size())*.001+.4)) return false;
+    const int Count=C.Hubs+C.Small+C.Medium;
+    const double CellKm=R*1.e-5*FMath::Sqrt(4.*PI/Count);
+    FRandomStream Layout(C.Seed);
+    const FQuat Spin(FVector::UpVector,Layout.FRandRange(-PI,PI));
+    const FQuat Tilt(FVector::YAxisVector,Layout.FRandRange(-.16f,.16f));
+    const FQuat Rotation=Tilt*Spin;
+    TArray<FVector> Cells;
+    for(int I=0;I<Count;++I)Cells.Add(Rotation.RotateVector(FibonacciCell(I,Count)));
+    TArray<int> Centers;
+    const FVector Cardinal[]={FVector::XAxisVector,FVector::YAxisVector,-FVector::XAxisVector,
+        -FVector::YAxisVector,FVector::UpVector,-FVector::UpVector};
+    for(int Rg=0;Rg<C.Hubs;++Rg)
+    {
+        const FVector Anchor=Tilt.RotateVector(C.Hubs==6?Cardinal[Rg]:FibonacciCell(Rg,C.Hubs));
+        int Chosen=INDEX_NONE;
+        for(int I=0;I<Count;++I)
+            if(!Centers.Contains(I) && (Chosen==INDEX_NONE || Cells[I].Dot(Anchor)>Cells[Chosen].Dot(Anchor)))Chosen=I;
+        Centers.Add(Chosen);
+    }
+    TArray<TArray<int>> RegionalCells=AssignRegions(Cells,Centers,C);
+    TArray<FFreightSite> Sites;
+    auto Place=[&](FFreightSite& S,FVector Up,double Az){
+        S.Up=Up.GetSafeNormal();S.Azimuth=FMath::Fmod(Az+360.,360.);
+        S.Frame=FTransform(FRotationMatrix::MakeFromZX(S.Up,Offset(S.Up,FMath::DegreesToRadians(S.Azimuth),PI/2)).ToQuat(),Surface(S.Up));
+        for(const auto& Other:Sites)
+        {
+            const double Minimum=S.Hub() && Other.Hub()?FMath::Max(C.RegionSpacingKm,C.SeparationKm):C.SeparationKm;
+            if(DistanceKm(S.Up,Other.Up)<FMath::Max(Minimum,(S.HalfExtent().Size()+Other.HalfExtent().Size())*.001+.4))return false;
         }
         return Validate(S,Ground);
     };
-    for(int Region=0;Region<C.Hubs;++Region)
+    TArray<int> HubIndex;
+    for(int Rg=0;Rg<C.Hubs;++Rg)
     {
-        FRandomStream Rng(C.Seed+Region*11939);
-        FFreightSite S; S.Region=Region; S.Scale=EFreightScale::Hub;
-        S.Code=FString::Printf(TEXT("RF-%02d"),Region+1);
-        S.Name=FString(Regions[Region%6])+TEXT(" Freight Exchange"); S.Commodity=TEXT("Mixed freight");
-        S.Evidence=TEXT("Surveyed level yard"); S.Variant=Rng.RandRange(0,999);
-        for(int A=0;A<512;++A)
+        FRandomStream Rng(uint32(C.Seed)+uint32(Rg)*11939u);
+        FFreightSite S;S.Region=Rg;S.Scale=EFreightScale::Hub;
+        S.Code=FString::Printf(TEXT("RF-%02d"),Rg+1);
+        S.Name=FString(Regions[Rg%6])+TEXT(" Freight Exchange");
+        S.Commodity=TEXT("Mixed freight");S.Evidence=TEXT("Surveyed level yard");S.Variant=Rng.RandRange(0,999);
+        HubIndex.Add(INDEX_NONE);
+        const FVector Cell=Cells[Centers[Rg]];
+        for(int A=0;A<256;++A)
         {
-            FVector N=Annulus(Rng,Region<6?Anchors[Region].GetSafeNormal():FVector::UpVector,0.,
-                Region>=6?PI*R*1.e-5:Region==0?12.:Region==1?1.:80.);
-            if(Place(S,N,Rng.FRand()*360.)){Sites.Add(S);Hubs.Add(S);break;}
+            const FVector Pick=A==0?Cell:Annulus(Rng,Cell,0.,CellKm*(A<48?.09:.22));
+            if(Place(S,Pick,Rng.FRand()*360.)){HubIndex[Rg]=Sites.Add(S);break;}
         }
     }
-    for(const auto& Hub:Hubs)
+    for(int Rg=0;Rg<C.Hubs;++Rg)
     {
-        FRandomStream DistrictRng(C.Seed+Hub.Region*9091);
-        TArray<FVector> Districts={Hub.Up};
-        double Az=DistrictRng.FRand()*2.*PI;
-        for(int D=1;D<4;++D)
-            Districts.Add(Offset(Hub.Up,Az+D*2.*PI/3.,DistrictRng.FRandRange(110.,220.)*1.e5/R));
-        // Vesper serves the near rim of the impact basin authored by SurveyGeology.
-        const FVector Basin=FVector(.89,.42,-.17).GetSafeNormal();
-        if(Hub.Region==1)
-            Districts[2]=Offset(Basin,FMath::DegreesToRadians(Bearing(Basin,Hub.Up)),FMath::Atan(.18));
-        if(Hub.Region==0)Districts[3]=FVector(1,.34,.09).GetSafeNormal();
-        for(int Kind=0;Kind<2;++Kind)
+        if(HubIndex[Rg]==INDEX_NONE)continue;
+        const FVector Hub=Sites[HubIndex[Rg]].Up;
+        const int Small=RegionalCount(C.Small,Rg,C.Hubs),Medium=RegionalCount(C.Medium,Rg,C.Hubs);
+        auto& Ordered=RegionalCells[Rg];
+        Ordered.Sort([&](int A,int B){return Bearing(Hub,Cells[A])<Bearing(Hub,Cells[B]);});
+        TArray<int> Dest[2];Dest[0].SetNum(Small);Dest[1].SetNum(Medium);
+        int Start=0;
+        for(int D=0;D<4;++D)
         {
-            const int Total=Kind==0?C.Small:C.Medium;
-            for(int J=0;J<Total/C.Hubs+(Hub.Region<Total%C.Hubs);++J)
+            const int SCount=RegionalCount(Small,D,4),MCount=RegionalCount(Medium,D,4),Size=SCount+MCount;
+            TArray<int> District;
+            for(int K=0;K<Size;++K) District.Add(Ordered[Start++]);
+            District.Sort([&](int A,int B){return Hub.Dot(Cells[A])>Hub.Dot(Cells[B]);});
+            int SmallSlot=0,MediumSlot=0;
+            for(int K=0;K<Size;++K)
             {
-                uint32 Seed=uint32(C.Seed)+uint32(Hub.Region)*11939u+uint32(J)*7117u+uint32(Kind)*800011u;
-                if(J){Seed^=Seed>>16;Seed*=0x7feb352du;Seed^=Seed>>15;Seed*=0x846ca68bu;Seed^=Seed>>16;}
-                FRandomStream Rng{static_cast<int32>(Seed)};
-                FFreightSite S; S.Region=Hub.Region; S.Scale=Kind==0?EFreightScale::Small:EFreightScale::Medium;
-                S.Serial=J+1;S.District=J%4+1;S.Variant=Rng.RandRange(0,999);
-                S.Code=FString::Printf(TEXT("R%02d-D%d-%c%03d"),S.Region+1,S.District,Kind==0?'S':'M',S.Serial);
-                S.Name=FString(Regions[S.Region%6])+FString::Printf(TEXT(" %s %02d"),Kind==0?TEXT("Claim"):TEXT("Works"),J+1);
-                for(int A=0;A<256;++A)
-                {
-                    const bool Local=J==0;
-                    FVector Pick=Annulus(Rng,Districts[S.District-1],Local?C.SeparationKm+.5:5.,Local?C.SeparationKm+4.:58.);
-                    int Closest=INDEX_NONE;
-                    double Best=FMath::Square((Local?1.:40.)*1.e5);
-                    const FVector SurfacePointForSearch=Pick*R;
-                    if(A<28)for(int Id:Ground.Exposures)
-                    {
-                        const double Dist=FVector::DistSquared(SurfacePointForSearch,Ground.Rocks[Id].Position);
-                        if(Dist<Best){Best=Dist;Closest=Id;}
-                    }
-                    if(!Local && A<16 && Closest==INDEX_NONE)continue;
-                    double Direction=Bearing(Hub.Up,Pick);
-                    if(Closest!=INDEX_NONE)
-                    {
-                        const auto& Rock=Ground.Rocks[Closest];
-                        Direction=Bearing(Hub.Up,Rock.Position);
-                        Pick=Offset(Rock.Position.GetSafeNormal(),FMath::DegreesToRadians(Direction)+PI,S.FaceX()*100./R);
-                        S.Commodity=Rock.Bed==TEXT("Talus")?TEXT("Colluvial aggregate"):Rock.Bed==TEXT("BrokenSlab")?TEXT("Fractured slabs"):TEXT("Basalt blocks");
-                        if(Rock.Bed==TEXT("BrokenSlab") && FMath::Abs(DistanceKm(Pick,Basin)-270.)<32.)
-                            S.Commodity=TEXT("Basin ejecta");
-                        S.Evidence=Rock.Bed.ToString();
-                    }else{
-                        const double G=Grade(Surface(Pick));
-                        S.Commodity=G>.55?TEXT("Slope aggregate"):TEXT("Regolith core");
-                        S.Evidence=G>.55?TEXT("Surveyed slope"):TEXT("Low-gradient surface");
-                    }
-                    if(Place(S,Pick,Direction)){Sites.Add(S);break;}
-                }
+                const bool IsMedium=MediumSlot<MCount && K==(2*MediumSlot+1)*Size/(2*MCount);
+                if(IsMedium)Dest[1][D+4*MediumSlot++]=District[K];
+                else Dest[0][D+4*SmallSlot++]=District[K];
             }
         }
+        for(int Kind=0;Kind<2;++Kind)for(int J=0;J<Dest[Kind].Num();++J)
+        {
+            const FVector Cell=Cells[Dest[Kind][J]];
+            FRandomStream Rng(uint32(C.Seed)+uint32(Rg)*11939u+uint32(J)*7117u+uint32(Kind)*800011u);
+            FFreightSite S;S.Region=Rg;S.Scale=Kind==0?EFreightScale::Small:EFreightScale::Medium;
+            S.Serial=J+1;S.District=J%4+1;S.Variant=Rng.RandRange(0,999);
+            S.Code=FString::Printf(TEXT("R%02d-D%d-%c%03d"),Rg+1,S.District,Kind==0?'S':'M',S.Serial);
+            S.Name=FString(Regions[Rg%6])+FString::Printf(TEXT(" %s %02d"),Kind==0?TEXT("Claim"):TEXT("Works"),J+1);
+            struct FExposure {int Index;double Score;};
+            TArray<FExposure> Nearby;
+            const double Limit=FMath::Cos(FMath::Min(65.,.145*CellKm)*1.e5/R);
+            for(int Id:Ground.Exposures)
+            {
+                const double Score=Cell.Dot(Ground.Rocks[Id].Position.GetSafeNormal());
+                if(Score>=Limit)Nearby.Add({Id,Score});
+            }
+            Nearby.StableSort([](const FExposure& A,const FExposure& B){return A.Score>B.Score;});
+            bool Placed=false;
+            for(int I=0;I<FMath::Min(24,Nearby.Num()) && !Placed;++I)
+            {
+                const auto& Rock=Ground.Rocks[Nearby[I].Index];const FVector Mineral=Rock.Position.GetSafeNormal();
+                S.Commodity=Rock.Bed==TEXT("Talus")?TEXT("Colluvial aggregate"):Rock.Bed==TEXT("BrokenSlab")?TEXT("Fractured slabs"):TEXT("Basalt blocks");
+                if(Rock.Bed==TEXT("BrokenSlab") && FMath::Abs(DistanceKm(Mineral,FVector(.89,.42,-.17))-270.)<32.)S.Commodity=TEXT("Basin ejecta");
+                S.Evidence=Rock.Bed.ToString();
+                for(int Turn=0;Turn<4 && !Placed;++Turn)
+                {
+                    const double Az=Bearing(Mineral,Hub)+180.+90.*Turn;
+                    Placed=Place(S,Offset(Mineral,FMath::DegreesToRadians(Az)+PI,S.FaceX()*100./R),Az);
+                }
+            }
+            for(int A=0;A<256 && !Placed;++A)
+            {
+                const FVector Pick=A==0?Cell:Annulus(Rng,Cell,0.,CellKm*(A<48?.09:.22));
+                const bool Slope=Grade(Surface(Pick))>.55;
+                S.Commodity=Slope?TEXT("Slope aggregate"):TEXT("Regolith core");
+                S.Evidence=Slope?TEXT("Surveyed slope"):TEXT("Low-gradient surface");
+                Placed=Place(S,Pick,Bearing(Pick,Hub)+180.);
+            }
+            if(Placed)Sites.Add(S);
+        }
     }
-    if(Sites.Num()!=C.Hubs+C.Small+C.Medium)
-        UE_LOG(LogTemp,Warning,TEXT("Freight: placed %d of %d requested sites; check spacing and reserve limits."),Sites.Num(),C.Hubs+C.Small+C.Medium);
+    if(Sites.Num()!=Count)
+        UE_LOG(LogTemp,Warning,TEXT("Freight: placed %d of %d requested sites; check spacing and reserve limits."),Sites.Num(),Count);
     return Sites;
 }

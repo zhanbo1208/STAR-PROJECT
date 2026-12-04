@@ -27,6 +27,7 @@ class USurveyJournal : public USaveGame
     GENERATED_BODY()
 public:
     UPROPERTY() int32 Version=1;
+    UPROPERTY() int32 FreightLayout=0;
     UPROPERTY() FString Planet=TEXT("Survey-01");
     UPROPERTY() int64 Generation=0;
     UPROPERTY() FSurveyFix Pilot;

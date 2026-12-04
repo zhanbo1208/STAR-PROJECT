@@ -31,11 +31,14 @@ double ASurveyPawn::CruiseLimitMS(double AltitudeM)
 void ASurveyPawn::BuildQuantumBeacons()
 {
     QuantumBeacons.Reset();
+    BeaconIdsBySource.Reset();
     // Local IDs below -1 cannot alias hangars or the player's editable journal.
     // Only stable source codes and actual waypoint fixes are written to saves.
     auto Add=[this](FString Label,FString Source,FVector Fix,int Id=INDEX_NONE)
     {
-        QuantumBeacons.Add({Id==INDEX_NONE?-2-QuantumBeacons.Num():Id,MoveTemp(Label),MoveTemp(Source),Fix});
+        const int BeaconId=Id==INDEX_NONE?-2-QuantumBeacons.Num():Id;
+        BeaconIdsBySource.Add(Source,BeaconId);
+        QuantumBeacons.Add({BeaconId,MoveTemp(Label),MoveTemp(Source),Fix});
     };
     if(Port)
     {
@@ -57,7 +60,7 @@ void ASurveyPawn::BuildQuantumBeacons()
 
 const FQuantumBeacon* ASurveyPawn::FindQuantumBeacon(int Id) const
 {
-    if(Id<=-2 && QuantumBeacons.IsValidIndex(-(Id+2))) return &QuantumBeacons[-(Id+2)];
+    if(Id<=-2 && QuantumBeacons.IsValidIndex(-(Id+2)) && QuantumBeacons[-(Id+2)].Id==Id) return &QuantumBeacons[-(Id+2)];
     if(Id==CityBeacon || Id==StationBeacon)
         return QuantumBeacons.FindByPredicate([Id](const FQuantumBeacon& B){return B.Id==Id;});
     return nullptr;
@@ -67,7 +70,13 @@ FVector ASurveyPawn::BeaconPosition(int Id) const
 {
     if(Id==StationBeacon && OrbitalStation) return OrbitalStation->GetActorLocation();
     if(const auto* B=FindQuantumBeacon(Id)) return B->Position;
-    if(FreightWaypoint(Id)) return Marks[Id-20].Fix.Resolve();
+    if(FreightWaypoint(Id))
+    {
+        const auto& Mark=Marks[Id-20];
+        if(const int* BeaconId=BeaconIdsBySource.Find(Mark.Source))
+            if(const auto* B=FindQuantumBeacon(*BeaconId))return B->Position;
+        return Mark.Fix.Resolve();
+    }
     return FVector::ZeroVector;
 }
 
@@ -77,8 +86,7 @@ int ASurveyPawn::PlottedBeacon() const
     if(Destination==1) return CityBeacon;
     if(FindQuantumBeacon(Destination)) return Destination;
     if(Marks.IsValidIndex(Destination-20))
-        if(const auto* B=QuantumBeacons.FindByPredicate([&](const FQuantumBeacon& Hit){return Hit.Source==Marks[Destination-20].Source;}))
-            return B->Id;
+        if(const int* Id=BeaconIdsBySource.Find(Marks[Destination-20].Source))return *Id;
     return INDEX_NONE;
 }
 
@@ -91,6 +99,17 @@ void ASurveyPawn::PlotQuantumArrival()
 bool ASurveyPawn::BeaconInRange(const FVector& Target) const
 {
     return FVector::DistSquared(ShipPosition(),Target)>=FMath::Square(QuantumMinRangeKm*1.e5);
+}
+
+SurveyFlight::FQuantumArc ASurveyPawn::PlanQuantumRoute(FVector Start,FVector Target) const
+{
+    auto Route=SurveyFlight::FQuantumArc::Plan(Start,Target,SurveyTerrain::MeanRadius,ReleaseRadius);
+    if(OrbitalStation)
+    {
+        FVector Center,Extent;OrbitalStation->GetActorBounds(true,Center,Extent);
+        Route.ClearStation(Center,Extent.Size()+25000.,OrbitalStation->GetActorForwardVector());
+    }
+    return Route;
 }
 
 int ASurveyPawn::PickQuantumBeacon(int Cycle)
@@ -234,7 +253,7 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         if(HoldLaunch<1.) return false;
         DrivePhase=EQuantumPhase::Travelling;
         DriveTime=0.;
-        DriveRoute=SurveyFlight::FQuantumArc::Plan(ShipPosition(),Target,SurveyTerrain::MeanRadius,ReleaseRadius);
+        DriveRoute=PlanQuantumRoute(ShipPosition(),Target);
         HullVelocity=FVector::ZeroVector; RollRate=0.;
         PlotQuantumArrival();
     }

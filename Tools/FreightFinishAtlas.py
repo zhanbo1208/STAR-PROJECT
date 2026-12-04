@@ -8,14 +8,14 @@ CELL, PAD = 512, 8
 N = CELL - 2 * PAD
 # Order is shared with the mesh authoring script. RGB is display-referred paint.
 FINISHES = [
-    ("Shell", (63, 61, 56), .74, .26), ("Clay", (146, 72, 47), .69, .22),
+    ("Shell", (71, 68, 61), .76, .22), ("Clay", (146, 76, 51), .71, .18),
     ("Bone", (170, 167, 152), .68, .25), ("Frame", (52, 50, 47), .65, .48),
     ("Tread", (105, 102, 93), .54, .57), ("Grille", (61, 65, 64), .67, .41),
     ("Glass", (70, 100, 109), .21, .65), ("Stripe", (202, 152, 61), .61, .28),
     ("Refinery", (44, 47, 47), .54, .20), ("Security", (44, 47, 47), .54, .20),
     ("MineID", (148, 77, 46), .64, .22), ("Lamp", (235, 222, 187), .30, .08),
-    ("Deck", (54, 58, 57), .82, .18), ("Handling", (75, 83, 84), .72, .33),
-    ("Pipe", (113, 113, 103), .44, .71), ("Liner", (49, 50, 47), .84, .05),
+    ("Deck", (44, 49, 48), .82, .18), ("Handling", (75, 83, 84), .72, .33),
+    ("Pipe", (106, 109, 104), .46, .72), ("Liner", (57, 59, 56), .87, .04),
 ]
 
 
@@ -62,6 +62,8 @@ def bake(index, name, rgb, rough, metal):
         return np.asarray(grid.resize((N, N), Image.Resampling.BICUBIC)).astype(float)/127.5-1
     grain, streak, cloud = noise(N, N), noise(170, 4), noise(12, 12)
     height = .24*grain + .8*streak
+    if name in ("Shell","Frame","Handling","Clay"):
+        height=.18*grain+.33*streak
     edge = np.minimum.reduce([x, y, N-1-x, N-1-y])
     seam = (edge < 4) | ((edge >= 8) & (edge < 10))
     dirt = np.clip((13-edge)/13, 0, 1)
@@ -123,6 +125,22 @@ def bake(index, name, rgb, rough, metal):
             scar = (abs(y-yy-(x-xx)*.21)<rng.uniform(.48,1.4)) & (x>xx) & (x<xx+length)
             wear |= scar & (grain>-.5)
     color = np.clip(np.array(rgb)[None,None,:]+tone[:,:,None],0,255)
+    dust=np.zeros_like(height)
+    if name in ("Clay","Shell","Handling","Frame"):
+        # Chalky, sun-faded upper paint and ochre dust below folded seams.
+        dust=np.clip(.34+.38*noise(7,18)+.21*streak,0,1)*np.exp(-((y-N*.84)/(.18*N))**2)
+        chalk=np.clip(.18+.26*cloud+.13*streak,0,.43)*(1-y/N)
+        color+=(np.array([153,136,116])-color)*chalk[:,:,None]*.52
+        color+=(np.array([128,102,75])-color)*dust[:,:,None]*.48
+    if name in ("Tread","Deck","Liner"):
+        # Windblown mineral fines collect along joints; rubber and slid cargo
+        # cut clean paths through the deposit at the principal wheel tracks.
+        dust=np.clip(.66+noise(6,9)*.72,0,1)*np.exp(-edge/(N*.081))
+        if name!="Tread":dust*=1-.75*tracks
+        deposit=.25 if name=="Liner" else .37 if name=="Deck" else .58
+        color+=(np.array([137,117,86])-color)*dust[:,:,None]*deposit
+        if name=="Liner":
+            color+=((grain>.66)*9-(grain<-.67)*6)[:,:,None]
     steel = np.clip(np.array([144,139,124])+tone[wear,None]*.45,0,255)
     exposure = .34 if name in ("Deck","Liner") else .72 if name=="Tread" else .88
     color[wear] = color[wear]*(1-exposure)+steel*exposure
@@ -139,8 +157,8 @@ def bake(index, name, rgb, rough, metal):
     normal = np.stack([-dx*.11, -dy*.11, np.ones_like(dx)], axis=-1)
     normal /= np.linalg.norm(normal,axis=-1,keepdims=True)
     ao = np.clip(.98-.21*seam-.06*dirt,0,1)
-    packed = np.stack([ao, np.clip(rough+.05*cloud-.16*wear,0,1),
-                       np.clip(metal+.4*wear,0,1), emissive], axis=-1)
+    packed = np.stack([ao, np.clip(rough+.05*cloud+.12*dust-.23*wear,0,1),
+                       np.clip(metal+.51*wear-.14*dust,0,1), emissive], axis=-1)
     return [color, (normal*.5+.5)*255, packed*255]
 
 
@@ -156,6 +174,14 @@ def main():
             sheet.paste(Image.fromarray(padded),((i%4)*CELL,(i//4)*CELL))
     for name, sheet in zip(("Color","Normal","Masks"),sheets):
         sheet.save(OUT/f"T_Freight_{name}.png",optimize=True)
+    # A repeatable, wrapping 2.8 m material-detail map. The large trim cells
+    # carry assembly wear; this layer retains grit at walking distance.
+    rng=np.random.default_rng(9247)
+    a=rng.normal(0,1,(512,512))
+    small=(a+np.roll(a,1,0)+np.roll(a,1,1)) / 3
+    buff=sum(np.roll(small,i,0) for i in range(-9,10))/19
+    grain=np.clip(128+25*small+49*buff+8*a,0,255).astype(np.uint8)
+    Image.fromarray(grain).save(OUT/"T_Freight_Detail.png",optimize=True)
 
 
 if __name__ == "__main__":

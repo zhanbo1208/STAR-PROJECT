@@ -71,9 +71,11 @@ for j,h in enumerate(hubs):
         draw.line((cx,cy,x,y),fill="#40525b")
         marker(x,y,s,colors[j],4)
     marker(cx,cy,h,colors[j],4)
-    bar=50/scale
+    bars=[m*10**e for e in range(-1,5) for m in (1,2,5)]
+    length=min(bars,key=lambda km:abs(km/scale-56.))
+    bar=length/scale
     draw.line((x0+15,y0+274,x0+15+bar,y0+274),fill="#e3ecec",width=2)
-    label(x0+15+bar+6,y0+260,"50 km",17)
+    label(x0+15+bar+6,y0+260,f"{length:g} km",17)
 label(72,830,"REGIONAL DISTRICTS",29)
 for i,k in enumerate(("Regional freight","Medium mine","Small mine")):
     marker(95+i*285,1255,{"scale":k},"#d2ddd7",7)
@@ -101,7 +103,8 @@ page='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="view
 <style>body{font:15px system-ui,sans-serif;margin:35px;color:#1b3036;background:#f4f7f6}img{width:min(100%,1100px)}table{border-collapse:collapse;background:white}td,th{padding:7px 10px;border:1px solid #c9d4d4;text-align:left;white-space:nowrap}th{background:#213e48;color:white;position:sticky;top:0}input{padding:9px;width:24em}section{overflow:auto;max-height:65vh;margin-top:14px}</style>
 <h1>Meridian 地表货运目录</h1><img src="global-atlas.png" alt="全球与各服务区分布图"><h2>区域航程</h2>'''
 page+=table(["货运站","小型","中型","矿站最近邻最小值 km","矿站至货运站范围 km","航程中位数 km"],summary)
-page+=f"<p>球面最近邻中位数 {median(near):.2f} km，全星范围 {min(near):.2f}–{max(near):.2f} km。高于上四分位数加 1.5 倍四分位距的站点（统计偏远）为 {', '.join(outliers) or '无'}。</p>"
+crowded=[s["id"] for s in sites if s["nearest_km"]<q1-1.5*(q3-q1)]
+page+=f"<p>球面最近邻中位数为 {median(near):.2f} 公里，范围为 {min(near):.2f} 至 {max(near):.2f} 公里。按四分位距的 1.5 倍筛查，偏远站点为 {', '.join(outliers) or '无'}，过密站点为 {', '.join(crowded) or '无'}。</p>"
 page+="<h2>站点清单</h2><input id=q placeholder='按站号、矿区、名称或矿种筛选'><section id=sites>"+table(headings,([s[k] for k in keys] for s in sites))+"</section>"
 page+="<script>q.oninput=()=>{for(const r of document.querySelectorAll('#sites tbody tr'))r.hidden=!r.textContent.toLowerCase().includes(q.value.toLowerCase())}</script></html>"
 (folder/"station-directory.html").write_text(page,encoding="utf-8")

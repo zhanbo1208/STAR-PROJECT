@@ -55,18 +55,60 @@ double FQuantumArc::Progress(double Fraction)
     return T*T*T*(10.+T*(-15.+6.*T));
 }
 
+void FQuantumArc::ClearStation(FVector Center,double Radius,FVector StationAxis)
+{
+    // A planet-clear straight departure can still pass through the orbital
+    // ring on the way down. Use the actual station envelope in world space.
+    if(Angle>UE_DOUBLE_SMALL_NUMBER || Start.Equals(End))return;
+    const FVector Delta=End-Start;
+    const double T=(Center-Start).Dot(Delta)/Delta.SizeSquared();
+    if(T<=0. || T>=1.)return;
+    const FVector Away=Start+Delta*T-Center;
+    if(Away.SizeSquared()>=Radius*Radius)return;
+    const double Half=FMath::Sqrt((Radius*Radius-Away.SizeSquared())/Delta.SizeSquared());
+    if(T-Half<=0. || T+Half>=1.)return;
+    Entry=T-Half;Exit=T+Half;
+    FVector Side=Away.GetSafeNormal();
+    if(Side.IsNearlyZero())
+    {
+        const FVector Unit=Delta.GetSafeNormal();
+        Side=FVector::VectorPlaneProject(StationAxis,Unit).GetSafeNormal();
+        if(Side.IsNearlyZero()){FVector Spare;Unit.FindBestAxisVectors(Side,Spare);}
+    }
+    Bypass=Side*(Radius-Away.Size());
+}
+
+double FQuantumArc::BypassWeight(double U,double& Derivative) const
+{
+    Derivative=0.;
+    if(Bypass.IsZero())return 0.;
+    if(U>=Entry && U<=Exit)return 1.;
+    const double Span=U<Entry?Entry:Exit-1.;
+    const double T=(U<Entry?U:U-1.)/Span;
+    Derivative=6.*T*(1.-T)/Span;
+    return T*T*(3.-2.*T);
+}
+
 FVector FQuantumArc::Position(double U) const
 {
     if(U<=0.) return Start;
     if(U>=1.) return End;
-    if(Angle<=UE_DOUBLE_SMALL_NUMBER) return FMath::Lerp(Start,End,U);
+    if(Angle<=UE_DOUBLE_SMALL_NUMBER)
+    {
+        double Slope;
+        return FMath::Lerp(Start,End,U)+Bypass*BypassWeight(U,Slope);
+    }
     const double H=FMath::Lerp(Start.Size(),End.Size(),U)+Crown*FMath::Square(FMath::Sin(UE_DOUBLE_PI*U));
     return H*(Radial*FMath::Cos(Angle*U)+Tangent*FMath::Sin(Angle*U));
 }
 
 FVector FQuantumArc::Direction(double U) const
 {
-    if(Angle<=UE_DOUBLE_SMALL_NUMBER) return (End-Start).GetSafeNormal();
+    if(Angle<=UE_DOUBLE_SMALL_NUMBER)
+    {
+        double Slope;BypassWeight(U,Slope);
+        return (End-Start+Bypass*Slope).GetSafeNormal();
+    }
     const double A=Angle*U,C=FMath::Cos(A),S=FMath::Sin(A);
     const double H=FMath::Lerp(Start.Size(),End.Size(),U)+Crown*FMath::Square(FMath::Sin(UE_DOUBLE_PI*U));
     const double Slope=End.Size()-Start.Size()+Crown*UE_DOUBLE_PI*FMath::Sin(2.*UE_DOUBLE_PI*U);

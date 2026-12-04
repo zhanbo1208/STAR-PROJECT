@@ -48,8 +48,24 @@ sheets = [import_sheet("Color",u.TextureCompressionSettings.TC_DEFAULT,True),
 finish_path = folder+"/M_FreightFinish"
 finish = (u.load_asset(finish_path) if u.EditorAssetLibrary.does_asset_exist(finish_path)
           else tools.create_asset("M_FreightFinish",folder,u.Material,u.MaterialFactoryNew()))
+# Reuse graph nodes across reimports, including nodes behind the metric detail
+# blend. Instanced renderers can keep live references to the previous material.
+known={}
+visited=set()
+queue=[edit.get_material_property_input_node(finish,getattr(u.MaterialProperty,"MP_"+p))
+       for p in ("BASE_COLOR","NORMAL","AMBIENT_OCCLUSION","ROUGHNESS","METALLIC","EMISSIVE_COLOR")]
+while queue:
+    current=queue.pop()
+    if not current or current.get_path_name() in visited:continue
+    visited.add(current.get_path_name())
+    known[current.get_editor_property("desc")]=current
+    queue.extend(edit.get_inputs_for_material_expression(finish,current))
 def expression(cls,x,y,existing=None):
-    return existing if isinstance(existing,cls) else edit.create_material_expression(finish,cls,x,y)
+    key=f"Freight {x} {y} {cls.__name__}"
+    node=known.get(key) or (existing if isinstance(existing,cls) else None)
+    if not node:node=edit.create_material_expression(finish,cls,x,y)
+    node.set_editor_property("desc",key)
+    return node
 
 def prop_node(name):
     return edit.get_material_property_input_node(finish,getattr(u.MaterialProperty,"MP_"+name))
@@ -64,9 +80,36 @@ for i,(tex,sampler) in enumerate(zip(sheets,(u.MaterialSamplerType.SAMPLERTYPE_C
     node.set_editor_property("sampler_type",sampler)
     samples.append(node)
 color, normal, masks = samples
-for node, channel, prop in ((color,"RGB","BASE_COLOR"),(normal,"RGB","NORMAL"),
-                            (masks,"R","AMBIENT_OCCLUSION"),(masks,"G","ROUGHNESS"),(masks,"B","METALLIC")):
+for node, channel, prop in ((normal,"RGB","NORMAL"),(masks,"R","AMBIENT_OCCLUSION"),(masks,"B","METALLIC")):
     assert edit.connect_material_property(node,channel,getattr(u.MaterialProperty,"MP_"+prop))
+grain=expression(u.MaterialExpressionTextureSample,-850,1020)
+grain.set_editor_property("texture",import_sheet("Detail",u.TextureCompressionSettings.TC_GRAYSCALE,False))
+grain.set_editor_property("sampler_type",u.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+uv=expression(u.MaterialExpressionTextureCoordinate,-1050,1020)
+uv.set_editor_property("coordinate_index",1)
+def link(a,channel,b,pin):
+    assert edit.connect_material_expressions(a,channel,b,pin)
+link(uv,"",grain,"UVs")
+centered=expression(u.MaterialExpressionSubtract,-640,1030)
+centered.set_editor_property("const_b",.5)
+link(grain,"R",centered,"A")
+def modulate(base,channel,amount,y,prop,multiply):
+    scale=expression(u.MaterialExpressionMultiply,-440,y)
+    scale.set_editor_property("const_b",amount)
+    link(centered,"",scale,"A")
+    if multiply:
+        factor=expression(u.MaterialExpressionAdd,-245,y)
+        factor.set_editor_property("const_b",1.)
+        link(scale,"",factor,"A")
+        result=expression(u.MaterialExpressionMultiply,-25,y)
+        link(factor,"",result,"B")
+    else:
+        result=expression(u.MaterialExpressionAdd,-25,y)
+        link(scale,"",result,"B")
+    link(base,channel,result,"A")
+    assert edit.connect_material_property(result,"",getattr(u.MaterialProperty,"MP_"+prop))
+modulate(color,"RGB",.63,920,"BASE_COLOR",True)
+modulate(masks,"G",.28,1170,"ROUGHNESS",False)
 glow=expression(u.MaterialExpressionMultiply,-250,210,prop_node("EMISSIVE_COLOR"))
 edit.connect_material_expressions(color,"RGB",glow,"A")
 # SurveySystem's star is the only directional source. Match the low ambient
@@ -94,7 +137,7 @@ for path in sorted(source.glob("*.fbx")):
     options = u.FbxImportUI()
     options.import_materials = options.import_textures = False
     options.reset_to_fbx_on_material_conflict = True
-    options.static_mesh_import_data.generate_lightmap_u_vs = True
+    options.static_mesh_import_data.generate_lightmap_u_vs = False
     task.options = options
     tools.import_asset_tasks([task])
     mesh = u.load_asset(folder+"/"+path.stem)
@@ -117,6 +160,9 @@ for path in sorted(source.glob("*.fbx")):
     reduction.auto_compute_lod_screen_size=False
     mesh_editor.set_lods(mesh,reduction)
     assert mesh_editor.get_lod_count(mesh)==3, path.stem
+    if any(str(slot.get_editor_property("imported_material_slot_name"))=="FreightFinish"
+           for slot in mesh.get_editor_property("static_materials")):
+        assert mesh_editor.get_num_uv_channels(mesh,0)>=2, path.stem
     print("FREIGHT_SECTIONS",path.stem,[mesh.get_num_sections(i) for i in range(3)],mesh.get_bounds().origin)
     assert u.EditorAssetLibrary.save_loaded_asset(mesh,False)
     print("FREIGHT_MESH",path.stem,mesh.get_bounds().box_extent)

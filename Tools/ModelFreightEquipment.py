@@ -2,6 +2,7 @@
 from math import radians
 from pathlib import Path
 import bpy
+import os
 import runpy
 from mathutils import Vector
 
@@ -94,8 +95,10 @@ def silo():
         part("Ladder rung",(3.83,0,1+j*.66),(.35,.88,.12),"Steel")
 
 
+selected=set(filter(None,os.environ.get("MERIDIAN_FREIGHT_MESHES","").split(",")))
 for label, build in (("Drill",derrick),
                      ("Belt",conveyor),("Gantry",gantry),("Silo",silo)):
+    if selected and "SM_"+label not in selected:continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     build()
     bpy.ops.object.select_all(action="SELECT")
@@ -105,6 +108,8 @@ for label, build in (("Drill",derrick),
     bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
     mesh = asset.data
     uv = mesh.uv_layers.active
+    uv.name="FreightFinish"
+    metric=mesh.uv_layers.new(name="SurfaceMetres")
     roles = {"Oxide":"Clay","Graphite":"Frame","Steel":"Shell","Titanium":"Pipe","SolarRibbon":"Glass"}
     for face in mesh.polygons:
         finish = roles[mesh.materials[face.material_index].name]
@@ -112,8 +117,9 @@ for label, build in (("Drill",derrick),
         right = Vector((-normal.y,normal.x,0)).normalized() if abs(normal.z)<.995 else Vector((1,0,0))
         up = normal.cross(right).normalized()
         coordinates = [(mesh.vertices[i].co.dot(right),mesh.vertices[i].co.dot(up)) for i in face.vertices]
-        for loop,pair in zip(face.loop_indices,architecture["Kit"].tile(coordinates,finish)):
+        for loop,pair,axes in zip(face.loop_indices,architecture["Kit"].tile(coordinates,finish),coordinates):
             uv.data[loop].uv = pair
+            metric.data[loop].uv = (axes[0]/2.8,axes[1]/2.8)
         face.material_index = 0
     mesh.materials.clear()
     mesh.materials.append(bpy.data.materials.new("FreightFinish"))

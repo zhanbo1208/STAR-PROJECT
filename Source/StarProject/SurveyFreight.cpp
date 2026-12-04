@@ -10,7 +10,7 @@
 
 ASurveyFreight::ASurveyFreight()
 {
-    for(const TCHAR* Name:{TEXT("Cube"),TEXT("Cylinder"),TEXT("FieldCabin"),TEXT("ISOBox"),TEXT("Drill"),TEXT("Silo"),TEXT("Belt"),TEXT("Gantry"),TEXT("ServiceRoad"),TEXT("ServicePod"),TEXT("Manifold"),TEXT("GrateRun"),TEXT("BerthPanels"),TEXT("RefineryGate"),TEXT("TransferHall"),TEXT("BasaltBlock"),TEXT("BrokenSlab"),TEXT("Talus")})
+    for(const TCHAR* Name:{TEXT("Cube"),TEXT("Cylinder"),TEXT("FieldCabin"),TEXT("ISOBox"),TEXT("Drill"),TEXT("Silo"),TEXT("Belt"),TEXT("Gantry"),TEXT("ServiceRoad"),TEXT("ServicePod"),TEXT("Manifold"),TEXT("GrateRun"),TEXT("BerthPanels"),TEXT("ApronPlates"),TEXT("OpsPylon"),TEXT("RefineryGate"),TEXT("TransferHall"),TEXT("BasaltBlock"),TEXT("BrokenSlab"),TEXT("Talus")})
     {
         const FString N=Name;
         const FString Path=N==TEXT("Cube") || N==TEXT("Cylinder")?TEXT("/Engine/BasicShapes/")+N:
@@ -98,9 +98,38 @@ void ASurveyFreight::Build(int Index,int Tier)
         const FVector Across=(S.At(X,Y+D*.5)-S.At(X,Y-D*.5)).GetSafeNormal();
         const FQuat Rot=FRotationMatrix::MakeFromXY(Along,Across).ToQuat();
         Instance(TEXT("Cube"),Mat,Origin+Origin.GetSafeNormal()*(Lift+H*.5)*100.,Rot,{W,D,H},Solid);
+        if(!S.Hub() && Tier>=2 && FCString::Strcmp(Mat,TEXT("Asphalt"))==0)
+        {
+            const int Columns=FMath::Max(1,FMath::RoundToInt(W/12.)),Rows=FMath::Max(1,FMath::RoundToInt(D/12.));
+            const FVector Tile(W/Columns/12.,D/Rows/12.,1.);
+            for(int Col=0;Col<Columns;++Col)for(int Row=0;Row<Rows;++Row)
+            {
+                const FVector Local((Col+.5)*W/Columns-W*.5,(Row+.5)*D/Rows-D*.5,H+.008);
+                Instance(TEXT("ApronPlates"),NAME_None,Origin+Origin.GetSafeNormal()*Lift*100.+Rot.RotateVector(Local*100.),Rot,Tile,false);
+            }
+        }
     };
     auto Kit=[&](const TCHAR* Mesh,double X,double Y,double Z=0.,double Yaw=0.,FVector Scale=FVector::OneVector){
         Form(Mesh,TEXT(""),X,Y,Z,Scale,Yaw);
+    };
+    auto StaffCabin=[&](double X,double Y,double Yaw,FVector Scale=FVector::OneVector){
+        const FVector2D Along=FVector2D(1.,0.).GetRotated(Yaw),Across(-Along.Y,Along.X);
+        const FVector Base=S.At(X,Y),Up=Base.GetSafeNormal();
+        auto Foot=[&](double A,double B){return FVector2D(X,Y)+Along*(A*Scale.X)+Across*(B*Scale.Y);};
+        const FVector2D Toe=Foot(-11.91,0.);
+        const double Lift=FMath::Max(.035,(S.At(Toe.X,Toe.Y,.19)-Base).Dot(Up)*.01);
+        Kit(TEXT("FieldCabin"),X,Y,Lift,Yaw,Scale);
+        if(Tier<2)return;
+        // Concrete shoes support level jacks on crossfall. Set the entrance
+        // from the height at the actual first tread, where the grating meets it.
+        auto Footing=[&](double A,double B,double Width,double Depth){
+            const FVector2D F=Foot(A,B);
+            const double H=Lift+(Base-S.At(F.X,F.Y)).Dot(Up)*.01;
+            if(H>.008)Form(TEXT("Cube"),TEXT("Steel"),F.X,F.Y,H*.5,{Width*Scale.X,Depth*Scale.Y,H},Yaw);
+        };
+        for(double A:{-4.4,.15,4.4})for(double B:{-2.35,2.35})Footing(A,B,1.31,1.15);
+        // FBX's lateral axis is reversed by the Unreal import.
+        Footing(-4.3,-3.52,.94,1.01);
     };
     auto Mast=[&](double X,double Y,double H){
         Form(TEXT("Cylinder"),TEXT("Steel"),X,Y,H*.5,{H*.058,H*.058,H});
@@ -142,7 +171,7 @@ void ASurveyFreight::Build(int Index,int Tier)
             }
         }
         Kit(TEXT("RefineryGate"),0.,92.,0.,90.);
-        Kit(TEXT("FieldCabin"),53.,49.,0.,90.);
+        StaffCabin(53.,49.,90.);
         if(Tier>=2){
             Slab(TEXT("Asphalt"),0.,66.,34.,72.,.18);
             for(int Segment=0;Segment<6;++Segment){
@@ -188,10 +217,10 @@ void ASurveyFreight::Build(int Index,int Tier)
         const double F=S.FaceX(),Side=S.Variant%2?1.:-1.;
         const bool Rubble=S.Commodity.Contains(TEXT("aggregate")),Slabs=S.Commodity.Contains(TEXT("slab")) || S.Commodity.Contains(TEXT("ejecta"));
         const double CabinX=M?-15.:-7., CabinY=M?42.:31.;
-        Kit(TEXT("FieldCabin"),CabinX,CabinY,0.,90.);
+        StaffCabin(CabinX,CabinY,90.);
         Kit(TEXT("ServicePod"),CabinX+8.9,CabinY+1.2,0.,0.);
         if(M){
-            Kit(TEXT("FieldCabin"),6.,47.,0.,180.);
+            StaffCabin(6.,47.,180.);
             Kit(TEXT("ServicePod"),21.,48.,0.,90.);
         }
         Mast(M?18.:13.,M?42.:29.,M?13.:8.);
@@ -199,7 +228,7 @@ void ASurveyFreight::Build(int Index,int Tier)
         if(M){
             for(int I=0;I<2+S.Variant%2;++I)Kit(TEXT("Silo"),42.+I*10.,28.);
             Kit(TEXT("Gantry"),-42.,-41.,0,0,FVector(.8));
-            Kit(TEXT("FieldCabin"),-66.,-61.,0,0,{1.65,1.4,1.3});
+            StaffCabin(-66.,-61.,0,{1.65,1.4,1.3});
         }
         if(Tier>=2)
         {
@@ -234,8 +263,12 @@ void ASurveyFreight::Build(int Index,int Tier)
                     Kit(TEXT("Manifold"),42.+Col*8.,43.+Row*6.,0.,45.+Row*90.);
                 // A smaller armoured service apron opens off the cabin court.
                 // The registered ship berth and its approach corridor stay clear.
-                Slab(TEXT("Asphalt"),-34.,46.,22.,16.,.16);
-                Kit(TEXT("BerthPanels"),-34.,46.,.19,0.,{.60,.60,1.});
+                const FVector Base=S.At(-45.,49.);
+                const FQuat Slope=FRotationMatrix::MakeFromXY(S.At(-28.,49.)-S.At(-62.,49.),
+                    S.At(-45.,61.)-S.At(-45.,37.)).ToQuat();
+                const FVector Normal=Slope.GetUpVector();
+                Instance(TEXT("Cube"),TEXT("Asphalt"),Base+Normal*8.,Slope,{34.,24.,.16},true);
+                Instance(TEXT("BerthPanels"),NAME_None,Base+Normal*18.,Slope,{34./36.,24./26.,1.},false);
                 Walkway({-29.,SpineY},{-29.,38.},.19);
             }
             Slab(TEXT("Asphalt"),M?44.:30.,-3.,M?63.:29.,10.,.15);
@@ -294,7 +327,8 @@ void ASurveyFreight::Build(int Index,int Tier)
     {
         const FVector P=S.Pad(Berth++),U=P.GetSafeNormal();
         const FQuat Q=FRotationMatrix::MakeFromZX(U,XAxis).ToQuat();
-        const double W=S.Hub()?92.:36.,D=S.Hub()?60.:26.;
+        const FVector2D Half=S.BerthHalfExtent();
+        const double W=2.*Half.X,D=2.*Half.Y;
         auto OnDeck=[&](const TCHAR* Mat,FVector Local,FVector Size,bool Solid){
             Instance(TEXT("Cube"),Mat,P+Q.RotateVector(Local*100.),Q,Size,Solid);
         };
@@ -324,10 +358,9 @@ void ASurveyFreight::Build(int Index,int Tier)
             T->SetWorldSize(Size);T->SetTextRenderColor(FColor(255,215,147));T->SetCullDistance(50000.);
         };
         Sign(S.Code+TEXT("  /  ")+(S.Hub()?TEXT("DISPATCH"):TEXT("ASSAY")),P+Q.RotateVector(FVector(220,(Y+.90)*100.,134.)),18.,-90.);
-        const double SY=S.Hub()?39.:18.;
-        Form(TEXT("Cube"),TEXT("Steel"),2.,SY,3.4,{12.,.45,2.8});
-        for(double X:{-3.,7.})Form(TEXT("Cube"),TEXT("Alloy"),X,SY,1.5,{.35,.4,3.});
-        Sign(S.Code+TEXT("\n")+S.Commodity,S.At(2.,SY-.26,3.7),52.,-90.);
+        const double SX=S.Hub()?19.:10.5,SY=S.Hub()?43.:S.Scale==EFreightScale::Medium?22.:19.;
+        Kit(TEXT("OpsPylon"),SX,SY,0.,90.);
+        Sign(S.Code+TEXT("\n")+S.Commodity,S.At(SX,SY-.34,2.55),18.,-90.);
         auto* L=NewObject<UPointLightComponent>(A);L->SetupAttachment(Root);L->RegisterComponent();
         L->SetWorldLocation(S.At(2.,Y+1.,4.));L->SetIntensity(2400.);L->SetAttenuationRadius(2300.);L->SetCastShadows(false);
     }

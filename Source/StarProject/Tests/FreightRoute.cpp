@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "SurveyTestUI.h"
+#include "SurveyFlightFixture.h"
 #include "InputKeyEventArgs.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
@@ -42,9 +43,9 @@ bool StartAt(ASurveyPawn* P,FVector Eye,FVector Ship,FVector Forward,bool Flying
     const FString Slot=TEXT("SurveyTest_")+Profile+FString::FromInt(Save->Generation%2);
     return UGameplayStatics::SaveGameToSlot(Save,Slot,0) && P->ContinueCheckpoint();
 }
-enum class ELeg { Dispatch,Select,Close,Door,Open,Inside,Seat,Board,Climb,Cruise,Descend,Stand,Aisle,Hatch,Unlatch,Stairs,Desk,Assay,Return,Finish };
+enum class ELeg { Dispatch,Select,Close,Door,Open,Inside,Seat,Board,Climb,Quantum,Cruise,Descend,Stand,Aisle,Hatch,Unlatch,Stairs,Desk,Assay,Return,Finish };
 const TCHAR* Stages[]={TEXT("Dispatch"),TEXT("SelectMine"),TEXT("CloseBook"),TEXT("ApproachHatch"),TEXT("OpenHatch"),TEXT("EnterCabin"),
-    TEXT("WalkToSeat"),TEXT("Board"),TEXT("Takeoff"),TEXT("Cruise"),TEXT("Land"),TEXT("LeaveSeat"),TEXT("Aisle"),TEXT("Hatch"),
+    TEXT("WalkToSeat"),TEXT("Board"),TEXT("Takeoff"),TEXT("Quantum"),TEXT("ShortFinal"),TEXT("Land"),TEXT("LeaveSeat"),TEXT("Aisle"),TEXT("Hatch"),
     TEXT("DeployStairs"),TEXT("WalkOff"),TEXT("AssayDesk"),TEXT("ReadManifest"),TEXT("SetReturn"),TEXT("Finish")};
 class FHaul final:public IAutomationLatentCommand
 {
@@ -89,17 +90,52 @@ public:
         case ELeg::Inside: Done=Move({220.-Local.X,-Local.Y,0.},28.) && P->InCabin();break;
         case ELeg::Seat: Done=Local.X>=420.;if(!Done)NextKeys.Add(EKeys::W);break;
         case ELeg::Board: Done=P->IsFlying();if(!Done)NextKeys.Add(EKeys::F);break;
-        case ELeg::Climb: Done=P->Altitude()>16500.;if(!Done)NextKeys.Add(EKeys::SpaceBar);break;
+        case ELeg::Climb:
+            Done=Ship.Size()>SurveyTerrain::MeanRadius+11.5e5;
+            if(!Done){NextKeys.Add(EKeys::SpaceBar);NextKeys.Add(EKeys::LeftShift);}
+            break;
+        case ELeg::Quantum:{
+            const auto Phase=P->QuantumPhase();
+            if(Phase==EQuantumPhase::Travelling)EnteredDrive=true;
+            else if(EnteredDrive){
+                Done=true;
+                Test.TestTrue(TEXT("Drive released 15 km from the selected mine"),FMath::Abs(FVector::Distance(Ship,Pad)-15.e5)<15000.);
+            }else{
+                Aim(Pad-Ship,Dt);
+                if(Phase==EQuantumPhase::Idle)NextKeys.Add(EKeys::B);
+                if(Phase==EQuantumPhase::Ready)NextKeys.Add(EKeys::LeftMouseButton);
+            }
+            break;}
         case ELeg::Cruise:{
-            const double Dist=Rem.Size2D();
-            Done=Move(Rem,52.);
-            if(Dist>18000.)NextKeys.Add(EKeys::LeftShift);
-            else if(Dist<1000.)NextKeys.Add(EKeys::LeftAlt);
+            // At release, fly the last 15 km by thruster. Follow a level
+            // attitude and translate to a point above the actual skid deck.
+            const FVector BerthHeading=FVector::VectorPlaneProject(Pad-Hub.Pad(),Mine.Up).GetSafeNormal();
+            Aim(BerthHeading,Dt);
+            const FQuat Hull=P->GetActorQuat();
+            const FVector LocalUp=Hull.UnrotateVector(Mine.Up);
+            const double Roll=FMath::RadiansToDegrees(FMath::Atan2(LocalUp.Y,LocalUp.Z));
+            const double Rate=FSurveyFlightFixture::RollRate(*P);
+            const double RollError=Roll-Rate*FMath::Abs(Rate)/(2.*185.);
+            if(FMath::Abs(RollError)>.17)NextKeys.Add(RollError>0?EKeys::E:EKeys::Q);
+            const FVector Goal=Pad+Mine.Up*2400.;
+            const FVector Delta=Goal-Ship;
+            const double Distance=Delta.Size();
+            const FVector Vel=FSurveyFlightFixture::Velocity(*P);
+            const double Brake=FMath::Max(140.,Vel.SizeSquared()/(2.*9000.)+Vel.Size()*.16);
+            if(Distance>FMath::Max(10000.,Brake+1800.))NextKeys.Add(EKeys::LeftShift);
+            else if(Distance<2300.)NextKeys.Add(EKeys::LeftAlt);
+            const FVector Correction=Hull.UnrotateVector(Delta-Vel*FMath::Min(.8,Vel.Size()/24000.+.11));
+            const double Gate=FMath::Max(16.,Correction.GetAbsMax()*.27);
+            if(FMath::Abs(Correction.X)>Gate)NextKeys.Add(Correction.X>0?EKeys::W:EKeys::S);
+            if(FMath::Abs(Correction.Y)>Gate)NextKeys.Add(Correction.Y>0?EKeys::D:EKeys::A);
+            if(FMath::Abs(Correction.Z)>Gate)NextKeys.Add(Correction.Z>0?EKeys::SpaceBar:EKeys::LeftControl);
+            Done=Distance<60. && Vel.Size()<300. && FMath::Abs(Roll)<.7 && FMath::Abs(LocalUp.X)<.004;
             break;}
         case ELeg::Descend:
             Done=P->IsShipLanded();
             if(!Done){NextKeys.Add(EKeys::LeftControl);if(P->Altitude()<1100.)NextKeys.Add(EKeys::LeftAlt);}
             else{
+                Frame=P->GetActorQuat();
                 AroundBow=Frame.UnrotateVector(Mine.Desk()-Ship).Y>0.;Waypoint=0;
                 Test.TestTrue(TEXT("Four skids settled on assigned berth"),FVector::Dist(Ship,Pad+Mine.Up*220.)<150.);
             }
@@ -135,7 +171,7 @@ public:
         if(Done){
             UE_LOG(LogTemp,Display,TEXT("FREIGHT_ROUTE %s complete %.2fs, eye %s"),Stages[int(Stage)],Age,*Eye.ToString());
             Age=0.;NextKeys.Reset();Stage=ELeg(int(Stage)+1);
-        }else if(Age>(Stage==ELeg::Cruise?115.:40.)){
+        }else if(Age>(Stage==ELeg::Cruise?155.:Stage==ELeg::Climb?100.:Stage==ELeg::Quantum?65.:40.)){
             Test.AddError(FString::Printf(TEXT("Timed out %s: local %s remaining %s landed %d cabin %d context %d altitude %.2f"),
                 Stages[int(Stage)],*Local.ToString(),*Rem.ToString(),P->IsShipLanded(),P->InCabin(),P->FreightContext,P->Altitude()));return End();
         }
@@ -144,7 +180,18 @@ public:
 private:
     ASurveyPawn* P; APlayerController* PC=nullptr;FFreightSite Hub,Mine;FAutomationTestBase& Test;
     FVector Heading,Pad;FQuat Frame;bool AroundBow=false;int Waypoint=0;double Age=0.,Start=0.,LastShot=0.;ELeg Stage=ELeg::Dispatch;
-    bool Film=false;int Frames=0;FDelegateHandle Handle;FString Dir,Timing;TSet<FKey> Held,NextKeys;
+    bool Film=false,EnteredDrive=false;int Frames=0;FDelegateHandle Handle;FString Dir,Timing;TSet<FKey> Held,NextKeys;
+    void Aim(FVector Direction,double Dt)
+    {
+        const FVector Local=P->GetActorQuat().UnrotateVector(Direction.GetSafeNormal());
+        const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(Local.Y,Local.X));
+        const double Pitch=FMath::RadiansToDegrees(FMath::Atan2(Local.Z,Local.Size2D()));
+        auto Mouse=[&](FKey K,double Angle){
+            const double Axis=FMath::Clamp(Angle*.60,-75.*Dt,75.*Dt)/(.07*.45);
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,IE_Axis,Axis,1));
+        };
+        Mouse(EKeys::MouseX,Yaw);Mouse(EKeys::MouseY,Pitch);
+    }
     bool Move(FVector Delta,double Tol)
     {
         if(Delta.Size2D()<Tol)return true;
@@ -266,6 +313,34 @@ bool FFreightHaul::RunTest(const FString&)
     }
     if(!TestTrue(TEXT("Start at dispatch on isolated landed checkpoint"),StartAt(P,Hub.Desk(),Hub.Pad()+Hub.Up*220.,Heading,false)))return false;
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FHaul>(P,Hub,Mine,*this));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFreightRelocation,"StarProject.Freight.LegacyLayout",EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+bool FFreightRelocation::RunTest(const FString&)
+{
+    FString Profile;
+    if(!FParse::Value(FCommandLine::Get(),TEXT("SurveyTestProfile="),Profile)){AddInfo(TEXT("Requires isolated SurveyTestProfile"));return true;}
+    auto* P=CastChecked<ASurveyPawn>(GEngine->GameViewport->GetWorld()->GetFirstPlayerController()->GetPawn());
+    const auto& Site=P->Freight->Sites()[P->Freight->ByCode(TEXT("R01-D1-S001"))];
+    const FVector OldUp=FRotator(-.24421712,2.28990634,0.).Vector();
+    const FVector OldPad=OldUp*(SurveyTerrain::GroundRadius(OldUp)+29.);
+    const FVector East=FVector::UpVector.Cross(OldUp).GetSafeNormal();
+    const FVector Along=OldUp.Cross(East).RotateAngleAxis(-337.6122,OldUp);
+    const FQuat Q=FRotationMatrix::MakeFromZX(OldUp,Along).ToQuat();
+    auto* Old=NewObject<USurveyJournal>();Old->Version=2;Old->Generation=FDateTime::UtcNow().GetTicks();
+    Old->Pilot=FSurveyFix::At(OldPad+Q.RotateVector(FVector(220,1000,175)));
+    Old->Vessel=FSurveyFix::At(OldPad+OldUp*220.);Old->Forward=Old->ShipForward=Along;
+    FSurveyMark Named;Named.Name=TEXT("My assay station");Named.Source=TEXT("Freight/")+Site.Code;Named.Fix=FSurveyFix::At(OldPad);
+    FSurveyMark Field=Named;Field.Name=TEXT("Unassigned survey");Field.Source=TEXT("");
+    Old->Marks={Named,Field};Old->Destination=20;
+    if(!TestTrue(TEXT("Restore previous shipping layout"),UGameplayStatics::SaveGameToSlot(Old,TEXT("SurveyTest_")+Profile+FString::FromInt(Old->Generation%2),0) && P->ContinueCheckpoint()))return false;
+    TestTrue(TEXT("Parked hull and pilot moved with the station and are supported"),
+        FVector::Dist(P->ShipPosition(),Site.Pad()+Site.Up*220.)<40. && FVector::Dist(P->GetActorLocation(),Site.Desk())<65. && P->IsShipLanded());
+    TestTrue(TEXT("Named mark kept its ID, name and current berth"),P->Destination==20 && P->TargetLabel(20)==Named.Name && P->TargetPosition().Equals(Site.Pad(),1.));
+    TestTrue(TEXT("Player geographic mark kept its original fix"),P->Marks.Num()==2 && P->Marks[1].Fix.Resolve().Equals(OldPad,1.));
+    P->MarkPosition(Site.Name,Site.Pad(),Named.Source);
+    TestTrue(TEXT("Repeat selection kept a single renamed mark"),P->Marks.Num()==2 && P->Destination==20 && P->TargetLabel(20)==Named.Name);
+    TestTrue(TEXT("New checkpoint restarts at relocated station"),P->WriteCheckpoint() && P->ContinueCheckpoint() && P->TargetPosition().Equals(Site.Pad(),1.) && FVector::Dist(P->GetActorLocation(),Site.Desk())<65.);
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFreightPerf,"StarProject.Freight.FirstApproach",EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)

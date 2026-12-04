@@ -29,8 +29,13 @@ namespace SurveyFlight
         FVector Radial=FVector::UpVector,Tangent=FVector::ForwardVector;
         double Angle=0.,Crown=0.,Duration=12.;
         static FQuantumArc Plan(FVector From,FVector Beacon,double PlanetRadius,double Release);
+        void ClearStation(FVector Center,double Radius,FVector StationAxis);
         FVector Position(double Fraction) const;
         FVector Direction(double Fraction) const;
         static double Progress(double Fraction);
+    private:
+        FVector Bypass=FVector::ZeroVector;
+        double Entry=0.,Exit=1.;
+        double BypassWeight(double U,double& Derivative) const;
     };
 }

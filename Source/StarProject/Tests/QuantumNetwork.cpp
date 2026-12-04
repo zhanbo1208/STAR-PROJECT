@@ -71,7 +71,7 @@ bool FQuantumNetworkTest::RunTest(const FString&)
             const FVector Start=Origin.Position+Origin.Position.GetSafeNormal()*40.e5;
             const FVector Target=P->BeaconPosition(Destination.Id);
             if(FVector::Dist(Start,Target)<P->QuantumMinRangeKm*1.e5) continue;
-            const auto Route=SurveyFlight::FQuantumArc::Plan(Start,Target,SurveyTerrain::MeanRadius,15.e5);
+            const auto Route=P->PlanQuantumRoute(Start,Target);
             ++PairCount;Curves+=Route.Angle>0.;
             Shortest=FMath::Min(Shortest,Route.Duration);Longest=FMath::Max(Longest,Route.Duration);
             TestTrue(TEXT("Route ends on the destination release sphere"),FMath::IsNearlyEqual(FVector::Dist(Route.End,Target),15.e5,.01));

@@ -119,6 +119,7 @@ bool FHangarArrival::RunTest(const FString&)
     FSurveyFlightFixture::WalkOffShip(P,this);
     const FVector North=Port->GetActorTransform().GetUnitAxis(EAxis::Y);
     const FVector Hall=Port->PadPosition(0)+North*6100.+Port->GetActorUpVector()*175.;
+    FSurveyFlightFixture::ClearParkedHull(P,Hall,this);
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkThroughHall>(P,Hall,North,this));
     After(.15f,[=,this]{
         TestTrue(TEXT("Pilot walks through hangar 01 into passenger hall"),!P->IsFlying() && FVector::Dist(P->GetActorLocation(),Hall)<100.);
