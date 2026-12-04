@@ -1,4 +1,5 @@
 #include "SurveyFlightDynamics.h"
+#include "Algo/BinarySearch.h"
 
 namespace SurveyFlight
 {
@@ -43,16 +44,12 @@ FQuantumArc FQuantumArc::Plan(FVector From,FVector Beacon,double PlanetRadius,do
         }
         R.Angle=FMath::Atan2((R.Radial^To).Size(),R.Radial.Dot(To));
         R.Crown=FMath::Min(PlanetRadius*.045,PlanetRadius*R.Angle*.08);
+
+        R.CacheArcLengths();
     }
     const double Length=R.Angle>0. ? FVector2D(R.Angle*.5*(From.Size()+R.End.Size()),R.End.Size()-From.Size()).Size() : Segment.Size();
     R.Duration=FMath::Lerp(10.3,14.6,FMath::Clamp(Length/(PlanetRadius*PI),0.,1.));
     return R;
-}
-
-double FQuantumArc::Progress(double Fraction)
-{
-    const double T=FMath::Clamp(Fraction,0.,1.);
-    return T*T*T*(10.+T*(-15.+6.*T));
 }
 
 void FQuantumArc::ClearStation(FVector Center,double Radius,FVector StationAxis)
@@ -76,6 +73,7 @@ void FQuantumArc::ClearStation(FVector Center,double Radius,FVector StationAxis)
         if(Side.IsNearlyZero()){FVector Spare;Unit.FindBestAxisVectors(Side,Spare);}
     }
     Bypass=Side*(Radius-Away.Size());
+    CacheArcLengths();
 }
 
 double FQuantumArc::BypassWeight(double U,double& Derivative) const
@@ -89,7 +87,43 @@ double FQuantumArc::BypassWeight(double U,double& Derivative) const
     return T*T*(3.-2.*T);
 }
 
-FVector FQuantumArc::Position(double U) const
+void FQuantumArc::CacheArcLengths()
+{
+    // Both a planetary arc and a station detour can vary in speed with the curve parameter.
+    constexpr int32 Segments=128;
+    ArcLengths.Reset(Segments+1);
+    ArcLengths.Add(0.);
+    FVector Previous=Start;
+    for(int32 I=1;I<=Segments;++I)
+    {
+        const FVector Point=PointAtParameter(double(I)/Segments);
+        ArcLengths.Add(ArcLengths.Last()+FVector::Dist(Previous,Point));
+        Previous=Point;
+    }
+}
+
+double FQuantumArc::LengthCm() const
+{
+    return ArcLengths.IsEmpty()?FVector::Dist(Start,End):ArcLengths.Last();
+}
+
+double FQuantumArc::ParameterAtDistance(double Fraction) const
+{
+    Fraction=FMath::Clamp(Fraction,0.,1.);
+    if(ArcLengths.IsEmpty() || Fraction==0. || Fraction==1.) return Fraction;
+    const double Distance=Fraction*ArcLengths.Last();
+    const int32 Next=Algo::LowerBound(ArcLengths,Distance);
+    const int32 Prev=Next-1;
+    const double Within=(Distance-ArcLengths[Prev])/(ArcLengths[Next]-ArcLengths[Prev]);
+    return (Prev+Within)/(ArcLengths.Num()-1);
+}
+
+FVector FQuantumArc::Position(double DistanceFraction) const
+{
+    return PointAtParameter(ParameterAtDistance(DistanceFraction));
+}
+
+FVector FQuantumArc::PointAtParameter(double U) const
 {
     if(U<=0.) return Start;
     if(U>=1.) return End;
@@ -102,8 +136,9 @@ FVector FQuantumArc::Position(double U) const
     return H*(Radial*FMath::Cos(Angle*U)+Tangent*FMath::Sin(Angle*U));
 }
 
-FVector FQuantumArc::Direction(double U) const
+FVector FQuantumArc::Direction(double DistanceFraction) const
 {
+    const double U=ParameterAtDistance(DistanceFraction);
     if(Angle<=UE_DOUBLE_SMALL_NUMBER)
     {
         double Slope;BypassWeight(U,Slope);

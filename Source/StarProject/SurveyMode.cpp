@@ -296,7 +296,7 @@ void ASurveyPawn::Tick(float Dt)
         if(bInCabin || (bExteriorSuit && LocalEye.SizeSquared()<FMath::Square(1800.)))
         {
             P=NewHull.TransformPosition(LocalEye);
-            SuitDrift=(P-GetActorLocation())/FMath::Max(double(Dt),1.e-6);
+            SuitDrift=InTransit?FVector::ZeroVector:(P-GetActorLocation())/FMath::Max(double(Dt),1.e-6);
             SetActorLocation(P);
         }
         if(bExteriorSuit || (!bInCabin && NearDoor && !IsShipLanded() &&

@@ -187,6 +187,11 @@ int ASurveyPawn::NextQuantumBeacon() const
 
 void ASurveyPawn::StopQuantum()
 {
+    if(DrivePhase==EQuantumPhase::Travelling)
+    {
+        FlightSpeedMS=0.;
+        VerticalSpeed=0.;
+    }
     DrivePhase=EQuantumPhase::Idle;
     DriveTime=0.;
     DriveTarget=INDEX_NONE;
@@ -198,8 +203,9 @@ void ASurveyPawn::StopQuantum()
 
 bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
 {
+    const bool WasTravelling=DrivePhase==EQuantumPhase::Travelling;
     if(!Held){HoldB=0.;bHoldConsumed=false;}
-    if(!bFlying && DrivePhase!=EQuantumPhase::Travelling){StopQuantum();return false;}
+    if(!bFlying && !WasTravelling){StopQuantum();return false;}
     if(Held && !bHoldConsumed && (HoldB+=Dt)>=1.)
     {
         bHoldConsumed=true;
@@ -207,7 +213,7 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         {
             StopQuantum();
             Report(TEXT("Quantum drive cancelled"));
-            return false;
+            return WasTravelling;
         }
         if(QuantumBeacons.IsEmpty()){Report(TEXT("Beacon signal unavailable"));return false;}
         DriveTarget=PlottedBeacon();
@@ -228,7 +234,7 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         if(DriveTarget==INDEX_NONE) return false;
     }
     const FVector Target=BeaconPosition(DriveTarget);
-    if(Target.IsNearlyZero()){StopQuantum();Report(TEXT("Beacon signal lost"));return false;}
+    if(Target.IsNearlyZero()){StopQuantum();Report(TEXT("Beacon signal lost"));return WasTravelling;}
     if(DrivePhase!=EQuantumPhase::Travelling && (!QuantumAltitudeClear() || !BeaconInRange(Target)))
     {
         CalibrationTime=HoldLaunch=0.; bLaunchArmed=false;
@@ -254,22 +260,23 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         DrivePhase=EQuantumPhase::Travelling;
         DriveTime=0.;
         DriveRoute=PlanQuantumRoute(ShipPosition(),Target);
-        HullVelocity=FVector::ZeroVector; RollRate=0.;
+        HullVelocity=FVector::ZeroVector;
+        RollRate=0.;
+        MouseBank=0.;
         PlotQuantumArrival();
     }
 
     const double Previous=DriveTime;
     DriveTime=FMath::Min(DriveTime+Dt,DriveRoute.Duration);
-    const FVector Start=ShipPosition();
-    FVector End=Start;
+    FVector End=ShipPosition();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(QuantumFlight),false,this);
     Query.AddIgnoredActor(Ship);
     // Sweep sub-arcs even after a long frame. A chord across a planet is not a flight path.
     const int32 Steps=FMath::Max(1,FMath::CeilToInt((DriveTime-Previous)*30.));
     for(int32 I=1;I<=Steps;++I)
     {
-        const double T=FMath::Lerp(Previous,DriveTime,double(I)/Steps)/DriveRoute.Duration;
-        const FVector Next=DriveRoute.Position(SurveyFlight::FQuantumArc::Progress(T));
+        const double Fraction=FMath::Lerp(Previous,DriveTime,double(I)/Steps)/DriveRoute.Duration;
+        const FVector Next=DriveRoute.Position(Fraction);
         FHitResult Hit;
         if(Next.Size()<SurveyTerrain::GroundRadius(Next)+160. ||
             (!Next.Equals(End,.01) && GetWorld()->SweepSingleByChannel(Hit,End,Next,FQuat::Identity,
@@ -279,17 +286,18 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         }
         End=Next;
     }
-    const double U=SurveyFlight::FQuantumArc::Progress(DriveTime/DriveRoute.Duration);
-    const FVector Direction=DriveRoute.Direction(U);
+    const double Fraction=DriveTime/DriveRoute.Duration;
+    const FVector Velocity=DriveRoute.Direction(Fraction)*(DriveRoute.LengthCm()/DriveRoute.Duration);
     const FQuat Old=Ship->GetActorQuat();
-    const FQuat Facing=FQuat::FindBetweenNormals(Old.GetForwardVector(),Direction)*Old;
-    const FQuat Frame=FQuat::Slerp(Old,Facing,1.-FMath::Exp(-Dt*5.)).GetNormalized();
+    const FQuat Frame=(FQuat::FindBetweenNormals(Old.GetForwardVector(),Velocity.GetSafeNormal())*Old).GetNormalized();
     Ship->SetActorLocationAndRotation(End,Frame);
     if(bFlying) SetActorLocationAndRotation(End,Frame);
     SetDeckStatus(EDeckStatus::Flight);
-    FlightSpeedMS=(End-Start).Size()/(100.*FMath::Max(double(Dt),1.e-6));
-    VerticalSpeed=(End.Size()-Start.Size())/(100.*FMath::Max(double(Dt),1.e-6));
+    FlightSpeedMS=Velocity.Size()*.01;
+    VerticalSpeed=Velocity.Dot(End.GetSafeNormal())*.01;
     if(DriveTime>=DriveRoute.Duration)
-    {LastArrival=DriveTarget;StopQuantum();Report(TEXT("Quantum complete / manual flight"));}
+    {
+        LastArrival=DriveTarget;StopQuantum();Report(TEXT("Quantum complete / manual flight"));
+    }
     return true;
 }

@@ -63,7 +63,7 @@ bool FQuantumNetworkTest::RunTest(const FString&)
         P->TickQuantum(false,false,0,.1f);
     };
     int PairCount=0, Curves=0;
-    double Shortest=DBL_MAX,Longest=0.,WorstKink=0.,MinimumGround=DBL_MAX;
+    double Shortest=DBL_MAX,Longest=0.,WorstKink=0.,MinimumGround=DBL_MAX,WorstSpeedError=0.;
     for(const auto& Origin:P->QuantumBeacons)
         for(const auto& Destination:P->QuantumBeacons)
         {
@@ -76,10 +76,15 @@ bool FQuantumNetworkTest::RunTest(const FString&)
             Shortest=FMath::Min(Shortest,Route.Duration);Longest=FMath::Max(Longest,Route.Duration);
             TestTrue(TEXT("Route ends on the destination release sphere"),FMath::IsNearlyEqual(FVector::Dist(Route.End,Target),15.e5,.01));
             FVector Last=Route.Direction(0.);
+            FVector PreviousPoint=Start;
+            const double ExpectedStep=Route.LengthCm()/240.;
             for(int I=0;I<=240;++I)
             {
-                const double U=SurveyFlight::FQuantumArc::Progress(double(I)/240.);
-                const FVector Point=Route.Position(U),Direction=Route.Direction(U);
+                const double Fraction=double(I)/240.;
+                const FVector Point=Route.Position(Fraction),Direction=Route.Direction(Fraction);
+                if(I>0)
+                    WorstSpeedError=FMath::Max(WorstSpeedError,FMath::Abs(FVector::Dist(PreviousPoint,Point)/ExpectedStep-1.));
+                PreviousPoint=Point;
                 MinimumGround=FMath::Min(MinimumGround,Point.Size()-SurveyTerrain::GroundRadius(Point));
                 WorstKink=FMath::Max(WorstKink,FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Last.Dot(Direction),-1.,1.))));
                 Last=Direction;
@@ -89,6 +94,8 @@ bool FQuantumNetworkTest::RunTest(const FString&)
         PairCount,Curves,Shortest,Longest,WorstKink,MinimumGround/1.e5));
     TestTrue(TEXT("Every eligible facility pair stays clear and within the travel window"),
         PairCount>0 && Curves>0 && Shortest>=10. && Longest<=15. && MinimumGround>160. && WorstKink<4.);
+    AddInfo(FString::Printf(TEXT("Largest deviation from cruise speed across all 240 intervals per route: %.3f%%"),WorstSpeedError*100.));
+    TestTrue(TEXT("Straight and curved routes cover equal distances in equal times"),WorstSpeedError<.005);
     auto Completed=MakeShared<int>(0);
     // Each run advances the same drive, input gates, collision sweeps and arrival
     // code as the pawn tick. Fixed input intervals avoid a 20-minute real-time wait.
@@ -125,10 +132,12 @@ bool FQuantumNetworkTest::RunTest(const FString&)
                     Transit+=Step;
                     P->TickQuantum(false,false,0,Step);
                 }
-                TestTrue(B.Label+TEXT(" / native drive releases in 10¨C15 seconds"),Transit>=10. && Transit<=15.);
+                TestTrue(B.Label+TEXT(" / native drive releases in 10-15 seconds"),Transit>=10. && Transit<=15.);
                 const bool Reached=P->QuantumPhase()==EQuantumPhase::Idle && P->LastArrival==B.Id &&
                     FMath::IsNearlyEqual(FVector::Dist(P->ShipPosition(),Fix)*1.e-5,15.,.01) && P->PlottedBeacon()==B.Id;
                 TestTrue(B.Label+TEXT(" / arrived at matching facility"),Reached);
+                TestTrue(B.Label+TEXT(" / hull and instruments stop on the release frame"),
+                    P->HullVelocity.IsZero() && P->RollRate==0. && P->FlightSpeedMS==0. && P->VerticalSpeed==0.);
                 if(Reached) ++*Completed;
             }
         });
@@ -169,9 +178,15 @@ bool FQuantumNetworkTest::RunTest(const FString&)
         if(!TestNotNull(TEXT("Far hemisphere freight station"),Remote)) return;
         Aim(Eye,Remote->Position);Prepare();
         for(int I=0;I<61;++I) P->TickQuantum(false,false,0,.1f);
+        P->HullVelocity=P->Ship->GetActorRightVector()*25000.;
+        P->RollRate=40.;
+        P->MouseBank=8.;
         for(int I=0;I<11;++I) P->TickQuantum(false,true,0,.1f);
         const int Target=P->DriveTarget;
         TestEqual(TEXT("Free aim acquires the distant region without a plotted route"),Target,Remote->Id);
+        TestTrue(TEXT("Quantum takes over translation and rotation from manual cruise"),
+            P->HullVelocity.IsZero() && P->RollRate==0. && P->MouseBank==0. &&
+            P->Ship->GetActorForwardVector().Equals(P->DriveRoute.Direction(P->DriveTime/P->DriveRoute.Duration),.0001));
         double MinClearance=DBL_MAX;
         int Steps=0;
         while(P->QuantumPhase()==EQuantumPhase::Travelling && Steps++<4000)

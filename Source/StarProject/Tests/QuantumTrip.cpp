@@ -54,6 +54,15 @@ public:
             Test->TestTrue(TEXT("Launch takes a deliberate hold"),Travel-Ready>=.98 && Travel-Ready<1.2);
         }
         const double Step=FVector::Distance(Previous,Position);
+        if(Phase==EQuantumPhase::Travelling && Now>SampleTime)
+        {
+            const double Interval=Now-SampleTime;
+            LastSpeed=Step*.01/Interval;
+            if(SampledSeconds==0.) FirstSpeed=LastSpeed;
+            SampledMetres+=Step*.01;
+            SampledSeconds+=Interval;
+        }
+        SampleTime=Now;
         if(Step>0.1){++MovingFrames;MaxStep=FMath::Max(MaxStep,Step);}
         if(MovingFrames==60 && !Captured && Beacon==ASurveyPawn::StationBeacon)
         {
@@ -68,6 +77,11 @@ public:
                 Beacon,Ready-Calibration,Now-Travel,MovingFrames,MaxStep/1.e5,Range));
             Test->TestTrue(TEXT("Releases 15 km from live destination"),FMath::IsNearlyEqual(Range,15.,.08));
             Test->TestTrue(TEXT("In-system transit takes 10 to 15 seconds"),Now-Travel>=10. && Now-Travel<=15.);
+            const double Cruise=SampledMetres/FMath::Max(SampledSeconds,1.e-6);
+            Test->AddInfo(FString::Printf(TEXT("Observed quantum speed, first / mean / last full frame: %.1f / %.1f / %.1f m/s"),
+                FirstSpeed,Cruise,LastSpeed));
+            Test->TestTrue(TEXT("Launch and final approach both travel at cruise speed"),Cruise>0. &&
+                FMath::IsNearlyEqual(FirstSpeed,Cruise,.01*Cruise) && FMath::IsNearlyEqual(LastSpeed,Cruise,.01*Cruise));
             Test->TestTrue(TEXT("Continuous travel with manual control restored"),MovingFrames>30 && MaxStep<1.e7 && Pilot->IsFlying());
             return true;
         }
@@ -84,6 +98,7 @@ private:
     ASurveyPawn* Pilot;
     int Beacon,MovingFrames=0;
     double Start=-1.,Calibration=-1.,Ready=-1.,Travel=-1.,MaxStep=0.;
+    double SampleTime=0.,SampledSeconds=0.,SampledMetres=0.,FirstSpeed=0.,LastSpeed=0.;
     FVector Previous=FVector::ZeroVector;
     bool Captured=false;
 };

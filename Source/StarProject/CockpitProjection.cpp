@@ -239,7 +239,7 @@ public:
             const FVector Target=P->BeaconPosition(Focus);
             const bool HasFix=Focus!=INDEX_NONE;
             const double Range=HasFix?FVector::Dist(Pos,Target):0.;
-            const double Fraction=Travel?SurveyFlight::FQuantumArc::Progress(P->DriveTime/P->DriveRoute.Duration):
+            const double Fraction=Travel?P->DriveTime/P->DriveRoute.Duration:
                 Focus==P->DriveTarget?P->CalibrationFraction():0.;
             const bool Clear=P->QuantumAltitudeClear(), Aligned=P->BeaconAligned();
             const bool TooClose=HasFix && !P->BeaconInRange(Target);
@@ -530,7 +530,7 @@ public:
             if(P->DrivePhase==EQuantumPhase::Travelling)
             {
                 State=TEXT("IN TRANSIT");
-                Fraction=SurveyFlight::FQuantumArc::Progress(P->DriveTime/P->DriveRoute.Duration);
+                Fraction=P->DriveTime/P->DriveRoute.Duration;
             }
             else if(Active)
             {
