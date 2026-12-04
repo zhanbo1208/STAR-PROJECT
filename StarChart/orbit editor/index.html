@@ -18,6 +18,21 @@ dialog{border:1px solid #496064;background:#101e23;color:var(--ink);border-radiu
 @media(max-width:790px){.layout{grid-template-columns:minmax(0,1fr)}.stage{height:clamp(355px,63vw,505px)}.mast{height:59px;gap:22px}.brand small{font-size:8px}.tools>span{display:none}.tools button{border:none;padding:0}.directory{margin-top:9px}aside{margin-top:3px}#portrait{height:148px}.pinList{max-height:300px}.facts{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:510px){main{padding:18px 10px}.mast{padding:0 13px;gap:16px}.brand{gap:8px}.brand strong{font-size:18px}.brand small{display:none}.insignia{transform:scale(.8);margin-left:-3px}nav{gap:9px}nav button,.tools .quiet{font-size:12px}.tools{gap:0}.heading{margin-bottom:13px}.heading p{font-size:12px}.outline{padding:8px 10px}.stage{height:380px}.chartTop,.mapFoot{left:10px;right:10px}.mapFoot{font-size:10px}.planetCard{flex:1 0 44%}#planetList{display:grid;grid-template-columns:1fr 1fr;padding:0 8px 8px;gap:3px}.lineTitle{padding:9px 13px}.facts{grid-template-columns:1fr 1fr}.heading h1{font-size:27px}.zoom{right:9px}.seg button{font-size:12px}.tools .quiet{white-space:nowrap}}
 
+#deleteOrbit{margin-right:auto;color:#f0aa99}#deleteOrbit:hover{color:#ffd1c4}
+.arrayPortrait{display:block;width:100%;height:205px;margin:10px 0;object-fit:contain;background:#394953}
+.phasePicker{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(95px,1fr);align-items:center;gap:14px;margin:12px 0}
+#phaseMap{display:block;width:100%;height:146px;background:#09171b;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line);touch-action:none;cursor:crosshair}
+.phasePicker label{margin:0}.phasePicker p{margin:7px 0 0;color:var(--muted);font-size:12px}
+#spatialBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+#spatialBrowse,#spatialModes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#spatialBrowse select{width:auto;max-width:min(230px,48vw);min-height:32px;margin:0;padding-block:4px;font-size:13px}
+#spatialBar button{font-size:13px;padding:6px 9px}#spatialBar .viewTools{display:flex;gap:10px;margin-left:auto}
+#spatialModes button[aria-pressed=true]{background:#25453f;color:#b5f1df}
+#spatialDock{padding:16px 18px}#spatialDock label{margin:8px 0}#spatialDock .dialogHead{margin-bottom:8px}
+#spatialDock h2{font-size:20px;overflow-wrap:anywhere}#spatialDock .contextField,#spatialDock #phaseMap,#spatialDock #phaseHelp,#spatialDock #orbitHint{display:none}
+#spatialDock .phasePicker{display:block;margin:0}#spatialDock .dialogActions{flex-wrap:wrap;align-items:center}
+@media(max-width:790px){.layout:has(#spatialDock:not([hidden])) .mapCol{display:contents}.layout:has(#spatialDock:not([hidden])) .directory{order:2}}
+@media(max-width:510px){#spatialBar{padding:8px}#spatialModes{gap:0}.chartTop .seg button{padding:5px 7px}.chartTop .chip{font-size:10px;letter-spacing:0}.mapFoot{align-items:flex-end}.mapFoot #mapCaption{max-width:74%}}
 </style>
 </head>
 <body>
@@ -33,28 +48,41 @@ dialog{border:1px solid #496064;background:#101e23;color:var(--ink);border-radiu
     <section class="mapCol" aria-label="星图">
       <div class="stage" id="stage">
         <canvas id="map" tabindex="0" aria-label="交互星图，可通过下方天体目录及右侧面板操作"></canvas>
-        <div class="chartTop"><span class="chip" id="projection"></span><div id="viewSwitch" class="seg" hidden><button data-view="surface">地表</button><button data-view="local">环行轨道</button></div></div>
+        <div class="chartTop"><span class="chip" id="projection"></span><div id="viewSwitch" class="seg"><button data-view="system">俯视</button><button data-view="surface">地表</button><button data-view="local">环行轨道</button><button data-view="spatial">三维轨道</button></div></div>
         <div class="zoom"><button id="zoomIn" aria-label="放大">+</button><button id="zoomOut" aria-label="缩小">−</button><button id="fit" aria-label="适配视图" title="适配视图">⌖</button></div>
         <div id="surfaceAction" hidden><button id="markBtn" class="outline">＋ 标记位置</button></div>
         <div class="mapFoot"><span id="mapCaption"></span><span class="scale" id="scale"><span></span></span></div>
       </div>
+      <div id="spatialBar" hidden>
+        <div id="spatialBrowse"><select id="spatialTarget" aria-label="三维轨道目标"></select><button id="addSpatial" class="primary">创建轨道</button><button id="editSpatial" class="outline">调整轨道</button></div>
+        <div id="spatialModes" class="seg" role="group" aria-label="三维编辑工具" hidden><button data-tool="place">目标位置</button><button data-tool="peri">近心点</button><button data-tool="apo">远心点</button><button data-tool="plane">轨道面</button><button data-tool="camera">视角</button></div>
+        <div class="viewTools"><button id="frameSpatial" class="quietLink">聚焦轨道</button><button id="faceSpatial" class="quietLink">正视轨道</button></div>
+      </div>
       <section class="directory"><div class="lineTitle"><h2>行星目录</h2><span>由内向外</span></div><div id="planetList"></div></section>
     </section>
-    <aside><div class="railHead"><h2>天体档案</h2><span class="eyebrow">BODY FILE</span></div>
+    <aside id="bodyFile"><div class="railHead"><h2>天体档案</h2><span class="eyebrow">BODY FILE</span></div>
       <div id="portrait"><canvas id="hero" aria-hidden="true"></canvas><div class="heroText"><span id="orbitIndex"></span><h2 id="bodyName"></h2><p id="geology"></p></div></div>
       <div id="tabs" class="tabs"></div><div id="panel"></div>
     </aside>
+    <aside id="spatialDock" aria-label="三维轨道编辑" hidden></aside>
   </div>
 </main>
 <div role="status" aria-live="polite" id="toast"></div>
 <dialog id="editor"><form id="orbitForm">
-  <div class="dialogHead"><div><div class="eyebrow">ORBIT EDITOR</div><h2>轨道编辑</h2></div><button type="button" class="close" aria-label="关闭">×</button></div>
-  <label>中心天体<select id="parent"></select></label><label>轨道对象<select id="target"></select></label>
-  <div id="newFields"><div class="fields"><label>对象名称<input id="newName" maxlength="50"></label><label>天体类型<select id="newKind"></select></label></div><label id="newRadiusField">行星半径（km）<input type="number" id="newRadius" step="any" min="0.01" value="1000"></label></div>
+  <div class="dialogHead"><div><div class="eyebrow">ORBIT EDITOR</div><h2 id="orbitTitle">轨道编辑</h2></div><button type="button" class="close" aria-label="关闭">×</button></div>
+  <label class="contextField">中心天体<select id="parent"></select></label><label class="contextField">轨道对象<select id="target"></select></label>
+  <label id="newNameField">对象名称<input id="newName" maxlength="50"></label>
+  <label id="kindField">天体类型<select id="newKind"></select></label>
+  <label id="newRadiusField">行星半径（km）<input type="number" id="newRadius" step="any" min="0.01" value="1000"></label>
   <label id="distanceLabel"><span>轨道半长轴（km）</span><input id="distance" type="number" step="any" min="0.01" required></label>
-  <div class="fields"><label>偏心率<input id="ecc" type="number" min="0" max="0.95" step="any" required></label><label>轨道相位（°）<input id="phase" type="number" min="0" max="360" step="any" required></label></div>
-  <label>近心点方向（°）<input id="peri" type="number" min="0" max="360" step="any" required></label>
-  <p class="muted" id="orbitHint"></p><p class="error" id="orbitError" role="alert"></p><div class="dialogActions"><button type="button" class="quiet cancel">取消</button><button class="primary" type="submit">保存轨道</button></div>
+  <div class="fields"><label>偏心率<input id="ecc" type="number" min="0" max="0.95" step="any" required></label><label>近心点幅角（°）<input id="peri" type="number" min="0" max="360" step="any" required></label></div>
+  <div class="fields"><label>轨道倾角（°）<input id="inclination" type="number" min="0" max="180" step="any" required></label><label>升交点经度（°）<input id="ascendingNode" type="number" min="0" max="360" step="any" required></label></div>
+  <div class="phasePicker">
+    <canvas id="phaseMap" tabindex="0" role="slider" aria-label="目标在轨道上的位置" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0" aria-describedby="phaseHelp"></canvas>
+    <div><label>轨道相位（°）<input id="phase" type="number" min="0" max="360" step="any" required></label><p id="phaseHelp">点击轨道图选位，或用方向键微调 1°。</p></div>
+  </div>
+  <p class="muted" id="orbitHint"></p><p class="error" id="orbitError" role="alert"></p>
+  <div class="dialogActions"><button type="button" id="deleteOrbit" class="quiet">删除对象</button><button type="button" class="quiet cancel">取消</button><button class="primary" type="submit">保存轨道</button></div>
 </form></dialog>
 <dialog id="markerDialog"><form id="markerForm">
   <div class="dialogHead"><div><div class="eyebrow">SURFACE MARK</div><h2 id="markTitle">添加地表标记</h2></div><button type="button" class="close" aria-label="关闭">×</button></div>
@@ -67,9 +95,182 @@ dialog{border:1px solid #496064;background:#101e23;color:var(--ink);border-radiu
 <h3>设定来源</h3><ul class="notes"><li>半径、气体、气压与温度取自 <a href="../../Docs/FourPlanetSystem.md">四行星制作方案</a>，赤道基准海拔为零。球面采用试玩工程的地质分区贴图。</li>
 <li>原轨道半长轴与恒星半径取自 <a target="_blank" rel="noopener" href="https://github.com/zhanbo1208/STAR-PROJECT/blob/ea9d7d643922e3851cbe711a38366dbe1d9c8967/Playtests/OrbitsAndFlight/Tools/Ephemeris/system_model.py">四行星轨道试玩星历</a>。档案中的试玩进度另参照 <a target="_blank" rel="noopener" href="https://github.com/zhanbo1208/STAR-PROJECT/blob/ea9d7d643922e3851cbe711a38366dbe1d9c8967/Playtests/OrbitsAndFlight/Docs/Reviews/FieldDistricts.md">实地调查记录</a>。</li>
 <li id="beaconSource"></li></ul>
-<h3>本地存档</h3><p>轨道与标记保存在当前浏览器。换浏览器、移动 HTML 或清理浏览数据前，可导出 JSON 备份。导入会替换本页的轨道与标记。</p>
+<h3>本地存档</h3><p>点「导入 JSON」并选择同目录的 <code>farstar-atlas.json</code>，即可打开主工程使用的轨道与航标。编辑结果保存在当前浏览器。要将更改用于游戏，可将导出的 JSON 保存回项目的同名文件，再启动主工程。导入会替换本页的轨道与标记。</p>
 <div class="backup"><button id="exportBtn" class="outline">导出 JSON</button><label class="outline import">导入 JSON<input id="importFile" type="file" accept=".json,application/json"></label></div><p class="error" id="importError" role="alert"></p>
 </dialog>
+<script id="meridian-beacons" type="application/json">
+[
+  {"id": "Quantum/City", "name": "Q1 / Civic Commons", "kind": "city", "lat": -0.00148196, "lon": 0.57293101, "altKm": 0.095122},
+  {"id": "Quantum/Spaceport", "name": "Meridian Spaceport", "kind": "site", "lat": 0.00515659, "lon": -0.01707403, "altKm": 0.009927},
+  {"id": "Quantum/Station", "name": "Q2 / Meridian Station", "kind": "station", "lat": -0.00148196, "lon": 0.57293101, "altKm": 220.010224},
+  {"id": "Quantum/Quarry04", "name": "Quarry 04 / Core Yard", "kind": "site", "lat": 0.05156104, "lon": 0.80972663, "altKm": -0.004813},
+  {"id": "Quantum/Exchange", "name": "Geological Exchange", "kind": "site", "lat": 0.02367987, "lon": 0.57374997, "altKm": 0.151117},
+  {"id": "Survey/TargetPoint_0", "name": "Ridge Crest", "kind": "survey", "lat": 4.87038275, "lon": 18.77803322, "altKm": 2.154521},
+  {"id": "Survey/TargetPoint_1", "name": "Impact Basin", "kind": "survey", "lat": -9.80069382, "lon": 25.2630985, "altKm": -0.827844},
+  {"id": "Freight/RF-01", "name": "RF-01 / Aster Freight Exchange", "kind": "freight", "lat": -0.04661389, "lon": 4.93792004, "altKm": -0.039343},
+  {"id": "Freight/RF-02", "name": "RF-02 / Vesper Freight Exchange", "kind": "freight", "lat": 4.59140582, "lon": 89.66907522, "altKm": -0.500021},
+  {"id": "Freight/RF-03", "name": "RF-03 / Kestrel Freight Exchange", "kind": "freight", "lat": 9.25415365, "lon": 174.87557723, "altKm": -0.135196},
+  {"id": "Freight/RF-04", "name": "RF-04 / Caldera Freight Exchange", "kind": "freight", "lat": -7.29835331, "lon": -92.85682882, "altKm": 0.318856},
+  {"id": "Freight/RF-05", "name": "RF-05 / Boreal Freight Exchange", "kind": "freight", "lat": 80.39756914, "lon": -3.75071589, "altKm": 0.091661},
+  {"id": "Freight/RF-06", "name": "RF-06 / Austral Freight Exchange", "kind": "freight", "lat": -80.40270698, "lon": 175.41832361, "altKm": -0.209152},
+  {"id": "Freight/R01-D1-S001", "name": "R01-D1-S001 / Aster Claim 01", "kind": "freight", "lat": 10.28529504, "lon": 18.60150227, "altKm": 1.82869},
+  {"id": "Freight/R01-D2-S002", "name": "R01-D2-S002 / Aster Claim 02", "kind": "freight", "lat": -14.91780446, "lon": 12.77777917, "altKm": 0.148544},
+  {"id": "Freight/R01-D3-S003", "name": "R01-D3-S003 / Aster Claim 03", "kind": "freight", "lat": -9.23941208, "lon": -7.51036984, "altKm": 0.051483},
+  {"id": "Freight/R01-D4-S004", "name": "R01-D4-S004 / Aster Claim 04", "kind": "freight", "lat": 15.10981663, "lon": -2.67179731, "altKm": -0.402596},
+  {"id": "Freight/R01-D1-S005", "name": "R01-D1-S005 / Aster Claim 05", "kind": "freight", "lat": 25.18092413, "lon": 9.41015516, "altKm": -0.382452},
+  {"id": "Freight/R01-D2-S006", "name": "R01-D2-S006 / Aster Claim 06", "kind": "freight", "lat": -32.38780522, "lon": 19.38490139, "altKm": 0.102326},
+  {"id": "Freight/R01-D3-S007", "name": "R01-D3-S007 / Aster Claim 07", "kind": "freight", "lat": -17.21685669, "lon": -20.83027601, "altKm": -0.063458},
+  {"id": "Freight/R01-D4-S008", "name": "R01-D4-S008 / Aster Claim 08", "kind": "freight", "lat": 5.74538749, "lon": -15.00814540, "altKm": 0.184261},
+  {"id": "Freight/R01-D1-S009", "name": "R01-D1-S009 / Aster Claim 09", "kind": "freight", "lat": 19.29497934, "lon": 29.14076463, "altKm": 0.295774},
+  {"id": "Freight/R01-D2-S010", "name": "R01-D2-S010 / Aster Claim 10", "kind": "freight", "lat": -20.32714249, "lon": 33.27820431, "altKm": -0.284057},
+  {"id": "Freight/R01-D3-S011", "name": "R01-D3-S011 / Aster Claim 11", "kind": "freight", "lat": -3.22975417, "lon": -27.56258070, "altKm": 0.211836},
+  {"id": "Freight/R01-D4-S012", "name": "R01-D4-S012 / Aster Claim 12", "kind": "freight", "lat": 21.62901112, "lon": -22.83592689, "altKm": 0.31588},
+  {"id": "Freight/R01-D1-S013", "name": "R01-D1-S013 / Aster Claim 13", "kind": "freight", "lat": 4.15552880, "lon": 37.21933840, "altKm": -0.009255},
+  {"id": "Freight/R01-D2-S014", "name": "R01-D2-S014 / Aster Claim 14", "kind": "freight", "lat": -35.71723016, "lon": -12.68108436, "altKm": 0.066499},
+  {"id": "Freight/R01-D3-S015", "name": "R01-D3-S015 / Aster Claim 15", "kind": "freight", "lat": -11.92846305, "lon": -39.1695653, "altKm": -0.225404},
+  {"id": "Freight/R01-D4-S016", "name": "R01-D4-S016 / Aster Claim 16", "kind": "freight", "lat": 12.00179116, "lon": -34.73838485, "altKm": 0.326808},
+  {"id": "Freight/R01-D1-S017", "name": "R01-D1-S017 / Aster Claim 17", "kind": "freight", "lat": 30.05218294, "lon": 40.83746299, "altKm": -0.082756},
+  {"id": "Freight/R01-D2-S018", "name": "R01-D2-S018 / Aster Claim 18", "kind": "freight", "lat": -36.62030621, "lon": 41.84989563, "altKm": -0.306869},
+  {"id": "Freight/R01-D3-S019", "name": "R01-D3-S019 / Aster Claim 19", "kind": "freight", "lat": -44.16091172, "lon": -26.54606524, "altKm": -0.324647},
+  {"id": "Freight/R01-D4-S020", "name": "R01-D4-S020 / Aster Claim 20", "kind": "freight", "lat": 29.16244963, "lon": -41.48276175, "altKm": -0.0613},
+  {"id": "Freight/R01-D1-M001", "name": "R01-D1-M001 / Aster Works 01", "kind": "freight", "lat": -3.3988759, "lon": 25.18851845, "altKm": 0.124058},
+  {"id": "Freight/R01-D2-M002", "name": "R01-D2-M002 / Aster Works 02", "kind": "freight", "lat": -24.60158595, "lon": 0.21454399, "altKm": 0.148499},
+  {"id": "Freight/R01-D3-M003", "name": "R01-D3-M003 / Aster Works 03", "kind": "freight", "lat": -27.93926217, "lon": -33.12756171, "altKm": -0.170936},
+  {"id": "Freight/R01-D4-M004", "name": "R01-D4-M004 / Aster Works 04", "kind": "freight", "lat": 32.02865751, "lon": -11.350646, "altKm": -0.247678},
+  {"id": "Freight/R01-D1-M005", "name": "R01-D1-M005 / Aster Works 05", "kind": "freight", "lat": 36.90813889, "lon": 19.180507, "altKm": -0.039532},
+  {"id": "Freight/R01-D2-M006", "name": "R01-D2-M006 / Aster Works 06", "kind": "freight", "lat": -41.78036945, "lon": 8.25695985, "altKm": 0.175091},
+  {"id": "Freight/R02-D1-S001", "name": "R02-D1-S001 / Vesper Claim 01", "kind": "freight", "lat": 14.28567233, "lon": 99.49998085, "altKm": -0.307027},
+  {"id": "Freight/R02-D2-S002", "name": "R02-D2-S002 / Vesper Claim 02", "kind": "freight", "lat": -9.86746255, "lon": 98.16567328, "altKm": -0.47737},
+  {"id": "Freight/R02-D3-S003", "name": "R02-D3-S003 / Vesper Claim 03", "kind": "freight", "lat": -3.87540354, "lon": 77.3242054, "altKm": -0.360875},
+  {"id": "Freight/R02-D4-S004", "name": "R02-D4-S004 / Vesper Claim 04", "kind": "freight", "lat": 19.37814535, "lon": 81.12279296, "altKm": -0.318598},
+  {"id": "Freight/R02-D1-S005", "name": "R02-D1-S005 / Vesper Claim 05", "kind": "freight", "lat": 30.21094092, "lon": 92.78890161, "altKm": -0.172738},
+  {"id": "Freight/R02-D2-S006", "name": "R02-D2-S006 / Vesper Claim 06", "kind": "freight", "lat": -25.56190419, "lon": 108.47268244, "altKm": -0.034136},
+  {"id": "Freight/R02-D3-S007", "name": "R02-D3-S007 / Vesper Claim 07", "kind": "freight", "lat": -15.27475661, "lon": 65.90114570, "altKm": 0.034556},
+  {"id": "Freight/R02-D4-S008", "name": "R02-D4-S008 / Vesper Claim 08", "kind": "freight", "lat": 9.18176462, "lon": 69.34567738, "altKm": -0.25287},
+  {"id": "Freight/R02-D1-S009", "name": "R02-D1-S009 / Vesper Claim 09", "kind": "freight", "lat": 25.93966589, "lon": 114.22147149, "altKm": 0.211563},
+  {"id": "Freight/R02-D2-S010", "name": "R02-D2-S010 / Vesper Claim 10", "kind": "freight", "lat": -14.91918099, "lon": 119.86924113, "altKm": -0.06024},
+  {"id": "Freight/R02-D3-S011", "name": "R02-D3-S011 / Vesper Claim 11", "kind": "freight", "lat": -31.55623653, "lon": 73.60792385, "altKm": -0.142018},
+  {"id": "Freight/R02-D4-S012", "name": "R02-D4-S012 / Vesper Claim 12", "kind": "freight", "lat": -0.64949979, "lon": 56.29468789, "altKm": 0.163612},
+  {"id": "Freight/R02-D1-S013", "name": "R02-D1-S013 / Vesper Claim 13", "kind": "freight", "lat": 9.88954975, "lon": 121.95495935, "altKm": 0.237525},
+  {"id": "Freight/R02-D2-S014", "name": "R02-D2-S014 / Vesper Claim 14", "kind": "freight", "lat": -36.55164629, "lon": 95.26707154, "altKm": 0.069715},
+  {"id": "Freight/R02-D3-S015", "name": "R02-D3-S015 / Vesper Claim 15", "kind": "freight", "lat": -10.44556171, "lon": 45.44687342, "altKm": -0.063679},
+  {"id": "Freight/R02-D4-S016", "name": "R02-D4-S016 / Vesper Claim 16", "kind": "freight", "lat": 35.85780765, "lon": 72.31748649, "altKm": -0.309803},
+  {"id": "Freight/R02-D1-S017", "name": "R02-D1-S017 / Vesper Claim 17", "kind": "freight", "lat": 36.09184788, "lon": 125.28510202, "altKm": 0.247811},
+  {"id": "Freight/R02-D2-S018", "name": "R02-D2-S018 / Vesper Claim 18", "kind": "freight", "lat": -30.56963286, "lon": 126.92585486, "altKm": 0.262993},
+  {"id": "Freight/R02-D3-S019", "name": "R02-D3-S019 / Vesper Claim 19", "kind": "freight", "lat": -42.87658183, "lon": 62.97738236, "altKm": -0.399395},
+  {"id": "Freight/R02-D4-S020", "name": "R02-D4-S020 / Vesper Claim 20", "kind": "freight", "lat": 15.80033915, "lon": 49.64655436, "altKm": 0.232365},
+  {"id": "Freight/R02-D1-M001", "name": "R02-D1-M001 / Vesper Works 01", "kind": "freight", "lat": 0.04875867, "lon": 110.01875993, "altKm": -0.069665},
+  {"id": "Freight/R02-D2-M002", "name": "R02-D2-M002 / Vesper Works 02", "kind": "freight", "lat": -20.08541111, "lon": 86.36995379, "altKm": -0.219088},
+  {"id": "Freight/R02-D3-M003", "name": "R02-D3-M003 / Vesper Works 03", "kind": "freight", "lat": -24.42984547, "lon": 51.77881188, "altKm": -0.504648},
+  {"id": "Freight/R02-D4-M004", "name": "R02-D4-M004 / Vesper Works 04", "kind": "freight", "lat": 25.55653378, "lon": 59.71972966, "altKm": -0.21535},
+  {"id": "Freight/R02-D1-M005", "name": "R02-D1-M005 / Vesper Works 05", "kind": "freight", "lat": 42.21403520, "lon": 104.27425653, "altKm": 0.194703},
+  {"id": "Freight/R02-D2-M006", "name": "R02-D2-M006 / Vesper Works 06", "kind": "freight", "lat": -4.64252499, "lon": 130.30131968, "altKm": 0.149056},
+  {"id": "Freight/R03-D1-S001", "name": "R03-D1-S001 / Kestrel Claim 01", "kind": "freight", "lat": 18.97367304, "lon": -170.39668271, "altKm": -0.109208},
+  {"id": "Freight/R03-D2-S002", "name": "R03-D2-S002 / Kestrel Claim 02", "kind": "freight", "lat": -5.60580009, "lon": -175.41744245, "altKm": 0.061966},
+  {"id": "Freight/R03-D3-S003", "name": "R03-D3-S003 / Kestrel Claim 03", "kind": "freight", "lat": -0.09088493, "lon": 162.54280390, "altKm": -0.354736},
+  {"id": "Freight/R03-D4-S004", "name": "R03-D4-S004 / Kestrel Claim 04", "kind": "freight", "lat": 24.51978247, "lon": 166.94517700, "altKm": -0.149242},
+  {"id": "Freight/R03-D1-S005", "name": "R03-D1-S005 / Kestrel Claim 05", "kind": "freight", "lat": 28.25738006, "lon": -159.72903001, "altKm": -0.046757},
+  {"id": "Freight/R03-D2-S006", "name": "R03-D2-S006 / Kestrel Claim 06", "kind": "freight", "lat": -21.50909103, "lon": -167.54385859, "altKm": 0.260535},
+  {"id": "Freight/R03-D3-S007", "name": "R03-D3-S007 / Kestrel Claim 07", "kind": "freight", "lat": -15.15294889, "lon": 170.34336129, "altKm": -0.129758},
+  {"id": "Freight/R03-D4-S008", "name": "R03-D4-S008 / Kestrel Claim 08", "kind": "freight", "lat": 14.48712211, "lon": 154.94794082, "altKm": -0.092923},
+  {"id": "Freight/R03-D1-S009", "name": "R03-D1-S009 / Kestrel Claim 09", "kind": "freight", "lat": 13.92697142, "lon": -153.39785231, "altKm": 0.203263},
+  {"id": "Freight/R03-D2-S010", "name": "R03-D2-S010 / Kestrel Claim 10", "kind": "freight", "lat": -11.66347669, "lon": -157.65018933, "altKm": 0.281369},
+  {"id": "Freight/R03-D3-S011", "name": "R03-D3-S011 / Kestrel Claim 11", "kind": "freight", "lat": -9.46580702, "lon": 148.42862522, "altKm": -0.436162},
+  {"id": "Freight/R03-D4-S012", "name": "R03-D4-S012 / Kestrel Claim 12", "kind": "freight", "lat": 30.28954687, "lon": 146.20444508, "altKm": 0.134015},
+  {"id": "Freight/R03-D1-S013", "name": "R03-D1-S013 / Kestrel Claim 13", "kind": "freight", "lat": 46.41806383, "lon": -167.25817546, "altKm": -0.316227},
+  {"id": "Freight/R03-D2-S014", "name": "R03-D2-S014 / Kestrel Claim 14", "kind": "freight", "lat": -31.79362838, "lon": 177.92053394, "altKm": 0.191843},
+  {"id": "Freight/R03-D3-S015", "name": "R03-D3-S015 / Kestrel Claim 15", "kind": "freight", "lat": -23.28559093, "lon": 157.90892524, "altKm": -0.378102},
+  {"id": "Freight/R03-D4-S016", "name": "R03-D4-S016 / Kestrel Claim 16", "kind": "freight", "lat": 19.87550824, "lon": 134.00405008, "altKm": 0.329859},
+  {"id": "Freight/R03-D1-S017", "name": "R03-D1-S017 / Kestrel Claim 17", "kind": "freight", "lat": 21.85313728, "lon": -138.93363905, "altKm": 0.338814},
+  {"id": "Freight/R03-D2-S018", "name": "R03-D2-S018 / Kestrel Claim 18", "kind": "freight", "lat": -29.91691797, "lon": -150.64226264, "altKm": -0.211754},
+  {"id": "Freight/R03-D3-S019", "name": "R03-D3-S019 / Kestrel Claim 19", "kind": "freight", "lat": -19.70408993, "lon": 138.54498154, "altKm": -0.273544},
+  {"id": "Freight/R03-D4-S020", "name": "R03-D4-S020 / Kestrel Claim 20", "kind": "freight", "lat": 54.83300279, "lon": 171.35866150, "altKm": -0.089049},
+  {"id": "Freight/R03-D1-M001", "name": "R03-D1-M001 / Kestrel Works 01", "kind": "freight", "lat": 34.89080774, "lon": 179.63718387, "altKm": -0.016584},
+  {"id": "Freight/R03-D2-M002", "name": "R03-D2-M002 / Kestrel Works 02", "kind": "freight", "lat": 3.48675507, "lon": -164.99500946, "altKm": 0.186171},
+  {"id": "Freight/R03-D3-M003", "name": "R03-D3-M003 / Kestrel Works 03", "kind": "freight", "lat": 5.04607066, "lon": 142.32289250, "altKm": 0.090196},
+  {"id": "Freight/R03-D4-M004", "name": "R03-D4-M004 / Kestrel Works 04", "kind": "freight", "lat": 41.75714911, "lon": 160.26070048, "altKm": 0.027314},
+  {"id": "Freight/R03-D1-M005", "name": "R03-D1-M005 / Kestrel Works 05", "kind": "freight", "lat": 38.63066301, "lon": -146.55182944, "altKm": 0.095485},
+  {"id": "Freight/R03-D2-M006", "name": "R03-D2-M006 / Kestrel Works 06", "kind": "freight", "lat": -2.65487759, "lon": -145.09009666, "altKm": -0.000218},
+  {"id": "Freight/R04-D1-S001", "name": "R04-D1-S001 / Caldera Claim 01", "kind": "freight", "lat": 2.83108927, "lon": -81.50731436, "altKm": 0.136591},
+  {"id": "Freight/R04-D2-S002", "name": "R04-D2-S002 / Caldera Claim 02", "kind": "freight", "lat": -23.14213618, "lon": -86.14797956, "altKm": 0.003454},
+  {"id": "Freight/R04-D3-S003", "name": "R04-D3-S003 / Caldera Claim 03", "kind": "freight", "lat": -16.00934695, "lon": -105.76003098, "altKm": 0.1384},
+  {"id": "Freight/R04-D4-S004", "name": "R04-D4-S004 / Caldera Claim 04", "kind": "freight", "lat": 8.00507375, "lon": -99.66703130, "altKm": 0.114635},
+  {"id": "Freight/R04-D1-S005", "name": "R04-D1-S005 / Caldera Claim 05", "kind": "freight", "lat": 9.78350185, "lon": -67.09011718, "altKm": 0.07929},
+  {"id": "Freight/R04-D2-S006", "name": "R04-D2-S006 / Caldera Claim 06", "kind": "freight", "lat": -32.86075613, "lon": -99.26629898, "altKm": 0.119708},
+  {"id": "Freight/R04-D3-S007", "name": "R04-D3-S007 / Caldera Claim 07", "kind": "freight", "lat": -25.26338688, "lon": -118.63557068, "altKm": 0.097801},
+  {"id": "Freight/R04-D4-S008", "name": "R04-D4-S008 / Caldera Claim 08", "kind": "freight", "lat": 0.34111372, "lon": -112.72251679, "altKm": -0.02468},
+  {"id": "Freight/R04-D1-S009", "name": "R04-D1-S009 / Caldera Claim 09", "kind": "freight", "lat": -5.51093968, "lon": -60.20820848, "altKm": -0.298557},
+  {"id": "Freight/R04-D2-S010", "name": "R04-D2-S010 / Caldera Claim 10", "kind": "freight", "lat": -30.92310636, "lon": -67.48522656, "altKm": -0.19159},
+  {"id": "Freight/R04-D3-S011", "name": "R04-D3-S011 / Caldera Claim 11", "kind": "freight", "lat": -7.94824956, "lon": -126.14080128, "altKm": -0.239949},
+  {"id": "Freight/R04-D4-S012", "name": "R04-D4-S012 / Caldera Claim 12", "kind": "freight", "lat": 23.83905259, "lon": -106.42439352, "altKm": -0.096533},
+  {"id": "Freight/R04-D1-S013", "name": "R04-D1-S013 / Caldera Claim 13", "kind": "freight", "lat": 27.04135415, "lon": -75.51701685, "altKm": -0.153203},
+  {"id": "Freight/R04-D2-S014", "name": "R04-D2-S014 / Caldera Claim 14", "kind": "freight", "lat": -41.05024051, "lon": -79.84810023, "altKm": -0.230065},
+  {"id": "Freight/R04-D3-S015", "name": "R04-D3-S015 / Caldera Claim 15", "kind": "freight", "lat": -35.56065974, "lon": -131.46730180, "altKm": 0.275909},
+  {"id": "Freight/R04-D4-S016", "name": "R04-D4-S016 / Caldera Claim 16", "kind": "freight", "lat": 33.56778136, "lon": -93.22816342, "altKm": -0.122224},
+  {"id": "Freight/R04-D1-S017", "name": "R04-D1-S017 / Caldera Claim 17", "kind": "freight", "lat": 3.85805977, "lon": -46.23614826, "altKm": -0.209972},
+  {"id": "Freight/R04-D2-S018", "name": "R04-D2-S018 / Caldera Claim 18", "kind": "freight", "lat": -38.17628874, "lon": -46.39746735, "altKm": -0.386441},
+  {"id": "Freight/R04-D3-S019", "name": "R04-D3-S019 / Caldera Claim 19", "kind": "freight", "lat": -18.20199497, "lon": -138.06791679, "altKm": -0.287261},
+  {"id": "Freight/R04-D4-S020", "name": "R04-D4-S020 / Caldera Claim 20", "kind": "freight", "lat": 31.14230764, "lon": -126.32204779, "altKm": 0.383934},
+  {"id": "Freight/R04-D1-M001", "name": "R04-D1-M001 / Caldera Works 01", "kind": "freight", "lat": 15.66004021, "lon": -85.94650652, "altKm": 0.259746},
+  {"id": "Freight/R04-D2-M002", "name": "R04-D2-M002 / Caldera Works 02", "kind": "freight", "lat": -13.86905546, "lon": -74.1099252, "altKm": -0.005376},
+  {"id": "Freight/R04-D3-M003", "name": "R04-D3-M003 / Caldera Works 03", "kind": "freight", "lat": 6.08320637, "lon": -132.35299324, "altKm": -0.097003},
+  {"id": "Freight/R04-D4-M004", "name": "R04-D4-M004 / Caldera Works 04", "kind": "freight", "lat": 14.81543516, "lon": -119.46092307, "altKm": -0.152032},
+  {"id": "Freight/R04-D1-M005", "name": "R04-D1-M005 / Caldera Works 05", "kind": "freight", "lat": 18.72911149, "lon": -54.29376598, "altKm": 0.030892},
+  {"id": "Freight/R04-D2-M006", "name": "R04-D2-M006 / Caldera Works 06", "kind": "freight", "lat": -22.28036914, "lon": -52.08305421, "altKm": -0.572376},
+  {"id": "Freight/R05-D1-S001", "name": "R05-D1-S001 / Boreal Claim 01", "kind": "freight", "lat": 80.79303982, "lon": 120.0569921, "altKm": 0.081204},
+  {"id": "Freight/R05-D2-S002", "name": "R05-D2-S002 / Boreal Claim 02", "kind": "freight", "lat": 70.73662667, "lon": 40.04060661, "altKm": -0.253384},
+  {"id": "Freight/R05-D3-S003", "name": "R05-D3-S003 / Boreal Claim 03", "kind": "freight", "lat": 65.89241757, "lon": -37.02097112, "altKm": 0.209069},
+  {"id": "Freight/R05-D4-S004", "name": "R05-D4-S004 / Boreal Claim 04", "kind": "freight", "lat": 76.17394303, "lon": -70.85452666, "altKm": -0.138613},
+  {"id": "Freight/R05-D1-S005", "name": "R05-D1-S005 / Boreal Claim 05", "kind": "freight", "lat": 57.70071083, "lon": 62.17764580, "altKm": -0.43933},
+  {"id": "Freight/R05-D2-S006", "name": "R05-D2-S006 / Boreal Claim 06", "kind": "freight", "lat": 53.34665355, "lon": -16.66700821, "altKm": 0.284034},
+  {"id": "Freight/R05-D3-S007", "name": "R05-D3-S007 / Boreal Claim 07", "kind": "freight", "lat": 57.75174457, "lon": -68.36485793, "altKm": -0.058435},
+  {"id": "Freight/R05-D4-S008", "name": "R05-D4-S008 / Boreal Claim 08", "kind": "freight", "lat": 74.89483784, "lon": -175.88993578, "altKm": -0.308139},
+  {"id": "Freight/R05-D1-S009", "name": "R05-D1-S009 / Boreal Claim 09", "kind": "freight", "lat": 64.79099073, "lon": 148.71961529, "altKm": 0.205334},
+  {"id": "Freight/R05-D2-S010", "name": "R05-D2-S010 / Boreal Claim 10", "kind": "freight", "lat": 50.06817279, "lon": 32.24269514, "altKm": -0.432815},
+  {"id": "Freight/R05-D3-S011", "name": "R05-D3-S011 / Boreal Claim 11", "kind": "freight", "lat": 48.37250495, "lon": -47.64125082, "altKm": -0.138148},
+  {"id": "Freight/R05-D4-S012", "name": "R05-D4-S012 / Boreal Claim 12", "kind": "freight", "lat": 66.77090740, "lon": -116.78445323, "altKm": -0.291087},
+  {"id": "Freight/R05-D1-S013", "name": "R05-D1-S013 / Boreal Claim 13", "kind": "freight", "lat": 55.85150888, "lon": 116.83680658, "altKm": 0.323532},
+  {"id": "Freight/R05-D2-S014", "name": "R05-D2-S014 / Boreal Claim 14", "kind": "freight", "lat": 46.26667499, "lon": 2.26692227, "altKm": 0.168833},
+  {"id": "Freight/R05-D3-S015", "name": "R05-D3-S015 / Boreal Claim 15", "kind": "freight", "lat": 44.73749732, "lon": -79.76042359, "altKm": -0.376865},
+  {"id": "Freight/R05-D4-S016", "name": "R05-D4-S016 / Boreal Claim 16", "kind": "freight", "lat": 50.58294438, "lon": -132.76704043, "altKm": -0.119873},
+  {"id": "Freight/R05-D1-S017", "name": "R05-D1-S017 / Boreal Claim 17", "kind": "freight", "lat": 48.66265114, "lon": 137.17735962, "altKm": 0.346593},
+  {"id": "Freight/R05-D2-S018", "name": "R05-D2-S018 / Boreal Claim 18", "kind": "freight", "lat": 43.28924831, "lon": 52.22591383, "altKm": -0.448296},
+  {"id": "Freight/R05-D3-S019", "name": "R05-D3-S019 / Boreal Claim 19", "kind": "freight", "lat": 35.28043698, "lon": -62.46905797, "altKm": -0.515796},
+  {"id": "Freight/R05-D4-S020", "name": "R05-D4-S020 / Boreal Claim 20", "kind": "freight", "lat": 41.72905929, "lon": -112.84731515, "altKm": 0.341911},
+  {"id": "Freight/R05-D1-M001", "name": "R05-D1-M001 / Boreal Works 01", "kind": "freight", "lat": 67.20655013, "lon": 91.77163710, "altKm": 0.154112},
+  {"id": "Freight/R05-D2-M002", "name": "R05-D2-M002 / Boreal Works 02", "kind": "freight", "lat": 60.36489586, "lon": 12.97621117, "altKm": -0.016856},
+  {"id": "Freight/R05-D3-M003", "name": "R05-D3-M003 / Boreal Works 03", "kind": "freight", "lat": 56.14543633, "lon": -97.92503878, "altKm": -0.074068},
+  {"id": "Freight/R05-D4-M004", "name": "R05-D4-M004 / Boreal Works 04", "kind": "freight", "lat": 60.66989898, "lon": -153.19696917, "altKm": -0.564445},
+  {"id": "Freight/R05-D1-M005", "name": "R05-D1-M005 / Boreal Works 05", "kind": "freight", "lat": 47.76354398, "lon": 81.33475987, "altKm": -0.272796},
+  {"id": "Freight/R05-D2-M006", "name": "R05-D2-M006 / Boreal Works 06", "kind": "freight", "lat": 39.2882694, "lon": -27.51630767, "altKm": -0.092118},
+  {"id": "Freight/R06-D1-S001", "name": "R06-D1-S001 / Austral Claim 01", "kind": "freight", "lat": -65.79993420, "lon": -157.58394748, "altKm": 0.029935},
+  {"id": "Freight/R06-D2-S002", "name": "R06-D2-S002 / Austral Claim 02", "kind": "freight", "lat": -74.73207533, "lon": -113.64769050, "altKm": -0.041985},
+  {"id": "Freight/R06-D3-S003", "name": "R06-D3-S003 / Austral Claim 03", "kind": "freight", "lat": -82.63990419, "lon": 44.49529212, "altKm": 0.053438},
+  {"id": "Freight/R06-D4-S004", "name": "R06-D4-S004 / Austral Claim 04", "kind": "freight", "lat": -70.94117154, "lon": 125.09388668, "altKm": -0.192307},
+  {"id": "Freight/R06-D1-S005", "name": "R06-D1-S005 / Austral Claim 05", "kind": "freight", "lat": -52.59300414, "lon": -173.15216294, "altKm": -0.272191},
+  {"id": "Freight/R06-D2-S006", "name": "R06-D2-S006 / Austral Claim 06", "kind": "freight", "lat": -67.69100516, "lon": -74.26296143, "altKm": -0.512942},
+  {"id": "Freight/R06-D3-S007", "name": "R06-D3-S007 / Austral Claim 07", "kind": "freight", "lat": -67.90742280, "lon": 75.46605967, "altKm": 0.053252},
+  {"id": "Freight/R06-D4-S008", "name": "R06-D4-S008 / Austral Claim 08", "kind": "freight", "lat": -60.59123738, "lon": 155.68985146, "altKm": -0.483183},
+  {"id": "Freight/R06-D1-S009", "name": "R06-D1-S009 / Austral Claim 09", "kind": "freight", "lat": -47.80004572, "lon": -142.44570859, "altKm": 0.364125},
+  {"id": "Freight/R06-D2-S010", "name": "R06-D2-S010 / Austral Claim 10", "kind": "freight", "lat": -65.08272419, "lon": 17.38177267, "altKm": 0.255777},
+  {"id": "Freight/R06-D3-S011", "name": "R06-D3-S011 / Austral Claim 11", "kind": "freight", "lat": -60.47590841, "lon": 104.81754554, "altKm": -0.096803},
+  {"id": "Freight/R06-D4-S012", "name": "R06-D4-S012 / Austral Claim 12", "kind": "freight", "lat": -50.50570817, "lon": 135.90845189, "altKm": -0.003372},
+  {"id": "Freight/R06-D1-S013", "name": "R06-D1-S013 / Austral Claim 13", "kind": "freight", "lat": -55.35831086, "lon": -91.46337243, "altKm": 0.015458},
+  {"id": "Freight/R06-D2-S014", "name": "R06-D2-S014 / Austral Claim 14", "kind": "freight", "lat": -60.27824678, "lon": -40.36335658, "altKm": -0.356249},
+  {"id": "Freight/R06-D3-S015", "name": "R06-D3-S015 / Austral Claim 15", "kind": "freight", "lat": -49.13312893, "lon": 87.09431831, "altKm": -0.048898},
+  {"id": "Freight/R06-D4-S016", "name": "R06-D4-S016 / Austral Claim 16", "kind": "freight", "lat": -42.89255707, "lon": 115.73057144, "altKm": 0.49352},
+  {"id": "Freight/R06-D1-S017", "name": "R06-D1-S017 / Austral Claim 17", "kind": "freight", "lat": -44.05828032, "lon": -112.56302246, "altKm": 0.397335},
+  {"id": "Freight/R06-D2-S018", "name": "R06-D2-S018 / Austral Claim 18", "kind": "freight", "lat": -50.01199064, "lon": -60.25647864, "altKm": -0.498733},
+  {"id": "Freight/R06-D3-S019", "name": "R06-D3-S019 / Austral Claim 19", "kind": "freight", "lat": -49.08116647, "lon": 29.65012099, "altKm": 0.14596},
+  {"id": "Freight/R06-D4-S020", "name": "R06-D4-S020 / Austral Claim 20", "kind": "freight", "lat": -36.78730897, "lon": 146.80170032, "altKm": -0.017282},
+  {"id": "Freight/R06-D1-M001", "name": "R06-D1-M001 / Austral Works 01", "kind": "freight", "lat": -59.5501324, "lon": -123.97474876, "altKm": 0.383632},
+  {"id": "Freight/R06-D2-M002", "name": "R06-D2-M002 / Austral Works 02", "kind": "freight", "lat": -73.88813756, "lon": -20.16830036, "altKm": -0.103353},
+  {"id": "Freight/R06-D3-M003", "name": "R06-D3-M003 / Austral Works 03", "kind": "freight", "lat": -57.44064127, "lon": 53.03989953, "altKm": 0.188485},
+  {"id": "Freight/R06-D4-M004", "name": "R06-D4-M004 / Austral Works 04", "kind": "freight", "lat": -43.16609102, "lon": 167.52589273, "altKm": -0.085432},
+  {"id": "Freight/R06-D1-M005", "name": "R06-D1-M005 / Austral Works 05", "kind": "freight", "lat": -39.19288454, "lon": -162.93561890, "altKm": 0.028346},
+  {"id": "Freight/R06-D2-M006", "name": "R06-D2-M006 / Austral Works 06", "kind": "freight", "lat": -54.0436977, "lon": -4.06628416, "altKm": 0.040723}
+]
+</script>
 <script>
 
 // Ordered by heliocentric semi-major axis in OrbitsAndFlight, not by the UE body enum.
@@ -85,14 +286,14 @@ const WORLDS = [
     temperatureK: 310, gravity: 7.60, pressureKpa: 7.95,
     gas: 'CO₂ 89% · N₂ 9% · Ar 2%', gameOrbitKm: 2870000,
     status: '试玩可登陆',
-    details: '主工程已设定富铁岩层与大气参数。四行星试玩中可从 Redbank 化验所前往 Ochre Pit，比较东西两处台阶的铁含量，再提交勘探建议。'
+    details: '主工程中可沿量子航线抵达 Ferrum，观察富铁地表。四行星试玩中可从 Redbank 化验所前往 Ochre Pit，比较东西两处台阶的铁含量，再提交勘探建议。'
   },
   {
     id: 'cinder', name: 'Cinder', geology: '火山岩质行星', radiusKm: 3400,
     temperatureK: 278, gravity: 3.37, pressureKpa: 0.0895,
     gas: 'CO₂ 97% · N₂ 2% · Ar 1%', gameOrbitKm: 3430000,
     status: '试玩可登陆',
-    details: '主工程已设定火山岩表面和稀薄大气。四行星试玩中可在 Ashgate 接受调查，观察 Lava Flats 熔岩舌的叠覆关系，判定两期熔岩流的先后。'
+    details: '主工程中可沿量子航线抵达 Cinder，观察火山岩地表。四行星试玩中可在 Ashgate 接受调查，观察 Lava Flats 熔岩舌的叠覆关系，判定两期熔岩流的先后。'
   },
   {
     id: 'meridian', name: 'Meridian', geology: '岩质行星 · 玄武岩露头', radiusKm: 1500,
@@ -106,189 +307,14 @@ const WORLDS = [
     temperatureK: 126, gravity: 1.60, pressureKpa: 15.94,
     gas: 'N₂ 99% · Ar 1%', gameOrbitKm: 12860000,
     status: '试玩可登陆',
-    details: '主工程已设定冰岩地表与低温氮大气。四行星试玩中可从 Coldstep 冰层调查厅前往 Shelf Margin，沿冰架与基岩的接触线测量两处坐标，绘制边界。'
+    details: '主工程中可沿量子航线抵达 Rime，观察冰岩地表。四行星试玩中可从 Coldstep 冰层调查厅前往 Shelf Margin，沿冰架与基岩的接触线测量两处坐标，绘制边界。'
   }
 ];
 
 
 
-// Meridian quantum destinations registered by ASurveyPawn::BuildQuantumBeacons.
-// Captured from BeaconPosition in the root project's UE 5.8.4 SurveySystem level.
-// Source keys are the navigation journal IDs. Latitude is north-positive, longitude
-// east-positive, and altKm is measured above the 1,500 km reference sphere.
-// Freight sites use Config/DefaultGame.ini seed 84127. All 162 positions match
-// the SURFACE STATION AND BUILDING UNITS delivery's stations.json within 1.6 cm.
-const MERIDIAN_BEACONS = [
-  {"id": "Quantum/City", "name": "Q1 / Civic Commons", "kind": "city", "lat": -0.00148196, "lon": 0.57293101, "altKm": 0.095122},
-  {"id": "Quantum/Spaceport", "name": "Meridian Spaceport", "kind": "site", "lat": 0.00515659, "lon": -0.01707403, "altKm": 0.009927},
-  {"id": "Quantum/Station", "name": "Q2 / Meridian Station", "kind": "station", "lat": -0.00148196, "lon": 0.57293101, "altKm": 220.010224},
-  {"id": "Quantum/Quarry04", "name": "Quarry 04 / Core Yard", "kind": "site", "lat": 0.05156104, "lon": 0.80972663, "altKm": -0.004813},
-  {"id": "Quantum/Exchange", "name": "Geological Exchange", "kind": "site", "lat": 0.02367987, "lon": 0.57374997, "altKm": 0.151117},
-  {"id": "Survey/TargetPoint_0", "name": "Ridge Crest", "kind": "survey", "lat": 4.87038275, "lon": 18.77803322, "altKm": 2.154521},
-  {"id": "Survey/TargetPoint_1", "name": "Impact Basin", "kind": "survey", "lat": -9.80069382, "lon": 25.2630985, "altKm": -0.827844},
-  {"id": "Freight/RF-01", "name": "RF-01 / Aster Freight Exchange", "kind": "freight", "lat": -0.45261982, "lon": 2.37575228, "altKm": -0.003488},
-  {"id": "Freight/RF-02", "name": "RF-02 / Vesper Freight Exchange", "kind": "freight", "lat": -10.01982148, "lon": 44.96963504, "altKm": -0.055852},
-  {"id": "Freight/RF-03", "name": "RF-03 / Kestrel Freight Exchange", "kind": "freight", "lat": 13.62521338, "lon": 140.0045336, "altKm": 0.132088},
-  {"id": "Freight/RF-04", "name": "RF-04 / Caldera Freight Exchange", "kind": "freight", "lat": -12.50286008, "lon": -119.83881947, "altKm": -0.042266},
-  {"id": "Freight/RF-05", "name": "RF-05 / Boreal Freight Exchange", "kind": "freight", "lat": 76.3265901, "lon": -60.39898508, "altKm": -0.083444},
-  {"id": "Freight/RF-06", "name": "RF-06 / Austral Freight Exchange", "kind": "freight", "lat": -78.79834154, "lon": 159.84152201, "altKm": -0.265751},
-  {"id": "Freight/R01-D1-S001", "name": "R01-D1-S001 / Aster Claim 01", "kind": "freight", "lat": -0.24421712, "lon": 2.28990634, "altKm": -0.018104},
-  {"id": "Freight/R01-D2-S002", "name": "R01-D2-S002 / Aster Claim 02", "kind": "freight", "lat": 3.51359082, "lon": -2.51063911, "altKm": -0.009899},
-  {"id": "Freight/R01-D3-S003", "name": "R01-D3-S003 / Aster Claim 03", "kind": "freight", "lat": 4.43935636, "lon": 8.59756693, "altKm": 0.121248},
-  {"id": "Freight/R01-D4-S004", "name": "R01-D4-S004 / Aster Claim 04", "kind": "freight", "lat": 3.70197705, "lon": 17.2302334, "altKm": 2.087827},
-  {"id": "Freight/R01-D1-S005", "name": "R01-D1-S005 / Aster Claim 05", "kind": "freight", "lat": -1.75541062, "lon": 2.48653328, "altKm": -0.106641},
-  {"id": "Freight/R01-D2-S006", "name": "R01-D2-S006 / Aster Claim 06", "kind": "freight", "lat": 3.54372555, "lon": -3.88664851, "altKm": -0.006492},
-  {"id": "Freight/R01-D3-S007", "name": "R01-D3-S007 / Aster Claim 07", "kind": "freight", "lat": 6.31070096, "lon": 9.10589519, "altKm": 0.14796},
-  {"id": "Freight/R01-D4-S008", "name": "R01-D4-S008 / Aster Claim 08", "kind": "freight", "lat": 5.58032024, "lon": 16.39150178, "altKm": 1.96664},
-  {"id": "Freight/R01-D1-S009", "name": "R01-D1-S009 / Aster Claim 09", "kind": "freight", "lat": -0.67100547, "lon": 4.75901025, "altKm": -0.011705},
-  {"id": "Freight/R01-D2-S010", "name": "R01-D2-S010 / Aster Claim 10", "kind": "freight", "lat": 1.55241837, "lon": -5.65602284, "altKm": 0.001453},
-  {"id": "Freight/R01-D3-S011", "name": "R01-D3-S011 / Aster Claim 11", "kind": "freight", "lat": 6.78678534, "lon": 11.49352453, "altKm": 0.704201},
-  {"id": "Freight/R01-D4-S012", "name": "R01-D4-S012 / Aster Claim 12", "kind": "freight", "lat": 7.98281847, "lon": 19.83772333, "altKm": 2.013527},
-  {"id": "Freight/R01-D1-S013", "name": "R01-D1-S013 / Aster Claim 13", "kind": "freight", "lat": 0.1223415, "lon": 2.115557, "altKm": -0.051685},
-  {"id": "Freight/R01-D2-S014", "name": "R01-D2-S014 / Aster Claim 14", "kind": "freight", "lat": 3.31693036, "lon": -2.44294155, "altKm": -0.042745},
-  {"id": "Freight/R01-D3-S015", "name": "R01-D3-S015 / Aster Claim 15", "kind": "freight", "lat": 3.03964156, "lon": 10.40701275, "altKm": 0.473953},
-  {"id": "Freight/R01-D4-S016", "name": "R01-D4-S016 / Aster Claim 16", "kind": "freight", "lat": 6.75088495, "lon": 17.66905797, "altKm": 2.095559},
-  {"id": "Freight/R01-D1-S017", "name": "R01-D1-S017 / Aster Claim 17", "kind": "freight", "lat": 0.33798445, "lon": 1.77628136, "altKm": -0.079302},
-  {"id": "Freight/R01-D2-S018", "name": "R01-D2-S018 / Aster Claim 18", "kind": "freight", "lat": 3.40786327, "lon": -3.15620895, "altKm": -0.05276},
-  {"id": "Freight/R01-D3-S019", "name": "R01-D3-S019 / Aster Claim 19", "kind": "freight", "lat": 4.57495141, "lon": 8.65280224, "altKm": 0.153054},
-  {"id": "Freight/R01-D4-S020", "name": "R01-D4-S020 / Aster Claim 20", "kind": "freight", "lat": 6.42259878, "lon": 17.95902116, "altKm": 2.140052},
-  {"id": "Freight/R01-D1-M001", "name": "R01-D1-M001 / Aster Works 01", "kind": "freight", "lat": -0.43427743, "lon": 2.61629673, "altKm": -0.053043},
-  {"id": "Freight/R01-D2-M002", "name": "R01-D2-M002 / Aster Works 02", "kind": "freight", "lat": 4.17595457, "lon": -5.00061307, "altKm": -0.019853},
-  {"id": "Freight/R01-D3-M003", "name": "R01-D3-M003 / Aster Works 03", "kind": "freight", "lat": 5.12673864, "lon": 8.94937682, "altKm": 0.133663},
-  {"id": "Freight/R01-D4-M004", "name": "R01-D4-M004 / Aster Works 04", "kind": "freight", "lat": 5.9802296, "lon": 19.84164145, "altKm": 2.085867},
-  {"id": "Freight/R01-D1-M005", "name": "R01-D1-M005 / Aster Works 05", "kind": "freight", "lat": -0.00751135, "lon": 2.96629843, "altKm": -0.076389},
-  {"id": "Freight/R01-D2-M006", "name": "R01-D2-M006 / Aster Works 06", "kind": "freight", "lat": 3.74126209, "lon": -3.7328419, "altKm": -0.029127},
-  {"id": "Freight/R02-D1-S001", "name": "R02-D1-S001 / Vesper Claim 01", "kind": "freight", "lat": -9.98228749, "lon": 44.74942455, "altKm": -0.070161},
-  {"id": "Freight/R02-D2-S002", "name": "R02-D2-S002 / Vesper Claim 02", "kind": "freight", "lat": -16.7453544, "lon": 50.72558594, "altKm": -0.082741},
-  {"id": "Freight/R02-D3-S003", "name": "R02-D3-S003 / Vesper Claim 03", "kind": "freight", "lat": -10.0917733, "lon": 35.0674744, "altKm": -0.370809},
-  {"id": "Freight/R02-D4-S004", "name": "R02-D4-S004 / Vesper Claim 04", "kind": "freight", "lat": -1.98686239, "lon": 48.16961277, "altKm": 0.035249},
-  {"id": "Freight/R02-D1-S005", "name": "R02-D1-S005 / Vesper Claim 05", "kind": "freight", "lat": -9.28878327, "lon": 46.92660482, "altKm": 0.027118},
-  {"id": "Freight/R02-D2-S006", "name": "R02-D2-S006 / Vesper Claim 06", "kind": "freight", "lat": -15.28758417, "lon": 51.68401632, "altKm": -0.022276},
-  {"id": "Freight/R02-D3-S007", "name": "R02-D3-S007 / Vesper Claim 07", "kind": "freight", "lat": -12.02855377, "lon": 36.06516584, "altKm": -0.201104},
-  {"id": "Freight/R02-D4-S008", "name": "R02-D4-S008 / Vesper Claim 08", "kind": "freight", "lat": -5.88481116, "lon": 44.56771376, "altKm": -0.076618},
-  {"id": "Freight/R02-D1-S009", "name": "R02-D1-S009 / Vesper Claim 09", "kind": "freight", "lat": -8.13069798, "lon": 45.23028518, "altKm": -0.060214},
-  {"id": "Freight/R02-D2-S010", "name": "R02-D2-S010 / Vesper Claim 10", "kind": "freight", "lat": -14.46119433, "lon": 52.59010416, "altKm": 0.009253},
-  {"id": "Freight/R02-D3-S011", "name": "R02-D3-S011 / Vesper Claim 11", "kind": "freight", "lat": -9.62249321, "lon": 36.31469304, "altKm": -0.18515},
-  {"id": "Freight/R02-D4-S012", "name": "R02-D4-S012 / Vesper Claim 12", "kind": "freight", "lat": -4.05240687, "lon": 45.99304248, "altKm": -0.039747},
-  {"id": "Freight/R02-D1-S013", "name": "R02-D1-S013 / Vesper Claim 13", "kind": "freight", "lat": -10.92317365, "lon": 46.47883605, "altKm": -0.000446},
-  {"id": "Freight/R02-D2-S014", "name": "R02-D2-S014 / Vesper Claim 14", "kind": "freight", "lat": -14.66897449, "lon": 50.8698549, "altKm": -0.028646},
-  {"id": "Freight/R02-D3-S015", "name": "R02-D3-S015 / Vesper Claim 15", "kind": "freight", "lat": -9.20991802, "lon": 35.31391482, "altKm": -0.314322},
-  {"id": "Freight/R02-D4-S016", "name": "R02-D4-S016 / Vesper Claim 16", "kind": "freight", "lat": -3.37149842, "lon": 44.41764931, "altKm": -0.049555},
-  {"id": "Freight/R02-D1-S017", "name": "R02-D1-S017 / Vesper Claim 17", "kind": "freight", "lat": -9.04295458, "lon": 44.81037673, "altKm": -0.054871},
-  {"id": "Freight/R02-D2-S018", "name": "R02-D2-S018 / Vesper Claim 18", "kind": "freight", "lat": -13.470259, "lon": 52.13826079, "altKm": 0.057149},
-  {"id": "Freight/R02-D3-S019", "name": "R02-D3-S019 / Vesper Claim 19", "kind": "freight", "lat": -7.52149307, "lon": 34.79113529, "altKm": -0.30488},
-  {"id": "Freight/R02-D4-S020", "name": "R02-D4-S020 / Vesper Claim 20", "kind": "freight", "lat": -3.33711637, "lon": 46.21172494, "altKm": 0.003687},
-  {"id": "Freight/R02-D1-M001", "name": "R02-D1-M001 / Vesper Works 01", "kind": "freight", "lat": -9.88711327, "lon": 45.00067273, "altKm": -0.034509},
-  {"id": "Freight/R02-D2-M002", "name": "R02-D2-M002 / Vesper Works 02", "kind": "freight", "lat": -13.96129469, "lon": 51.45067086, "altKm": 0.018277},
-  {"id": "Freight/R02-D3-M003", "name": "R02-D3-M003 / Vesper Works 03", "kind": "freight", "lat": -8.66261184, "lon": 36.17053203, "altKm": -0.203866},
-  {"id": "Freight/R02-D4-M004", "name": "R02-D4-M004 / Vesper Works 04", "kind": "freight", "lat": -2.21406692, "lon": 45.77578147, "altKm": -0.044356},
-  {"id": "Freight/R02-D1-M005", "name": "R02-D1-M005 / Vesper Works 05", "kind": "freight", "lat": -8.91489144, "lon": 44.63366696, "altKm": -0.083969},
-  {"id": "Freight/R02-D2-M006", "name": "R02-D2-M006 / Vesper Works 06", "kind": "freight", "lat": -12.42966888, "lon": 51.00658862, "altKm": 0.065193},
-  {"id": "Freight/R03-D1-S001", "name": "R03-D1-S001 / Kestrel Claim 01", "kind": "freight", "lat": 13.46561997, "lon": 139.85687549, "altKm": 0.13394},
-  {"id": "Freight/R03-D2-S002", "name": "R03-D2-S002 / Kestrel Claim 02", "kind": "freight", "lat": 19.88403216, "lon": 134.01748569, "altKm": 0.328591},
-  {"id": "Freight/R03-D3-S003", "name": "R03-D3-S003 / Kestrel Claim 03", "kind": "freight", "lat": 12.76447741, "lon": 145.37903381, "altKm": 0.031919},
-  {"id": "Freight/R03-D4-S004", "name": "R03-D4-S004 / Kestrel Claim 04", "kind": "freight", "lat": 7.78493217, "lon": 138.81868646, "altKm": 0.226846},
-  {"id": "Freight/R03-D1-S005", "name": "R03-D1-S005 / Kestrel Claim 05", "kind": "freight", "lat": 14.68653958, "lon": 141.23116251, "altKm": 0.109239},
-  {"id": "Freight/R03-D2-S006", "name": "R03-D2-S006 / Kestrel Claim 06", "kind": "freight", "lat": 20.00040428, "lon": 134.18200373, "altKm": 0.353054},
-  {"id": "Freight/R03-D3-S007", "name": "R03-D3-S007 / Kestrel Claim 07", "kind": "freight", "lat": 15.27211082, "lon": 144.59780949, "altKm": 0.067751},
-  {"id": "Freight/R03-D4-S008", "name": "R03-D4-S008 / Kestrel Claim 08", "kind": "freight", "lat": 5.5961675, "lon": 136.88846705, "altKm": 0.256566},
-  {"id": "Freight/R03-D1-S009", "name": "R03-D1-S009 / Kestrel Claim 09", "kind": "freight", "lat": 13.74917646, "lon": 141.63102729, "altKm": 0.108323},
-  {"id": "Freight/R03-D2-S010", "name": "R03-D2-S010 / Kestrel Claim 10", "kind": "freight", "lat": 20.47437046, "lon": 134.4571544, "altKm": 0.362523},
-  {"id": "Freight/R03-D3-S011", "name": "R03-D3-S011 / Kestrel Claim 11", "kind": "freight", "lat": 13.62007297, "lon": 145.17456311, "altKm": 0.05121},
-  {"id": "Freight/R03-D4-S012", "name": "R03-D4-S012 / Kestrel Claim 12", "kind": "freight", "lat": 8.92981952, "lon": 137.44192337, "altKm": 0.218939},
-  {"id": "Freight/R03-D1-S013", "name": "R03-D1-S013 / Kestrel Claim 13", "kind": "freight", "lat": 12.53277478, "lon": 140.55433034, "altKm": 0.14234},
-  {"id": "Freight/R03-D2-S014", "name": "R03-D2-S014 / Kestrel Claim 14", "kind": "freight", "lat": 18.68461594, "lon": 135.44375046, "altKm": 0.296619},
-  {"id": "Freight/R03-D3-S015", "name": "R03-D3-S015 / Kestrel Claim 15", "kind": "freight", "lat": 14.44546863, "lon": 143.82146964, "altKm": 0.076206},
-  {"id": "Freight/R03-D4-S016", "name": "R03-D4-S016 / Kestrel Claim 16", "kind": "freight", "lat": 5.81371506, "lon": 138.94000682, "altKm": 0.20348},
-  {"id": "Freight/R03-D1-S017", "name": "R03-D1-S017 / Kestrel Claim 17", "kind": "freight", "lat": 12.53794112, "lon": 138.25765341, "altKm": 0.155951},
-  {"id": "Freight/R03-D2-S018", "name": "R03-D2-S018 / Kestrel Claim 18", "kind": "freight", "lat": 19.01901231, "lon": 136.71900235, "altKm": 0.283737},
-  {"id": "Freight/R03-D3-S019", "name": "R03-D3-S019 / Kestrel Claim 19", "kind": "freight", "lat": 13.21609673, "lon": 146.5418884, "altKm": 0.012828},
-  {"id": "Freight/R03-D4-S020", "name": "R03-D4-S020 / Kestrel Claim 20", "kind": "freight", "lat": 7.55437719, "lon": 136.11224301, "altKm": 0.285503},
-  {"id": "Freight/R03-D1-M001", "name": "R03-D1-M001 / Kestrel Works 01", "kind": "freight", "lat": 13.7132652, "lon": 139.8494054, "altKm": 0.126946},
-  {"id": "Freight/R03-D2-M002", "name": "R03-D2-M002 / Kestrel Works 02", "kind": "freight", "lat": 19.89455604, "lon": 135.07368256, "altKm": 0.356188},
-  {"id": "Freight/R03-D3-M003", "name": "R03-D3-M003 / Kestrel Works 03", "kind": "freight", "lat": 13.60817863, "lon": 147.47263972, "altKm": 0.02797},
-  {"id": "Freight/R03-D4-M004", "name": "R03-D4-M004 / Kestrel Works 04", "kind": "freight", "lat": 7.69820674, "lon": 136.05990965, "altKm": 0.260348},
-  {"id": "Freight/R03-D1-M005", "name": "R03-D1-M005 / Kestrel Works 05", "kind": "freight", "lat": 12.29680291, "lon": 140.11700242, "altKm": 0.165834},
-  {"id": "Freight/R03-D2-M006", "name": "R03-D2-M006 / Kestrel Works 06", "kind": "freight", "lat": 20.44562471, "lon": 134.16655884, "altKm": 0.340761},
-  {"id": "Freight/R04-D1-S001", "name": "R04-D1-S001 / Caldera Claim 01", "kind": "freight", "lat": -12.70401146, "lon": -119.78037593, "altKm": -0.017838},
-  {"id": "Freight/R04-D2-S002", "name": "R04-D2-S002 / Caldera Claim 02", "kind": "freight", "lat": -19.15006376, "lon": -112.03660455, "altKm": 0.166154},
-  {"id": "Freight/R04-D3-S003", "name": "R04-D3-S003 / Caldera Claim 03", "kind": "freight", "lat": -10.91167114, "lon": -124.9121808, "altKm": -0.208691},
-  {"id": "Freight/R04-D4-S004", "name": "R04-D4-S004 / Caldera Claim 04", "kind": "freight", "lat": -4.84070787, "lon": -116.68316775, "altKm": -0.146235},
-  {"id": "Freight/R04-D1-S005", "name": "R04-D1-S005 / Caldera Claim 05", "kind": "freight", "lat": -12.91469601, "lon": -120.64760627, "altKm": -0.003304},
-  {"id": "Freight/R04-D2-S006", "name": "R04-D2-S006 / Caldera Claim 06", "kind": "freight", "lat": -18.75013637, "lon": -115.10090832, "altKm": 0.141819},
-  {"id": "Freight/R04-D3-S007", "name": "R04-D3-S007 / Caldera Claim 07", "kind": "freight", "lat": -11.49892788, "lon": -125.21356633, "altKm": -0.210301},
-  {"id": "Freight/R04-D4-S008", "name": "R04-D4-S008 / Caldera Claim 08", "kind": "freight", "lat": -6.12177759, "lon": -115.30902274, "altKm": -0.062456},
-  {"id": "Freight/R04-D1-S009", "name": "R04-D1-S009 / Caldera Claim 09", "kind": "freight", "lat": -14.17085528, "lon": -119.22396349, "altKm": -0.009849},
-  {"id": "Freight/R04-D2-S010", "name": "R04-D2-S010 / Caldera Claim 10", "kind": "freight", "lat": -19.2322164, "lon": -117.39234538, "altKm": 0.06669},
-  {"id": "Freight/R04-D3-S011", "name": "R04-D3-S011 / Caldera Claim 11", "kind": "freight", "lat": -11.2178684, "lon": -124.16319564, "altKm": -0.184072},
-  {"id": "Freight/R04-D4-S012", "name": "R04-D4-S012 / Caldera Claim 12", "kind": "freight", "lat": -3.91911061, "lon": -115.21205931, "altKm": -0.084658},
-  {"id": "Freight/R04-D1-S013", "name": "R04-D1-S013 / Caldera Claim 13", "kind": "freight", "lat": -11.39990239, "lon": -118.08163421, "altKm": -0.000189},
-  {"id": "Freight/R04-D2-S014", "name": "R04-D2-S014 / Caldera Claim 14", "kind": "freight", "lat": -20.75734204, "lon": -116.9609141, "altKm": 0.123634},
-  {"id": "Freight/R04-D3-S015", "name": "R04-D3-S015 / Caldera Claim 15", "kind": "freight", "lat": -11.09894194, "lon": -124.60475134, "altKm": -0.193917},
-  {"id": "Freight/R04-D4-S016", "name": "R04-D4-S016 / Caldera Claim 16", "kind": "freight", "lat": -7.61527077, "lon": -117.51428945, "altKm": -0.113383},
-  {"id": "Freight/R04-D1-S017", "name": "R04-D1-S017 / Caldera Claim 17", "kind": "freight", "lat": -14.51590814, "lon": -119.68323794, "altKm": -0.010945},
-  {"id": "Freight/R04-D2-S018", "name": "R04-D2-S018 / Caldera Claim 18", "kind": "freight", "lat": -20.46359475, "lon": -117.06264449, "altKm": 0.110451},
-  {"id": "Freight/R04-D3-S019", "name": "R04-D3-S019 / Caldera Claim 19", "kind": "freight", "lat": -11.47353335, "lon": -122.84324421, "altKm": -0.137616},
-  {"id": "Freight/R04-D4-S020", "name": "R04-D4-S020 / Caldera Claim 20", "kind": "freight", "lat": -6.61434516, "lon": -117.32006166, "altKm": -0.120317},
-  {"id": "Freight/R04-D1-M001", "name": "R04-D1-M001 / Caldera Works 01", "kind": "freight", "lat": -12.64154744, "lon": -119.99476824, "altKm": -0.063698},
-  {"id": "Freight/R04-D2-M002", "name": "R04-D2-M002 / Caldera Works 02", "kind": "freight", "lat": -18.9598017, "lon": -114.15132729, "altKm": 0.160165},
-  {"id": "Freight/R04-D3-M003", "name": "R04-D3-M003 / Caldera Works 03", "kind": "freight", "lat": -12.6776557, "lon": -125.2468411, "altKm": -0.23121},
-  {"id": "Freight/R04-D4-M004", "name": "R04-D4-M004 / Caldera Works 04", "kind": "freight", "lat": -7.69022395, "lon": -116.91142492, "altKm": -0.076348},
-  {"id": "Freight/R04-D1-M005", "name": "R04-D1-M005 / Caldera Works 05", "kind": "freight", "lat": -12.66782927, "lon": -117.83945162, "altKm": 0.001618},
-  {"id": "Freight/R04-D2-M006", "name": "R04-D2-M006 / Caldera Works 06", "kind": "freight", "lat": -18.35955486, "lon": -117.13668536, "altKm": 0.096025},
-  {"id": "Freight/R05-D1-S001", "name": "R05-D1-S001 / Boreal Claim 01", "kind": "freight", "lat": 76.26793782, "lon": -59.57700619, "altKm": -0.053284},
-  {"id": "Freight/R05-D2-S002", "name": "R05-D2-S002 / Boreal Claim 02", "kind": "freight", "lat": 81.46609749, "lon": -69.90232051, "altKm": -0.148907},
-  {"id": "Freight/R05-D3-S003", "name": "R05-D3-S003 / Boreal Claim 03", "kind": "freight", "lat": 73.64622274, "lon": -28.57976186, "altKm": 0.156928},
-  {"id": "Freight/R05-D4-S004", "name": "R05-D4-S004 / Boreal Claim 04", "kind": "freight", "lat": 69.67817194, "lon": -70.82647533, "altKm": -0.031834},
-  {"id": "Freight/R05-D1-S005", "name": "R05-D1-S005 / Boreal Claim 05", "kind": "freight", "lat": 77.75888568, "lon": -62.0259715, "altKm": -0.080763},
-  {"id": "Freight/R05-D2-S006", "name": "R05-D2-S006 / Boreal Claim 06", "kind": "freight", "lat": 80.31012025, "lon": -85.80156623, "altKm": -0.190416},
-  {"id": "Freight/R05-D3-S007", "name": "R05-D3-S007 / Boreal Claim 07", "kind": "freight", "lat": 72.92855194, "lon": -33.69941317, "altKm": 0.117067},
-  {"id": "Freight/R05-D4-S008", "name": "R05-D4-S008 / Boreal Claim 08", "kind": "freight", "lat": 68.42784431, "lon": -79.14887824, "altKm": -0.070869},
-  {"id": "Freight/R05-D1-S009", "name": "R05-D1-S009 / Boreal Claim 09", "kind": "freight", "lat": 76.17268701, "lon": -70.85121343, "altKm": -0.138438},
-  {"id": "Freight/R05-D2-S010", "name": "R05-D2-S010 / Boreal Claim 10", "kind": "freight", "lat": 82.94458499, "lon": -91.07900234, "altKm": -0.120289},
-  {"id": "Freight/R05-D3-S011", "name": "R05-D3-S011 / Boreal Claim 11", "kind": "freight", "lat": 73.89464706, "lon": -35.29078578, "altKm": 0.112705},
-  {"id": "Freight/R05-D4-S012", "name": "R05-D4-S012 / Boreal Claim 12", "kind": "freight", "lat": 71.28892997, "lon": -71.44072455, "altKm": -0.119448},
-  {"id": "Freight/R05-D1-S013", "name": "R05-D1-S013 / Boreal Claim 13", "kind": "freight", "lat": 77.5294044, "lon": -54.22739643, "altKm": -0.065804},
-  {"id": "Freight/R05-D2-S014", "name": "R05-D2-S014 / Boreal Claim 14", "kind": "freight", "lat": 83.28667146, "lon": -98.03956632, "altKm": -0.197309},
-  {"id": "Freight/R05-D3-S015", "name": "R05-D3-S015 / Boreal Claim 15", "kind": "freight", "lat": 74.75736462, "lon": -34.44736264, "altKm": 0.133766},
-  {"id": "Freight/R05-D4-S016", "name": "R05-D4-S016 / Boreal Claim 16", "kind": "freight", "lat": 67.94666951, "lon": -72.49531513, "altKm": -0.001567},
-  {"id": "Freight/R05-D1-S017", "name": "R05-D1-S017 / Boreal Claim 17", "kind": "freight", "lat": 75.50371798, "lon": -62.35917364, "altKm": -0.076248},
-  {"id": "Freight/R05-D2-S018", "name": "R05-D2-S018 / Boreal Claim 18", "kind": "freight", "lat": 82.95123293, "lon": -78.89283498, "altKm": -0.124864},
-  {"id": "Freight/R05-D3-S019", "name": "R05-D3-S019 / Boreal Claim 19", "kind": "freight", "lat": 74.14008239, "lon": -36.82792881, "altKm": 0.112535},
-  {"id": "Freight/R05-D4-S020", "name": "R05-D4-S020 / Boreal Claim 20", "kind": "freight", "lat": 68.08476836, "lon": -71.65081312, "altKm": -0.059858},
-  {"id": "Freight/R05-D1-M001", "name": "R05-D1-M001 / Boreal Works 01", "kind": "freight", "lat": 76.11503341, "lon": -59.98817127, "altKm": -0.064067},
-  {"id": "Freight/R05-D2-M002", "name": "R05-D2-M002 / Boreal Works 02", "kind": "freight", "lat": 82.97995305, "lon": -87.42920099, "altKm": -0.09868},
-  {"id": "Freight/R05-D3-M003", "name": "R05-D3-M003 / Boreal Works 03", "kind": "freight", "lat": 72.36741534, "lon": -31.9072226, "altKm": 0.176186},
-  {"id": "Freight/R05-D4-M004", "name": "R05-D4-M004 / Boreal Works 04", "kind": "freight", "lat": 68.1381447, "lon": -75.62537954, "altKm": -0.026296},
-  {"id": "Freight/R05-D1-M005", "name": "R05-D1-M005 / Boreal Works 05", "kind": "freight", "lat": 75.19274763, "lon": -63.43831333, "altKm": -0.118237},
-  {"id": "Freight/R05-D2-M006", "name": "R05-D2-M006 / Boreal Works 06", "kind": "freight", "lat": 83.15511193, "lon": -78.15521887, "altKm": -0.166045},
-  {"id": "Freight/R06-D1-S001", "name": "R06-D1-S001 / Austral Claim 01", "kind": "freight", "lat": -78.66667972, "lon": 160.59470092, "altKm": -0.288079},
-  {"id": "Freight/R06-D2-S002", "name": "R06-D2-S002 / Austral Claim 02", "kind": "freight", "lat": -82.44642599, "lon": -177.58339368, "altKm": -0.202393},
-  {"id": "Freight/R06-D3-S003", "name": "R06-D3-S003 / Austral Claim 03", "kind": "freight", "lat": -77.31100667, "lon": 141.35698678, "altKm": -0.24507},
-  {"id": "Freight/R06-D4-S004", "name": "R06-D4-S004 / Austral Claim 04", "kind": "freight", "lat": -71.18869089, "lon": -177.98289999, "altKm": -0.259212},
-  {"id": "Freight/R06-D1-S005", "name": "R06-D1-S005 / Austral Claim 05", "kind": "freight", "lat": -79.50276358, "lon": 152.27215165, "altKm": -0.204587},
-  {"id": "Freight/R06-D2-S006", "name": "R06-D2-S006 / Austral Claim 06", "kind": "freight", "lat": -85.31725642, "lon": 147.09162838, "altKm": -0.176766},
-  {"id": "Freight/R06-D3-S007", "name": "R06-D3-S007 / Austral Claim 07", "kind": "freight", "lat": -74.58256637, "lon": 133.5872297, "altKm": -0.241001},
-  {"id": "Freight/R06-D4-S008", "name": "R06-D4-S008 / Austral Claim 08", "kind": "freight", "lat": -71.70061197, "lon": -174.30858315, "altKm": -0.251874},
-  {"id": "Freight/R06-D1-S009", "name": "R06-D1-S009 / Austral Claim 09", "kind": "freight", "lat": -77.88000992, "lon": 150.84459378, "altKm": -0.242558},
-  {"id": "Freight/R06-D2-S010", "name": "R06-D2-S010 / Austral Claim 10", "kind": "freight", "lat": -82.12328562, "lon": 161.16578522, "altKm": -0.241587},
-  {"id": "Freight/R06-D3-S011", "name": "R06-D3-S011 / Austral Claim 11", "kind": "freight", "lat": -74.47453166, "lon": 131.37626747, "altKm": -0.163989},
-  {"id": "Freight/R06-D4-S012", "name": "R06-D4-S012 / Austral Claim 12", "kind": "freight", "lat": -72.06771194, "lon": 175.96242868, "altKm": -0.310723},
-  {"id": "Freight/R06-D1-S013", "name": "R06-D1-S013 / Austral Claim 13", "kind": "freight", "lat": -79.61384668, "lon": 166.90663381, "altKm": -0.229083},
-  {"id": "Freight/R06-D2-S014", "name": "R06-D2-S014 / Austral Claim 14", "kind": "freight", "lat": -81.65330081, "lon": 155.24574072, "altKm": -0.202703},
-  {"id": "Freight/R06-D3-S015", "name": "R06-D3-S015 / Austral Claim 15", "kind": "freight", "lat": -76.69635678, "lon": 124.1057043, "altKm": -0.186321},
-  {"id": "Freight/R06-D4-S016", "name": "R06-D4-S016 / Austral Claim 16", "kind": "freight", "lat": -73.2300134, "lon": -179.98501024, "altKm": -0.252241},
-  {"id": "Freight/R06-D1-S017", "name": "R06-D1-S017 / Austral Claim 17", "kind": "freight", "lat": -78.65762707, "lon": 168.64990273, "altKm": -0.272008},
-  {"id": "Freight/R06-D2-S018", "name": "R06-D2-S018 / Austral Claim 18", "kind": "freight", "lat": -83.35625172, "lon": 154.27142073, "altKm": -0.20851},
-  {"id": "Freight/R06-D3-S019", "name": "R06-D3-S019 / Austral Claim 19", "kind": "freight", "lat": -73.61489349, "lon": 132.37025765, "altKm": -0.257838},
-  {"id": "Freight/R06-D4-S020", "name": "R06-D4-S020 / Austral Claim 20", "kind": "freight", "lat": -73.77281772, "lon": 177.79025943, "altKm": -0.264753},
-  {"id": "Freight/R06-D1-M001", "name": "R06-D1-M001 / Austral Works 01", "kind": "freight", "lat": -78.76105646, "lon": 161.15046663, "altKm": -0.257151},
-  {"id": "Freight/R06-D2-M002", "name": "R06-D2-M002 / Austral Works 02", "kind": "freight", "lat": -81.44471043, "lon": 171.74376303, "altKm": -0.212392},
-  {"id": "Freight/R06-D3-M003", "name": "R06-D3-M003 / Austral Works 03", "kind": "freight", "lat": -74.61117609, "lon": 143.62569442, "altKm": -0.239546},
-  {"id": "Freight/R06-D4-M004", "name": "R06-D4-M004 / Austral Works 04", "kind": "freight", "lat": -73.37722705, "lon": -176.42543799, "altKm": -0.245863},
-  {"id": "Freight/R06-D1-M005", "name": "R06-D1-M005 / Austral Works 05", "kind": "freight", "lat": -78.18423209, "lon": 166.31022848, "altKm": -0.276164},
-  {"id": "Freight/R06-D2-M006", "name": "R06-D2-M006 / Austral Works 06", "kind": "freight", "lat": -82.36858694, "lon": 156.28568121, "altKm": -0.19058}
-];
+// Fixed SurveySystem destinations. Moving arrays and orbital marks use the editable chart.
+const MERIDIAN_BEACONS = JSON.parse(document.getElementById('meridian-beacons').textContent);
 
 
 
@@ -491,11 +517,14 @@ const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
 const STAR_RADIUS = 81000;
 const stationFix = MERIDIAN_BEACONS.find(b => b.id === 'Quantum/Station');
+const commsOrbitId = 'body-1a23027f-bcd9-490d-ad92-bdae77d2c1f5';
+const commsBeaconId = 'Quantum/MeridianCommsArray01';
+const commsPortrait = 'data:image/jpeg;base64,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';
 const KEY = 'farstar.orbital-atlas.v1';
 const palette = {meridian:'#82d6c1', ferrum:'#db9c79', cinder:'#d8b283', rime:'#9ccfe1'};
-const colors = {city:'#a6e3c7', station:'#e7b879', freight:'#81c9c1', site:'#d7e2d9', survey:'#9ecfe9', mark:'#ffb368'};
-const symbols = {city:'⬠', station:'◎', site:'▽', freight:'▽', survey:'◇', mark:'✦'};
-const kindNames = {city:'主城', station:'轨道站', site:'地表设施', freight:'货运设施', survey:'勘测点', mark:'个人标记', moon:'卫星', planet:'行星'};
+const colors = {city:'#a6e3c7', station:'#e7b879', om:'#98cde5', freight:'#81c9c1', site:'#d7e2d9', survey:'#9ecfe9', mark:'#ffb368'};
+const symbols = {city:'⬠', station:'◎', om:'◇', site:'▽', freight:'▽', survey:'◇', mark:'✦'};
+const kindNames = {city:'主城', station:'轨道站', om:'轨道航标', site:'地表设施', freight:'货运设施', survey:'勘测点', mark:'个人标记', moon:'卫星', planet:'行星'};
 const nf = new Intl.NumberFormat('en-US', {maximumFractionDigits:4});
 const num = n => nf.format(n);
 const range = (n,lo,hi) => Number.isFinite(n) && n>=lo && n<=hi;
@@ -510,12 +539,19 @@ function initialChart() {
   bodies.push({id:'q2',name:'Meridian Station',kind:'station',parent:'meridian',radius:0,a:1500+stationFix.altKm,e:0,phase:38,peri:0});
   return {version:1,bodies,marks:[]};
 }
+function checkOrbitNumbers(b){
+  if(!range(b.a,.01,1e12)||!range(b.e,0,.95)||!range(b.phase,0,360)||!range(b.peri,0,360)||!range(b.radius,0,1e9))throw Error('轨道参数超出有效范围。');
+  if((b.inclination!==undefined&&!range(b.inclination,0,180))||(b.ascendingNode!==undefined&&!range(b.ascendingNode,0,360)))throw Error('轨道倾角应在 0–180°，升交点经度应在 0–360°。');
+}
+function checkOrbitClearance(b,primary){
+  if(b.a*(1-b.e)<=primary+b.radius)throw Error('近心点必须让轨道对象完全位于中心天体之外。');
+}
 function validate(s) {
-  if (!s || s.version!==1 || !Array.isArray(s.bodies) || !Array.isArray(s.marks)) throw Error('请选择远星轨道星图的 v1 JSON 存档。');
+  if (!s || ![1,2].includes(s.version) || !Array.isArray(s.bodies) || !Array.isArray(s.marks)) throw Error('请选择远星轨道星图的 v1 或 v2 JSON 存档。');
   const base=initialChart(), ids=new Set(), validText=(v,max)=>typeof v==='string' && v.trim().length>0 && v.length<=max;
   for(const b of s.bodies){
     if(!b || !validText(b.id,80) || !/^[a-zA-Z0-9_-]+$/.test(b.id) || b.id==='star' || ids.has(b.id) || !validText(b.name,50) || !['planet','moon','station'].includes(b.kind)) throw Error('轨道对象包含无效名称、类型或重复编号。');
-    if(!range(b.a,.01,1e12) || !range(b.e,0,.95) || !range(b.phase,0,360) || !range(b.peri,0,360) || !range(b.radius,0,1e9)) throw Error('轨道参数超出有效范围。');
+    checkOrbitNumbers(b);
     ids.add(b.id);
   }
   for(const b of s.bodies){
@@ -523,11 +559,13 @@ function validate(s) {
     const p=s.bodies.find(x=>x.id===b.parent);
     if(b.kind==='planet' ? b.parent!=='star'||b.radius<=0 : p?.kind!=='planet') throw Error('中心天体或行星半径无效。');
     const primary=b.parent==='star'?STAR_RADIUS:p.radius;
-    if(b.a*(1-b.e)<=primary+b.radius) throw Error('近心点必须让轨道对象完全位于中心天体之外。');
+    checkOrbitClearance(b,primary);
   }
   for(const b of base.bodies){
     const x=s.bodies.find(t=>t.id===b.id);
-    if(!x || x.parent!==b.parent || x.kind!==b.kind || x.radius!==b.radius || x.name!==b.name) throw Error('存档与初始星系目录不匹配。');
+    if(s.version===2 && !x) continue;
+    const convertedStation=s.version===2 && b.id==='q2' && x?.kind==='moon';
+    if(!x || x.parent!==b.parent || (x.kind!==b.kind && !convertedStation) || x.radius!==b.radius || x.name!==b.name) throw Error('存档与初始星系目录不匹配。');
   }
   for(const m of s.marks){
     if(!m || m.kind!==undefined || !validText(m.id,80) || !/^mark-[a-zA-Z0-9_-]+$/.test(m.id) || ids.has(m.id) || !s.bodies.some(b=>b.id===m.body&&b.kind==='planet') || !validText(m.name,64) || typeof m.note!=='string' || m.note.length>220 || !range(m.lat,-90,90) || !range(m.lon,-180,180)) throw Error('地表标记包含无效位置、名称或编号。');
@@ -538,13 +576,36 @@ function validate(s) {
 let chart=initialChart(),loadWarning='';
 try{const saved=localStorage.getItem(KEY);if(saved!==null) chart=validate(JSON.parse(saved));}
 catch{loadWarning='本地存储不可读，已打开默认星图。';}
-const view={mode:'system',body:'meridian',tab:'info',zoom:1,px:0,py:0,lon:8,lat:13,point:null,filter:'',marking:false,localPick:null};
+const view={mode:'system',body:'meridian',tab:'info',zoom:1,px:0,py:0,lon:8,lat:13,point:null,filter:'',marking:false,localPick:null,
+  spatial:false,azimuth:-55,elevation:32,spanKm:0};
+let spatialEdit=null;
 const getBody=(id=view.body)=>chart.bodies.find(b=>b.id===id);
 const planets=()=>chart.bodies.filter(b=>b.kind==='planet').sort((a,b)=>a.a-b.a);
 const satellites=()=>chart.bodies.filter(b=>b.parent===view.body).sort((a,b)=>a.a-b.a);
 const worldInfo=()=>WORLDS.find(w=>w.id===view.body);
 const marks=()=>chart.marks.filter(m=>m.body===view.body);
-const beacons=()=>view.body==='meridian'?MERIDIAN_BEACONS:[];
+function orbitalFix(orbit){
+  if(orbit?.kind!=='station')return null;
+  const planet=getBody(orbit.parent);if(!planet)return null;
+  const array=planet.id==='meridian'&&/^comms array(?:\s*#?\s*(\d+))?$/i.exec(orbit.name.trim());
+  const om=isOrbitMark(orbit);
+  if(!array&&!om)return null;
+  const n=array?Number(array[1]||1):0,p=orbitalPosition(orbit),r=Math.hypot(p.x,p.y,p.z);
+  return {id:orbit.id===commsOrbitId&&n?commsBeaconId:'Orbit/'+orbit.id,
+    name:n?'Q'+(n+2)+' / Meridian Comms Array '+String(n).padStart(2,'0'):planet.name+' / '+orbit.name,
+    kind:n?'station':'om',array:n,
+    lat:Math.asin(clamp(p.z/r,-1,1))/DEG,lon:Math.hypot(p.x,p.y)<r*1e-12?0:wrap(Math.atan2(p.y,p.x)/DEG),altKm:r-planet.radius};
+}
+function isOrbitMark(b){return b.kind==='station'&&/^OM\s*-?\s*\d+$/i.test(b.name.trim());}
+function drawOrbitMark(x,y){
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.strokeStyle=colors.om;ctx.lineWidth=1.4;
+  ctx.strokeRect(-4,-4,8,8);ctx.restore();
+}
+function commsEpochFix(){return orbitalFix(getBody(commsOrbitId));}
+function beacons(){
+  const pins=view.body==='meridian'?MERIDIAN_BEACONS.filter(p=>p!==stationFix||getBody('q2')?.kind==='station'):[];
+  return pins.concat(satellites().map(orbitalFix).filter(Boolean));
+}
 const artColor=id=>palette[id]||'#a8bdca';
 function persist(next) {
   validate(next);
@@ -555,11 +616,24 @@ function persist(next) {
 let toastTimer;
 function notice(message){clearTimeout(toastTimer);$('toast').textContent=message;toastTimer=setTimeout(()=>$('toast').textContent='',3800);}
 function save(next,message){const stored=persist(next);notice(stored?message:'更改仅保留在本页，请在「资料与存档」导出 JSON。');}
-function setView(mode,body=view.body,tab='info'){
+function setView(mode,body=view.body,tab='info',spatial=false,target=null){
+  endMapDrag();
+  closeSpatialEditor();
+  if(!getBody(body)){
+    body=planets()[0]?.id??null;
+    mode='system';
+    tab='info';
+  }
   const changedBody=view.body!==body;
-  Object.assign(view,{mode,body,tab,zoom:1,px:0,py:0,point:null,marking:false,filter:'',localPick:null});
+  Object.assign(view,{mode,body,tab,spatial:spatial&&mode!=='surface',zoom:1,px:0,py:0,point:null,marking:false,filter:'',localPick:null,spanKm:0});
+  if(view.spatial && mode==='local'){
+    const selected=satellites().find(b=>b.id===target)||satellites()[0];
+    view.localPick=selected?.id??null;
+    view.spanKm=selected?selected.a*(1+selected.e):getBody().radius*1.8;
+  }
   if(changedBody){view.lat=13;view.lon=8;}
   render();
+  if(view.spatial&&$('stage').getBoundingClientRect().bottom<100)$('stage').scrollIntoView({block:'start'});
 }
 function btn(label,action,cls='outline full'){return '<button class="'+cls+'" data-act="'+action+'">'+label+'</button>';}
 function facts(items){return '<dl class="facts">'+items.map(([k,v,u])=>'<div><dt>'+k+'</dt><dd>'+v+' <small>'+u+'</small></dd></div>').join('')+'</dl>';}
@@ -568,7 +642,7 @@ function option(value,text){const o=document.createElement('option');o.value=val
 function newID(prefix){return prefix+'-'+crypto.randomUUID();}
 
 const map=$('map'), ctx=map.getContext('2d');
-let geom, hits=[], starsCanvas, frame=0,clusterIds=null;
+let geom, hits=[], starsCanvas, frame=0,clusterIds=null,drag=null;
 const mono='Consolas, monospace', sans='"Segoe UI","Microsoft YaHei",sans-serif';
 function canvasBox(canvas){
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
@@ -601,24 +675,79 @@ function requestMap(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawMap
 function globe(c,id,x,y,r,lon,lat){GlobeArt.draw(c,id,x,y,r,lon,lat);}
 function starIcon(c,x,y,r){
   const g=c.createRadialGradient(x,y,0,x,y,r*5);
-  g.addColorStop(0,'#fffae7');g.addColorStop(.13,'#ffdc9f');g.addColorStop(.23,'#eab56f99');g.addColorStop(.52,'#da9e4e22');g.addColorStop(1,'#deb57500');
-  c.fillStyle=g;c.fillRect(x-r*5,y-r*5,r*10,r*10);circle(c,x,y,r*.65,'#ffe6c4','#fff5d8');
-  line(c,x-2.2*r,y,x+2.2*r,y,'#edcc8a55');line(c,x,y-r*2,x,y+r*2,'#edcc8a44');
+  g.addColorStop(0,'#fffef4');g.addColorStop(.20,'#ffe9ba');g.addColorStop(.30,'#ffbf71be');
+  g.addColorStop(.48,'#d78a4a5c');g.addColorStop(.72,'#aa653024');g.addColorStop(1,'#9c5a2c00');
+  c.fillStyle=g;c.fillRect(x-r*5,y-r*5,r*10,r*10);
+  circle(c,x,y,r,null,'#fffdf4');
 }
 function niceScale(unitsPerPx,w){
   const wanted=unitsPerPx*(w<500?56:85), p=10**Math.floor(Math.log10(wanted)),f=wanted/p;
   const n=(f>=5?5:f>=2?2:1)*p;
   $('scale').firstElementChild.textContent=kmShort(n);$('scale').style.width=(n/unitsPerPx)+'px';
 }
-function orbitPoint(b,cx,cy,s){
-  const t=b.phase*DEG,r=b.a*(1-b.e*b.e)/(1+b.e*Math.cos(t)),ang=t+b.peri*DEG;
-  return {x:cx+r*s*Math.cos(ang),y:cy-r*s*Math.sin(ang)};
+const topCamera={right:{x:1,y:0,z:0},up:{x:0,y:1,z:0},eye:{x:0,y:0,z:1}};
+function combine(p,q,u,v){return {x:p.x*u+q.x*v,y:p.y*u+q.y*v,z:p.z*u+q.z*v};}
+function dot(p,q){return p.x*q.x+p.y*q.y+p.z*q.z;}
+function orbitBasis(b){
+  const node=(b.ascendingNode??0)*DEG,i=(b.inclination??0)*DEG,w=b.peri*DEG;
+  const c=Math.cos(node),s=Math.sin(node),ci=Math.cos(i),si=Math.sin(i);
+  const n={x:c,y:s,z:0},across={x:-s*ci,y:c*ci,z:si};
+  return {p:combine(n,across,Math.cos(w),Math.sin(w)),q:combine(n,across,-Math.sin(w),Math.cos(w)),
+    node:n,normal:{x:s*si,y:-c*si,z:ci}};
 }
-function orbitLine(b,cx,cy,s,selected){
-  const a=b.a*s,ang=b.peri*DEG;ctx.save();ctx.translate(cx,cy);ctx.rotate(-ang);
-  ctx.beginPath();ctx.ellipse(-a*b.e,0,a,a*Math.sqrt(1-b.e*b.e),0,0,2*Math.PI);
-  ctx.lineWidth=selected?1.25:.9;ctx.strokeStyle=selected?'#78beaaab':'#688a8a97';ctx.stroke();
-  ctx.restore();
+function orbitalPosition(b,phase=b.phase,axes=orbitBasis(b)){
+  const t=phase*DEG,r=b.a*(1-b.e*b.e)/(1+b.e*Math.cos(t));
+  return combine(axes.p,axes.q,r*Math.cos(t),r*Math.sin(t));
+}
+function cameraBasis(){
+  const az=view.azimuth*DEG,el=view.elevation*DEG,c=Math.cos(az),s=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+  return {right:{x:-s,y:c,z:0},up:{x:-c*se,y:-s*se,z:ce},eye:{x:c*ce,y:s*ce,z:se}};
+}
+function projectVector(v,c){return {x:dot(v,c.right),y:dot(v,c.up),z:dot(v,c.eye)};}
+function screenPoint(v,g){
+  const p=projectVector(v,g.camera);
+  return {x:g.cx+p.x*g.s,y:g.cy-p.y*g.s,z:p.z};
+}
+function orbitPoint(b,cx,cy,s,phase=b.phase){
+  const v=orbitalPosition(b,phase);
+  return {x:cx+v.x*s,y:cy-v.y*s};
+}
+function pickOrbitalPlane(point,g,b){
+  const axes=orbitBasis(b),camera=g.camera||topCamera,p=projectVector(axes.p,camera),q=projectVector(axes.q,camera);
+  const det=p.x*q.y-p.y*q.x,dx=point.x-g.cx,dy=g.cy-point.y;
+  if(Math.abs(det)<.035||Math.hypot(dx,dy)<1)return null;
+  const u=(dx*q.y-dy*q.x)/(g.s*det),v=(p.x*dy-p.y*dx)/(g.s*det);
+  return {radius:Math.hypot(u,v),phase:wrapPhase(Math.atan2(v,u)/DEG,2)};
+}
+// Sample eccentric anomaly so the ellipse and its depth use the same focus and axes.
+function traceOrbit(c,b,g,p,q,start=0,end=2*Math.PI){
+  const a=b.a*g.s,k=Math.sqrt(1-b.e*b.e),steps=Math.max(8,Math.ceil((end-start)*25));
+  c.beginPath();
+  for(let j=0;j<=steps;j++){
+    const t=start+(end-start)*j/steps,u=a*(Math.cos(t)-b.e),v=a*k*Math.sin(t);
+    const x=g.cx+p.x*u+q.x*v,y=g.cy-p.y*u-q.y*v;
+    if(j)c.lineTo(x,y);else c.moveTo(x,y);
+  }
+  c.stroke();
+}
+function wrapPhase(degrees,digits){
+  const wrapped=(degrees%360+360)%360;
+  return Number(wrapped.toFixed(digits))%360;
+}
+function phaseAtPoint(p,focus,peri){
+  const dx=p.x-focus.cx,dy=focus.cy-p.y;
+  if(Math.hypot(dx,dy)<1)return null;
+  return wrapPhase(Math.atan2(dy,dx)/DEG-peri,2);
+}
+function orbitLine(b,cx,cy,s,selected,c=ctx){
+  const a=b.a*s;c.save();c.lineWidth=selected?1.25:.9;c.strokeStyle=selected?'#78beaaab':'#688a8a97';
+  if(b.inclination){
+    const axes=orbitBasis(b);traceOrbit(c,b,{cx,cy,s},axes.p,axes.q);
+  }else{
+    c.translate(cx,cy);c.rotate(-(b.peri+(b.ascendingNode??0))*DEG);
+    c.beginPath();c.ellipse(-a*b.e,0,a,a*Math.sqrt(1-b.e*b.e),0,0,2*Math.PI);c.stroke();
+  }
+  c.restore();
 }
 function reticle(x,y,r,color){
   ctx.strokeStyle=color;ctx.lineWidth=1.15;
@@ -657,7 +786,9 @@ function orbitalScene(w,h){
   geom={cx,cy,s,r,mode:view.mode};niceScale(1/s,w);
   ctx.setLineDash([1,7]);line(ctx,15,cy,w-15,cy,'#88a8a14c');line(ctx,cx,34,cx,h-34,'#88a8a14c');ctx.setLineDash([]);
   const labels=[];
-  for(const b of children)orbitLine(b,cx,cy,s,system?b.id===view.body:b.id===view.localPick);
+  const moving=drag?.moved && drag.orbit;
+  const selectedId=moving?moving.id:(system?view.body:view.localPick);
+  for(const b of children)orbitLine(b,cx,cy,s,b.id===selectedId);
   if(system){
     starIcon(ctx,cx,cy,w<510?7:9);
     hits.push({x:cx,y:cy,r:13,type:'star'});
@@ -668,23 +799,130 @@ function orbitalScene(w,h){
     if(pr>28){ctx.font='600 15px '+sans;ctx.fillStyle='#f1efe5';ctx.textAlign='center';ctx.fillText(getBody().name,cx,cy+4);ctx.textAlign='left';}
   }
   for(const b of children){
-    const {x,y}=orbitPoint(b,cx,cy,s),selected=system?b.id===view.body:b.id===view.localPick;
+    const {x,y}=orbitPoint(b,cx,cy,s,moving?.id===b.id?drag.phase:b.phase),selected=b.id===selectedId;
     const hit={type:system?'planet':'satellite',id:b.id};
     const br=b.kind==='station'?6:b.kind==='moon'?7:clamp(7+b.radius/1100,7,13);
-    if(b.kind==='station'){ctx.strokeStyle=colors.station;ctx.lineWidth=1.4;ctx.strokeRect(x-4,y-4,8,8);circle(ctx,x,y,8,'#e7b879a0');}
+    if(isOrbitMark(b))drawOrbitMark(x,y);
+    else if(b.kind==='station'){ctx.strokeStyle=colors.station;ctx.lineWidth=1.4;ctx.strokeRect(x-4,y-4,8,8);circle(ctx,x,y,8,'#e7b879a0');}
     else{globe(ctx,b.id,x,y,br,10,14);circle(ctx,x,y,br,artColor(b.id)+'96');}
     if(selected)reticle(x,y,br+5,artColor(b.id));
     hits.push({x,y,r:Math.max(12,br+3),...hit});
-    labels.push({x,y,r:br+(selected?3:0),text:b.id==='q2'?'Q2 · Meridian Station':b.name,sub:kmShort(b.a),color:selected?'#b7f2d9':b.kind==='station'?colors.station:'#e4e9e3',hit});
-    if(system&&b.id==='meridian'){
+    labels.push({x,y,r:br+(selected?3:0),text:orbitLabel(b),sub:kmShort(b.a),color:selected?'#b7f2d9':b.kind==='station'?colors.station:'#e4e9e3',hit});
+    const q2=system && b.id==='meridian' && getBody('q2');
+    if(q2){
       const mx=x-18,my=y-24;line(ctx,x-5,y-7,mx,my,'#ccac70aa');
-      ctx.save();ctx.translate(mx,my);ctx.rotate(Math.PI/4);ctx.strokeStyle=colors.station;ctx.strokeRect(-3,-3,6,6);ctx.restore();
-      const qt={type:'station',id:'q2'};hits.push({x:mx,y:my,r:8,...qt});
-      labels.push({x:mx,y:my,r:4,text:'Q2',color:colors.station,hit:qt});
+      const tint=q2.kind==='station'?colors.station:artColor(q2.id);
+      if(q2.kind==='station'){
+        ctx.save();ctx.translate(mx,my);ctx.rotate(Math.PI/4);ctx.strokeStyle=tint;ctx.strokeRect(-3,-3,6,6);ctx.restore();
+      }else{globe(ctx,q2.id,mx,my,4,10,14);circle(ctx,mx,my,4,tint);}
+      const qt={type:'companion',id:q2.id};hits.push({x:mx,y:my,r:8,...qt});
+      labels.push({x:mx,y:my,r:4,text:'Q2',color:tint,hit:qt});
     }
   }
   layoutLabels(labels,w,h);
-  if(!system&&!children.length){$('mapCaption').textContent='当前无环行天体 · 可在轨道编辑中添加';}
+  if(moving)$('mapCaption').textContent=moving.name+' · 相位 '+num(drag.phase)+'° · 松开保存';
+  else if(!system&&!children.length)$('mapCaption').textContent='当前无环行天体 · 可在轨道编辑中添加';
+  else $('mapCaption').textContent='拖动天体调整位置 · 拖动空白平移 · 滚轮缩放';
+}
+function activeOrbit(){
+  return spatialEdit?.orbit||(view.mode==='system'?getBody():getBody(view.localPick));
+}
+function orbitLabel(b){
+  if(b.id==='q2')return 'Q2 · '+b.name;
+  const n=orbitalFix(b)?.array;if(n)return 'Q'+(n+2)+' · '+b.name;
+  return b.name;
+}
+function primaryRadius(){return view.mode==='system'?STAR_RADIUS:getBody().radius;}
+function frameOrbit(b){
+  view.spanKm=b?Math.max(primaryRadius()*1.12,b.a*(1+b.e)):0;
+  view.zoom=1;requestMap();
+}
+function drawOrbitLayer(track,g,front){
+  const {b,p,q,selected}=track;
+  const z1=p.z,z2=q.z*Math.sqrt(1-b.e*b.e),amplitude=Math.hypot(z1,z2);
+  if(amplitude<1e-9&&!front)return;
+  ctx.strokeStyle=selected?(spatialEdit?(front?'#f6c887':'#b48d5c'):(front?'#97e9cb':'#619e90')):(front?'#779899':'#577578');
+  ctx.lineWidth=selected?(front?1.9:1.35):1;
+  ctx.setLineDash(front?[]:[4,5]);
+  if(amplitude<1e-9)traceOrbit(ctx,b,g,p,q);
+  else{
+    const mid=Math.atan2(z2,z1),width=Math.acos(clamp(b.e*z1/amplitude,-1,1));
+    traceOrbit(ctx,b,g,p,q,front?mid-width:mid+width,front?mid+width:mid-width+2*Math.PI);
+  }
+  ctx.setLineDash([]);
+}
+function drawSpatialSymbol(track,labels,system){
+  const {b,marker:{x,y},selected}=track;
+  const br=b.kind==='station'?6:b.kind==='moon'?7:clamp(7+b.radius/1100,7,13);
+  const hit={type:system?'planet':'satellite',id:b.id};
+  if(isOrbitMark(b))drawOrbitMark(x,y);
+  else if(b.kind==='station'){
+    ctx.lineWidth=1.4;ctx.strokeStyle=colors.station;ctx.strokeRect(x-3.5,y-3.5,7,7);circle(ctx,x,y,7.5,'#e7b879bb');
+  }else{globe(ctx,b.id,x,y,br,12,15);circle(ctx,x,y,br,artColor(b.id)+'aa');}
+  if(selected)reticle(x,y,br+5,spatialEdit?'#f6c887':'#a2eed8');
+  hits.push({x,y,r:Math.max(12,br+3),...hit});
+  if(!spatialEdit||selected)labels.push({x,y,r:br+2,text:orbitLabel(b),color:selected?'#d3f7e8':b.kind==='station'?colors.station:'#dfe8e4',hit});
+}
+function spatialCompass(w,h,g){
+  const x=w<490?35:46,y=h-65,len=w<490?15:21;
+  ctx.font='10px '+mono;ctx.lineWidth=1;
+  for(const [v,color,label] of [[topCamera.right,'#cb997e','X'],[topCamera.up,'#92c9b0','Y'],[topCamera.eye,'#92b9d6','Z']]){
+    const p=projectVector(v,g.camera),tx=x+p.x*len,ty=y-p.y*len;
+    line(ctx,x,y,tx,ty,color);ctx.fillStyle=color;ctx.fillText(label,tx+p.x*4-2,ty-p.y*4+2);
+  }
+}
+function spatialScene(w,h){
+  const system=view.mode==='system',primary=primaryRadius(),children=system?planets():satellites(),active=activeOrbit();
+  if(spatialEdit){
+    const index=children.findIndex(b=>b.id===active.id);
+    if(index===-1)children.push(active);else children[index]=active;
+  }
+  const span=view.spanKm||Math.max(primary*1.65,...children.map(b=>b.a*(1+b.e)));
+  const s=Math.min(w*.395,h*.365)/span*view.zoom,cx=w*.49,cy=h*.50;
+  const g=geom={cx,cy,s,r:primary*s,camera:cameraBasis(),mode:view.mode,spatial:true};
+  niceScale(1/s,w);
+  const tracks=children.map(b=>{
+    const axes=orbitBasis(b),p=projectVector(axes.p,g.camera),q=projectVector(axes.q,g.camera);
+    const moving=drag?.moved&&drag.orbit?.id===b.id;
+    return {b,axes,p,q,selected:b.id===active?.id,marker:screenPoint(orbitalPosition(b,moving?drag.phase:b.phase,axes),g)};
+  }).sort((a,b)=>a.marker.z-b.marker.z);
+  const extent=span/view.zoom*1.13;
+  ctx.lineWidth=.8;ctx.setLineDash([2,6]);
+  for(const v of [topCamera.right,topCamera.up]){
+    const d=projectVector(v,g.camera);
+    line(ctx,cx-d.x*extent*s,cy+d.y*extent*s,cx+d.x*extent*s,cy-d.y*extent*s,'#79928c55');
+  }
+  ctx.setLineDash([]);
+  const labels=[],bodyDisc=system?Math.max(6,g.r):g.r;
+  const visible=p=>p.z>=0||Math.hypot(p.x-cx,p.y-cy)>bodyDisc;
+  for(const t of tracks)drawOrbitLayer(t,g,false);
+  for(const t of tracks)if(t.marker.z<0&&visible(t.marker))drawSpatialSymbol(t,labels,system);
+  if(system){
+    starIcon(ctx,cx,cy,bodyDisc);
+  }else{
+    globe(ctx,view.body,cx,cy,g.r,view.azimuth,view.elevation);circle(ctx,cx,cy,g.r,'#a0c8bc80');
+  }
+  for(const t of tracks)drawOrbitLayer(t,g,true);
+  for(const t of tracks)if(t.marker.z>=0)drawSpatialSymbol(t,labels,system);
+  if(spatialEdit){
+    const t=tracks.find(t=>t.selected);
+    if(spatialEdit.tool==='peri'||spatialEdit.tool==='apo'){
+      const peri=spatialEdit.tool==='peri',p=screenPoint(orbitalPosition(active,peri?0:180,t.axes),g);
+      if(visible(p)){
+        ctx.lineWidth=1.2;circle(ctx,p.x,p.y,5,'#ffe0a6','#805831');
+        labels.unshift({x:p.x,y:p.y,r:6,text:peri?'近心点':'远心点',color:'#ffdc9e'});
+      }
+    }else if(spatialEdit.tool==='plane'){
+      const n=projectVector(t.axes.normal,g.camera),v=projectVector(t.axes.node,g.camera),len=Math.min(w,h)*.23;
+      ctx.setLineDash([5,4]);line(ctx,cx-v.x*len,cy+v.y*len,cx+v.x*len,cy-v.y*len,'#e6bd7f');ctx.setLineDash([]);
+      line(ctx,cx,cy,cx+n.x*len,cy-n.y*len,'#a3cbe6');circle(ctx,cx+n.x*len,cy-n.y*len,2,null,'#a3cbe6');
+    }
+  }
+  layoutLabels(labels,w,h);spatialCompass(w,h,g);
+  const hints={place:spatialEdit?.creating?'点击轨道面设定距离与相位':'点击轨道面，调整目标相位',peri:'拖动近心点，设置距离和方向',apo:'拖动远心点，设置距离和方向',plane:'横拖调整升交点经度 · 竖拖调整倾角',camera:'拖动旋转视角 · 滚轮或 ＋／− 缩放'};
+  const edge=spatialEdit&&['place','peri','apo'].includes(spatialEdit.tool)&&Math.abs(dot(orbitBasis(active).normal,g.camera.eye))<.035;
+  $('mapCaption').textContent=edge?'轨道正侧对视线，点「正视轨道」即可选位':spatialEdit?hints[spatialEdit.tool]:
+    drag?.moved&&drag.orbit?drag.orbit.name+' · 相位 '+num(drag.phase)+'° · 松开保存':'拖动空白旋转 · 拖动天体调整相位';
 }
 function project(lon,lat){
   const l=(lon-view.lon)*DEG,t=lat*DEG,ct=Math.cos(t),sl=Math.sin(view.lat*DEG),cl=Math.cos(view.lat*DEG),f=ct*Math.cos(l);
@@ -706,7 +944,7 @@ function paintPin(x,y,kind,active){
   ctx.save();ctx.translate(x,y);ctx.fillStyle='#102022';ctx.strokeStyle=colors[kind]||colors.mark;ctx.lineWidth=active?2:1.3;
   if(kind==='station'){circle(ctx,0,0,6,ctx.strokeStyle,'#182524');circle(ctx,0,0,2.5,ctx.strokeStyle);}
   else{
-    const count=kind==='city'?5:kind==='mark'||kind==='survey'?4:3,angle=count===3?Math.PI/2:-Math.PI/2;
+    const count=kind==='city'?5:['mark','survey','om'].includes(kind)?4:3,angle=count===3?Math.PI/2:-Math.PI/2;
     ctx.beginPath();for(let i=0;i<count;i++){const a=angle+i*2*Math.PI/count;const px=5.5*Math.cos(a),py=5.5*Math.sin(a);if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);}
     ctx.closePath();ctx.fill();ctx.stroke();
   }
@@ -737,9 +975,11 @@ function surfaceScene(w,h){
 }
 function drawMap(){
   const {w,h}=canvasBox(map);if(!w||!h)return;
-  hits=[];ctx.drawImage(stars(w,h),0,0,w,h);if(view.mode==='surface')surfaceScene(w,h);else orbitalScene(w,h);
+  hits=[];ctx.drawImage(stars(w,h),0,0,w,h);
+  if(view.mode==='surface')surfaceScene(w,h);else if(view.spatial)spatialScene(w,h);else orbitalScene(w,h);
 }
 function drawPortrait(){
+  for(const el of $('planetList').querySelectorAll('canvas')){const {c,w,h}=canvasBox(el);globe(c,el.dataset.body,w/2,h/2,Math.min(w,h)*.42,18,15);}
   const {c,w,h}=canvasBox($('hero'));if(!w||!h)return;
   c.save();
   for(let i=1;i<8;i++){const x=w*i/7;line(c,x,0,x,h,'#98b8b50a');}for(let y=16;y<h;y+=29)line(c,0,y,w,y,'#98b8b511');
@@ -747,26 +987,55 @@ function drawPortrait(){
   c.setLineDash([2,5]);circle(c,x,y,r+9,'#81999270');c.setLineDash([]);globe(c,view.body,x,y,r,28,21);circle(c,x,y,r,'#9db7a255');
   const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#101c20e6');g.addColorStop(.57,'#101c2026');g.addColorStop(1,'#101c2000');c.fillStyle=g;c.fillRect(0,0,w,h);
   c.restore();
-  for(const el of $('planetList').querySelectorAll('canvas')){const {c,w,h}=canvasBox(el);globe(c,el.dataset.body,w/2,h/2,Math.min(w,h)*.42,18,15);}
 }
 
+function spatialTools(){
+  $('spatialBar').hidden=!view.spatial;$('spatialDock').hidden=!spatialEdit;$('bodyFile').hidden=!!spatialEdit;
+  $('editBtn').hidden=!!spatialEdit;
+  if(!view.spatial)return;
+  const editing=!!spatialEdit,children=view.mode==='system'?planets():satellites(),selected=activeOrbit();
+  $('spatialBrowse').hidden=editing;$('spatialModes').hidden=!editing;
+  if(editing){
+    for(const el of $('spatialModes').querySelectorAll('[data-tool]'))el.setAttribute('aria-pressed',el.dataset.tool===spatialEdit.tool);
+  }else{
+    const list=$('spatialTarget');
+    list.replaceChildren(...children.map(b=>option(b.id,b.name)));
+    if(!selected)list.prepend(option('',children.length?'选择轨道目标':'暂无轨道目标'));
+    list.value=selected?.id||'';list.disabled=!children.length;
+    $('editSpatial').disabled=!selected;
+  }
+  $('frameSpatial').disabled=!selected;$('faceSpatial').disabled=!selected;
+}
 function render(){
   const system=view.mode==='system',local=view.mode==='local',b=getBody(),info=worldInfo();
-  const rank=planets().findIndex(p=>p.id===b.id)+1;
-  $('title').textContent=system?'恒星系总览':b.name+(local?' 环行轨道':' 地表观测');
+  $('title').textContent=view.spatial?(system?'恒星系':b.name)+' 三维轨道':system?'恒星系总览':b.name+(local?' 环行轨道':' 地表观测');
   $('sectionTag').textContent=system?'ORBITAL ATLAS':local?'PLANETARY ORBITS':'SURFACE SURVEY';
-  const stations=chart.bodies.filter(p=>p.kind==='station').length,moons=chart.bodies.filter(p=>p.kind==='moon').length;
+  const oms=chart.bodies.filter(isOrbitMark).length,stations=chart.bodies.filter(p=>p.kind==='station').length-oms,moons=chart.bodies.filter(p=>p.kind==='moon').length;
   $('summary').textContent=system?'1 颗恒星　/　'+planets().length+' 颗行星　/　'+stations+' 座轨道站'+(moons?'　/　'+moons+' 颗卫星':''):local?'以 '+b.name+' 为中心　/　'+satellites().length+' 个环行对象':'半径 '+num(b.radius)+' km　/　'+beacons().length+' 个量子航标　/　'+marks().length+' 个个人标记';
   $('systemNav').setAttribute('aria-pressed',system);$('planetNav').setAttribute('aria-pressed',!system);
-  $('viewSwitch').hidden=system;$('surfaceAction').hidden=view.mode!=='surface';
-  $('viewSwitch').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.view===view.mode));
-  $('projection').textContent=system?'恒星系 · 俯视':local?'行星系 · 俯视':'球面 · 正射';
-  $('mapCaption').textContent=system?'拖动平移 · 滚轮缩放 · 选择天体':local?'距离自星心起算 · 拖动平移':'拖动旋转 · 滚轮缩放 · 点击点位';
+  if(system&&oms)$('summary').textContent+='　/　'+oms+' 个 OM';
+  $('planetNav').disabled=!b;
+  $('surfaceAction').hidden=view.mode!=='surface';
+  for(const el of $('viewSwitch').querySelectorAll('button')){
+    const name=el.dataset.view;
+    el.hidden=name==='system'?!system:system&&name!=='spatial';
+    el.setAttribute('aria-pressed',name===(view.spatial?'spatial':view.mode));
+  }
+  $('projection').textContent=view.spatial?(system?'恒星系':'行星系')+' · 三维':system?'恒星系 · 俯视':local?'行星系 · 俯视':'球面 · 正射';
+  spatialTools();
+  if(view.mode==='surface')$('mapCaption').textContent='拖动旋转 · 滚轮缩放 · 点击点位';
   if(view.marking)$('mapCaption').textContent='点击球面选址 · Esc 取消';
   $('map').classList.toggle('marking',view.marking);$('markBtn').textContent=view.marking?'取消选址':'＋ 标记位置';
+  $('planetList').replaceChildren();
+  $('portrait').hidden=!b;$('tabs').hidden=!b;
+  if(!b){
+    $('panel').innerHTML='<p class="empty">星系中还没有行星。</p>'+btn('添加行星','addPlanet');
+    requestMap();
+    return;
+  }
+  const rank=planets().findIndex(p=>p.id===b.id)+1;
   $('orbitIndex').textContent='行星  /  轨道 '+String(rank).padStart(2,'0');
   $('bodyName').textContent=b.name;$('geology').textContent=info?.geology||'自定义行星';
-  $('planetList').replaceChildren();
   planets().forEach(body=>{
     const el=document.createElement('button');el.className='planetCard';el.setAttribute('aria-pressed',body.id===view.body);el.dataset.body=body.id;
     el.innerHTML='<canvas aria-hidden="true" data-body="'+esc(body.id)+'"></canvas><span><b>'+esc(body.name)+'</b><small>'+kmShort(body.a)+'</small></span>';
@@ -787,20 +1056,23 @@ function renderPanel(){
   html+=keyval('星图半长轴',num(b.a)+' km');
   const ordered=planets(), inner=ordered[ordered.findIndex(p=>p.id===b.id)-1];
   if(inner)html+=keyval('与 '+esc(inner.name)+' 的半长轴差',num(b.a-inner.a)+' km');
-  if(w)html+=keyval('试玩半长轴',num(w.gameOrbitKm)+' km');
+  if(w)html+=keyval('四行星试玩半长轴',num(w.gameOrbitKm)+' km');
   if(w)html+='<p class="details">'+esc(w.details)+'</p>';
   if(view.mode==='local'){
     const children=satellites();html+='<div class="rule"><b>环行对象</b>';
-    for(const sat of children)html+='<button class="pinRow" data-satellite="'+esc(sat.id)+'" aria-pressed="'+(view.localPick===sat.id)+'"><span class="symbol">'+(sat.kind==='station'?'◎':'○')+'</span><span><b>'+esc(sat.name)+'</b><small>'+kindNames[sat.kind]+' · '+kmShort(sat.a)+'</small></span></button>';
+    for(const sat of children){const kind=isOrbitMark(sat)?'om':sat.kind;html+='<button class="pinRow" data-satellite="'+esc(sat.id)+'" aria-pressed="'+(view.localPick===sat.id)+'"><span class="symbol">'+(symbols[kind]||'○')+'</span><span><b>'+esc(sat.name)+'</b><small>'+kindNames[kind]+' · '+kmShort(sat.a)+'</small></span></button>';}
     if(!children.length)html+='<p class="empty">尚无环行对象。</p>';
     const selected=children.find(s=>s.id===view.localPick);
     if(selected){
-      html+='<div class="pinDetails"><b>'+esc(selected.name)+'</b><p>近心高度 '+num(selected.a*(1-selected.e)-b.radius)+' km · 远心高度 '+num(selected.a*(1+selected.e)-b.radius)+' km</p>';
-      if(selected.id==='q2')html+='<p>游戏中的 Q2 固定于市民广场上方，当地地表以上 220 km。星图圆环表示建造高度。</p>'+btn('查看 Q2 星下点','q2fix','quietLink');
+      html+='<div class="pinDetails"><b>'+esc(selected.name)+'</b><p>近心高度 '+num(selected.a*(1-selected.e)-b.radius)+' km · 远心高度 '+num(selected.a*(1+selected.e)-b.radius)+' km</p><p>轨道相位 '+num(selected.phase)+'° · 倾角 '+num(selected.inclination??0)+'°</p>'+btn('调整轨道位置','position','quietLink');
+      if(selected.id==='q2' && selected.kind==='station')html+='<p>游戏中的 Q2 固定于市民广场上方，当地地表以上 220 km。星图圆环表示建造高度。</p>'+btn('查看 Q2 星下点','q2fix','quietLink');
+      const fix=orbitalFix(selected);
+      if(fix?.array)html+='<img class="arrayPortrait" src="'+commsPortrait+'" alt="L-44 通讯阵列"><p>L-44 通讯阵列 · 高 1,860 m，宽、深各 1,125 m。Q'+(fix.array+2)+' 航标随阵列运行。</p>'+btn('查看 Q'+(fix.array+2)+' 初始星下点',selected.id===commsOrbitId?'q3fix':'orbitFix','quietLink');
+      if(fix?.kind==='om')html+='<p>行星相对坐标固定的量子航标。</p>'+btn('查看 OM 星下点','orbitFix','quietLink');
       html+='</div>';
     }
     html+='</div>'+btn('编辑环行轨道','edit');
-  }else if(view.mode==='system')html+=btn('进入行星观测','surface','primary full');
+  }else if(view.mode==='system')html+=keyval('轨道相位',num(b.phase)+'°')+btn('调整轨道位置','position','quietLink')+btn('查看行星三维轨道','planet3d','primary full')+btn('进入行星观测','surface');
   else html+=btn('查看环行轨道','local');
   panel.innerHTML=html;
 }
@@ -817,7 +1089,7 @@ function showPins(){
     const picked=list.find(p=>p.id===view.point);
     let detail=clusterIds?btn('显示全部点位','clearCluster','quietLink'):'';
     if(picked){detail+='<div class="pinDetails"><b>'+esc(picked.name)+'</b><p class="coords">'+coords(picked,6)+'</p>';
-      if(isBeacon)detail+='<p>'+kindNames[picked.kind]+(picked.kind==='station'?'星下点':'')+' · 基准海拔 '+num(picked.altKm)+' km</p>';
+      if(isBeacon)detail+='<p>'+(picked.array?'阵列初始星下点':kindNames[picked.kind]+(['station','om'].includes(picked.kind)?'星下点':''))+' · 基准海拔 '+num(picked.altKm)+' km</p>';
       else detail+='<p>'+esc(picked.note)+'</p>'+btn('编辑标记','changeMark','quietLink')+btn('删除标记','removeMark','quietLink');
       detail+='</div>';
     }
@@ -827,7 +1099,8 @@ function showPins(){
   fill();if($('findPin'))$('findPin').oninput=e=>{view.filter=e.target.value;fill();};
 }
 function focusPoint(p){
-  view.point=p.id;view.lon=p.lon;view.lat=p.lat;view.marking=false;view.mode='surface';view.tab=p.kind?'beacons':'marks';render();
+  endMapDrag();closeSpatialEditor();
+  view.point=p.id;view.lon=p.lon;view.lat=p.lat;view.marking=false;view.spatial=false;view.mode='surface';view.tab=p.kind?'beacons':'marks';render();
 }
 function chooseTab(tab){
   clusterIds=null;view.point=null;view.filter='';view.marking=false;
@@ -835,15 +1108,23 @@ function chooseTab(tab){
   view.tab=tab;render();
 }
 function selectPlanet(id){
+  endMapDrag();
+  closeSpatialEditor();
   clusterIds=null;
   if(view.mode==='system'){view.body=id;view.tab='info';view.point=null;render();}
-  else setView(view.mode,id);
+  else setView(view.mode,id,'info',view.spatial);
 }
-function pickSatellite(id){view.localPick=id;view.tab='info';render();}
+function pickSatellite(id){endMapDrag();view.localPick=id;view.tab='info';render();}
 function act(action){
-  if(action==='surface'||action==='local'){clusterIds=null;setView(action);if(action==='local'&&view.body==='meridian')pickSatellite('q2');}
+  if(action==='system')setView('system');
+  else if(action==='spatial'){if(!view.spatial)setView(view.mode==='system'?'system':'local',view.body,'info',true,view.localPick);}
+  else if(action==='planet3d')setView('local',view.body,'info',true);
+  else if(action==='surface'||action==='local'){clusterIds=null;setView(action);if(action==='local'&&view.body==='meridian'&&getBody('q2'))pickSatellite('q2');}
   else if(action==='q2fix'){setView('surface','meridian','beacons');focusPoint(stationFix);}
+  else if(action==='orbitFix'||action==='q3fix'){const fix=orbitalFix(getBody(view.localPick));if(fix){clusterIds=null;focusPoint(fix);}}
   else if(action==='edit')openEditor(view.body,view.localPick);
+  else if(action==='position')openEditor(view.mode==='system'?'star':view.body,view.mode==='system'?view.body:view.localPick,true);
+  else if(action==='addPlanet')openEditor('star','+');
   else if(action==='addMark')openMarker({lat:view.lat,lon:view.lon});
   else if(action==='clearCluster'){clusterIds=null;renderPanel();}
   else if(action==='changeMark'){const p=marks().find(p=>p.id===view.point);if(p)openMarker(p);}
@@ -855,30 +1136,56 @@ function act(action){
 $('systemNav').onclick=()=>{clusterIds=null;setView('system');};
 $('planetNav').onclick=()=>{clusterIds=null;setView('surface');};
 $('viewSwitch').onclick=e=>{const el=e.target.closest('[data-view]');if(el)act(el.dataset.view);};
+function selectSpatialTarget(id){
+  const b=getBody(id);if(!b)return;
+  if(view.mode==='system')selectPlanet(b.id);else pickSatellite(b.id);
+  frameOrbit(b);
+}
+$('spatialTarget').onchange=e=>selectSpatialTarget(e.target.value);
+$('addSpatial').onclick=()=>openEditor(view.mode==='system'?'star':view.body,'+');
+$('editSpatial').onclick=()=>{const b=activeOrbit();if(b)openEditor(b.parent,b.id);};
+$('frameSpatial').onclick=()=>frameOrbit(activeOrbit());
+$('faceSpatial').onclick=()=>{
+  const b=activeOrbit();if(!b)return;
+  view.azimuth=wrap((b.ascendingNode??0)-90);view.elevation=90-(b.inclination??0);frameOrbit(b);
+};
+$('spatialModes').onclick=e=>{
+  const el=e.target.closest('[data-tool]');
+  if(!el||!spatialEdit)return;
+  endMapDrag();spatialEdit.tool=el.dataset.tool;spatialTools();requestMap();
+};
 $('planetList').onclick=e=>{const el=e.target.closest('button[data-body]');if(el)selectPlanet(el.dataset.body);};
 $('tabs').onclick=e=>{const el=e.target.closest('[data-tab]');if(el)chooseTab(el.dataset.tab);};
 $('panel').onclick=e=>{
   const el=e.target.closest('button');if(!el)return;
   if(el.dataset.act)act(el.dataset.act);
-  else if(el.dataset.satellite)pickSatellite(el.dataset.satellite);
+  else if(el.dataset.satellite){
+    if(view.spatial)selectSpatialTarget(el.dataset.satellite);else pickSatellite(el.dataset.satellite);
+  }
   else if(el.dataset.pin){const p=[...beacons(),...marks()].find(p=>p.id===el.dataset.pin);if(p)focusPoint(p);}
 };
 function changeZoom(k){view.zoom=clamp(view.zoom*k,.25,view.mode==='surface'?256:128);requestMap();}
 $('zoomIn').onclick=()=>changeZoom(1.4);$('zoomOut').onclick=()=>changeZoom(1/1.4);
-$('fit').onclick=()=>{Object.assign(view,{zoom:1,px:0,py:0});if(view.mode==='surface'){view.lon=8;view.lat=13;}requestMap();};
+$('fit').onclick=()=>{Object.assign(view,{zoom:1,px:0,py:0,spanKm:0});if(view.mode==='surface'){view.lon=8;view.lat=13;}requestMap();};
 map.addEventListener('wheel',e=>{e.preventDefault();changeZoom(e.deltaY<0?1.15:1/1.15);},{passive:false});
 $('markBtn').onclick=()=>{view.marking=!view.marking;if(view.marking){view.point=null;clusterIds=null;}render();};
-function pointerXY(e){const rect=map.getBoundingClientRect();return {x:e.clientX-rect.left,y:e.clientY-rect.top};}
+function pointerXY(e,canvas=map){const rect=canvas.getBoundingClientRect();return {x:e.clientX-rect.left,y:e.clientY-rect.top};}
 function hitAt(x,y){
   const dots=hits.filter(hit=>!hit.box&&Math.hypot(hit.x-x,hit.y-y)<=hit.r);
-  if(dots.length)return dots.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+  if(dots.length){
+    const distance=h=>Math.hypot(h.x-x,h.y-y);
+    const nearest=dots.sort((a,b)=>distance(a)-distance(b))[0];
+    // Keep the selected body reachable when two orbital symbols share a few pixels.
+    const selected=view.mode==='system'?view.body:view.localPick;
+    return dots.find(h=>h.id===selected && h.type===nearest.type && distance(h)<=distance(nearest)+2) || nearest;
+  }
   return hits.find(hit=>hit.box&&x>=hit.box.l&&x<=hit.box.r&&y>=hit.box.t&&y<=hit.box.b);
 }
 function clickMap(x,y){
   if(view.marking){const p=unproject(x,y);if(p)openMarker(p);else notice('请选择球面上的位置。');return;}
   const hit=hitAt(x,y);if(!hit)return;
   if(hit.type==='planet')selectPlanet(hit.id);
-  else if(hit.type==='station'){setView('local','meridian');pickSatellite('q2');}
+  else if(hit.type==='companion'){const child=getBody(hit.id);if(child){setView('local',child.parent);pickSatellite(child.id);}}
   else if(hit.type==='satellite')pickSatellite(hit.id);
   else if(hit.type==='surface')act('surface');
   else if(hit.type==='star')notice('勘测恒星 · 四行星轨道试玩光球半径 81,000 km');
@@ -893,22 +1200,128 @@ function clickMap(x,y){
     }
   }
 }
-let drag=null;
-map.onpointerdown=e=>{if(drag||e.button!==0)return;const p=pointerXY(e);drag={...p,startX:p.x,startY:p.y,moved:false,id:e.pointerId};map.setPointerCapture(e.pointerId);};
+function endMapDrag(){
+  const last=drag;drag=null;
+  if(last && map.hasPointerCapture(last.id))map.releasePointerCapture(last.id);
+  if(last?.orbit && last.moved)requestMap();
+  map.style.cursor='';
+  return last;
+}
+function cancelMapDrag(){
+  const last=endMapDrag();
+  if(spatialEdit&&last?.fields){
+    for(const [id,value] of last.fields)$(id).value=value;
+    spatialEdit.orbit=last.base;updateSpatialDraft();
+  }
+  requestMap();
+}
+function editInScene(point,gesture){
+  const b=gesture.base,tool=gesture.tool,values={};
+  if(tool==='plane'){
+    values.ascendingNode=wrapPhase((b.ascendingNode??0)+(point.x-gesture.startX)*.55,2);
+    values.inclination=Number(clamp((b.inclination??0)-(point.y-gesture.startY)*.45,0,180).toFixed(2));
+  }else{
+    // Resolve every event against the plane at pointer-down, including apsidal rotation.
+    const picked=pickOrbitalPlane(point,geom,b);
+    if(!picked)return;
+    const {radius,phase}=picked,clearance=(primaryRadius()+b.radius)*(1+1e-10)+1e-8;
+    if(tool==='place'){
+      values.phase=phase;
+      if(spatialEdit.creating)values.a=clamp(radius*(1+b.e*Math.cos(phase*DEG))/(1-b.e*b.e),clearance/(1-b.e),1e12);
+    }else{
+      let near=b.a*(1-b.e),far=b.a*(1+b.e);
+      if(tool==='peri')near=clamp(radius,Math.max(Math.min(clearance,near),far/39),Math.min(far,2e12-far));
+      else far=clamp(radius,near,Math.min(near*39,2e12-near));
+      values.a=(near+far)/2;values.e=clamp((far-near)/(far+near),0,.95);
+      values.peri=wrapPhase(b.peri+phase-(tool==='apo'?180:0),2);
+    }
+  }
+  if(values.a!==undefined){
+    const a=Number(values.a.toFixed(4));
+    const digits=clamp(Math.ceil(Math.log10(values.a))+4,7,15);
+    const e=values.e===undefined?b.e:Number(values.e.toFixed(digits));
+    if(a*(1-e)>primaryRadius()+b.radius){
+      values.a=a;if(values.e!==undefined)values.e=e;
+    }
+  }
+  for(const [key,value] of Object.entries(values))$(orbitInputs[key]).value=value;
+  updateSpatialDraft();
+}
+map.onpointerdown=e=>{
+  if(drag||(e.button!==0&&!(view.spatial&&e.button===2))||geom?.mode!==view.mode||!!geom.spatial!==view.spatial)return;
+  const p=pointerXY(e),hit=hitAt(p.x,p.y);
+  const camera=view.spatial&&(e.button===2||e.shiftKey||spatialEdit?.tool==='camera');
+  const tool=!camera&&spatialEdit?.tool;
+  const orbit=!camera&&!tool&&hit&&!hit.box&&(hit.type==='planet'||hit.type==='satellite')?getBody(hit.id):null;
+  drag={...p,startX:p.x,startY:p.y,moved:false,id:e.pointerId,orbit,phase:orbit?.phase,camera,tool};
+  if(tool){
+    drag.base=spatialEdit.orbit;
+    drag.fields=Object.values(orbitInputs).map(id=>[id,$(id).value]);
+  }
+  if(orbit){drag.offsetX=hit.x-p.x;drag.offsetY=hit.y-p.y;}
+  if(!view.marking)map.style.cursor='grabbing';
+  map.setPointerCapture(e.pointerId);
+};
+function moveMapDrag(p){
+  if(!drag.moved && Math.hypot(p.x-drag.startX,p.y-drag.startY)<=4)return;
+  drag.moved=true;
+  if(drag.tool)editInScene(p,drag);
+  else if(drag.orbit){
+    const marker={x:p.x+drag.offsetX,y:p.y+drag.offsetY};
+    const b=drag.orbit;
+    const phase=view.spatial||b.inclination||b.ascendingNode?pickOrbitalPlane(marker,geom,b)?.phase:phaseAtPoint(marker,geom,b.peri);
+    drag.phase=phase??drag.phase;
+  }else{
+    const dx=p.x-drag.x,dy=p.y-drag.y;
+    if(view.spatial){view.azimuth=wrap(view.azimuth-dx*.45);view.elevation=clamp(view.elevation+dy*.4,-90,90);}
+    else if(view.mode==='surface'){view.lon=wrap(view.lon-dx/geom.r/DEG);view.lat=clamp(view.lat+dy/geom.r/DEG,-90,90);}
+    else{view.px+=dx;view.py+=dy;}
+  }
+  drag.x=p.x;drag.y=p.y;
+  requestMap();
+}
 map.onpointermove=e=>{
   const p=pointerXY(e);
-  if(!drag){map.style.cursor=view.marking?'crosshair':hitAt(p.x,p.y)?'pointer':'grab';return;}
-  if(drag.id!==e.pointerId)return;
-  if(Math.hypot(p.x-drag.startX,p.y-drag.startY)>4)drag.moved=true;
-  if(drag.moved){const dx=p.x-drag.x,dy=p.y-drag.y;if(view.mode==='surface'){view.lon=wrap(view.lon-dx/geom.r/DEG);view.lat=clamp(view.lat+dy/geom.r/DEG,-90,90);}else{view.px+=dx;view.py+=dy;}requestMap();}
-  drag.x=p.x;drag.y=p.y;
+  if(!drag){map.style.cursor=view.marking||(spatialEdit&&spatialEdit.tool!=='camera')?'crosshair':hitAt(p.x,p.y)?'pointer':'grab';return;}
+  if(drag.id===e.pointerId)moveMapDrag(p);
 };
-map.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const was=drag;drag=null;map.releasePointerCapture(e.pointerId);if(!was.moved){const p=pointerXY(e);clickMap(p.x,p.y);}};
-map.onpointercancel=()=>drag=null;
-map.ondblclick=e=>{if(view.mode==='system'){const p=pointerXY(e),hit=hitAt(p.x,p.y);if(hit?.type==='planet')setView('surface',hit.id);}};
+map.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const p=pointerXY(e);moveMapDrag(p);
+  const last=endMapDrag();
+  if(last.tool){
+    if(!last.moved&&last.tool!=='plane')editInScene(p,last);
+    return;
+  }
+  if(last.camera)return;
+  if(!last.moved){clickMap(p.x,p.y);return;}
+  if(!last.orbit)return;
+  const b=getBody(last.orbit.id);
+  if(!b)return;
+  if((view.spatial||b.inclination)&&Math.abs(dot(orbitBasis(b).normal,(geom.camera||topCamera).eye))<.035){
+    notice(view.spatial?'轨道正侧对视线，请旋转视角或点击「正视轨道」。':'这条轨道侧对俯视图，请到「三维轨道」调整相位。');return;
+  }
+  if(last.phase!==b.phase){
+    const next=structuredClone(chart);
+    next.bodies.find(body=>body.id===b.id).phase=last.phase;
+    save(next,b.name+' 的轨道相位已保存为 '+num(last.phase)+'°');
+  }
+  if(b.kind==='planet')selectPlanet(b.id);else pickSatellite(b.id);
+};
+map.onpointercancel=map.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId)cancelMapDrag();
+};
+map.oncontextmenu=e=>{if(view.spatial)e.preventDefault();};
+map.ondblclick=e=>{if(view.mode==='system'&&!spatialEdit){const p=pointerXY(e),hit=hitAt(p.x,p.y);if(hit?.type==='planet')setView(view.spatial?'local':'surface',hit.id,'info',view.spatial);}};
 map.onkeydown=e=>{
   const k=e.key,dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
-  if(dir){e.preventDefault();if(view.mode==='surface'){view.lon=wrap(view.lon+dir[0]*10/view.zoom);view.lat=clamp(view.lat-dir[1]*10/view.zoom,-90,90);}else{view.px-=dir[0]*30;view.py-=dir[1]*30;}requestMap();}
+  if(dir){
+    e.preventDefault();
+    if(view.spatial){view.azimuth=wrap(view.azimuth+dir[0]*8);view.elevation=clamp(view.elevation-dir[1]*8,-90,90);}
+    else if(view.mode==='surface'){view.lon=wrap(view.lon+dir[0]*10/view.zoom);view.lat=clamp(view.lat-dir[1]*10/view.zoom,-90,90);}
+    else{view.px-=dir[0]*30;view.py-=dir[1]*30;}
+    requestMap();
+  }
   if(k==='+'||k==='=')changeZoom(1.4);if(k==='-')changeZoom(1/1.4);
 };
 
@@ -917,41 +1330,184 @@ for(const el of document.querySelectorAll('dialog')){
   el.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>el.close());
   el.addEventListener('click',e=>{if(e.target!==el)return;const b=el.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)el.close();});
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view.marking&&!document.querySelector('dialog[open]')){view.marking=false;render();}});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+  if(drag){cancelMapDrag();return;}
+  if(spatialEdit){closeSpatialEditor();render();return;}
+  if(view.marking){view.marking=false;render();}
+});
 $('editBtn').onclick=()=>openEditor(view.mode==='system'?'star':view.body,view.mode==='system'?view.body:view.localPick);
-function openEditor(parentId,targetId){
-  $('parent').replaceChildren(option('star','勘测恒星'),...planets().map(b=>option(b.id,b.name)));
-  $('parent').value=parentId;fillTargets(targetId);showDialog($('editor'));
+function openEditor(parentId,targetId,positionFocus=false){
+  endMapDrag();
+  closeSpatialEditor();
+  updateOrbitLists(parentId,targetId);
+  fillOrbit();
+  if(view.spatial){
+    const creating=$('target').value==='+';
+    spatialEdit={id:creating?newID('body'):$('target').value,creating,tool:'place',orbit:null};
+    spatialEdit.orbit=orbitFromFields();
+    $('spatialDock').append($('orbitForm'));
+    $('orbitTitle').textContent=creating?'创建'+(parentId==='star'?'行星':'环行')+'轨道':'调整 '+spatialEdit.orbit.name;
+    frameOrbit(spatialEdit.orbit);render();return;
+  }
+  showDialog($('editor'));
+  drawPhaseMap();
+  if(positionFocus)$('phaseMap').focus();
 }
-function fillTargets(id){
-  const parent=$('parent').value;
+function closeSpatialEditor(){
+  if(!spatialEdit)return;
+  spatialEdit=null;
+  $('editor').append($('orbitForm'));$('orbitTitle').textContent='轨道编辑';
+  $('spatialDock').hidden=true;$('bodyFile').hidden=false;
+}
+function updateOrbitLists(parent,id){
+  $('parent').replaceChildren(option('star','勘测恒星'),...planets().map(b=>option(b.id,b.name)));
+  $('parent').value=parent;
   const children=chart.bodies.filter(b=>b.parent===parent).sort((a,b)=>a.a-b.a);
   $('target').replaceChildren(...children.map(b=>option(b.id,b.name)),option('+','＋ 添加新轨道'));
-  $('target').value=children.some(b=>b.id===id)?id:(children[0]?.id||'+');fillOrbit();
+  $('target').value=id==='+'||children.some(b=>b.id===id)?id:(children[0]?.id||'+');
 }
 function fillOrbit(){
   const parent=$('parent').value,system=parent==='star',add=$('target').value==='+',b=add?null:getBody($('target').value),p=getBody(parent);
   const max=Math.max(system?STAR_RADIUS*3:p.radius*1.15,...chart.bodies.filter(x=>x.parent===parent).map(x=>x.a*(1+x.e)));
-  $('newFields').hidden=!add;$('newName').required=add;$('newName').disabled=!add;$('newName').value='';
+  $('newNameField').hidden=!add;$('newName').required=add;$('newName').disabled=!add;$('newName').value='';
   $('newKind').replaceChildren(...(system?[option('planet','行星')]:[option('moon','卫星'),option('station','空间站')]));
-  $('newRadiusField').hidden=!system;$('newRadius').disabled=!system||!add;$('newRadius').required=system&&add;$('newRadius').value=1000;
-  $('distance').value=b?.a??Math.ceil(max*1.5);$('ecc').value=b?.e??0;$('phase').value=b?.phase??45;$('peri').value=b?.peri??0;
+  $('kindField').hidden=system&&!add;
+  if(b)$('newKind').value=b.kind;
+  $('newRadiusField').hidden=!system||!add;$('newRadius').disabled=!system||!add;$('newRadius').required=system&&add;$('newRadius').value=1000;
+  $('deleteOrbit').hidden=add;
+  const primary=system?STAR_RADIUS:p.radius;
+  const start=view.spatial?Math.max((primary+(system?1000:0))*1.8,(activeOrbit()?.a??0)*1.15):max*1.5;
+  $('distance').value=b?.a??Math.min(1e12,Math.ceil(start));$('ecc').value=b?.e??0;$('phase').value=b?.phase??45;$('peri').value=b?.peri??0;
+  $('inclination').value=b?.inclination??0;$('ascendingNode').value=b?.ascendingNode??0;
   $('distanceLabel').querySelector('span').textContent='轨道半长轴（距'+(system?'恒星':'行星')+'中心 · km）';
-  $('orbitHint').textContent=(system?'恒星半径 81,000 km。':'行星半径 '+num(p.radius)+' km。')+'偏心率为 0 时是圆轨道。相位从近心点沿逆时针方向计量。'+(b?.id==='q2'?'Q2 的游戏建造高度为当地地面上方 220 km，编辑仅作用于本星图。':'');
+  $('orbitHint').textContent=(system?'恒星半径 81,000 km。':'行星半径 '+num(p.radius)+' km。')+'偏心率为 0 时是圆轨道。近心点幅角从升交点起算，相位从近心点起算，均沿公转方向计量。'+(b?.id==='q2'?'Q2 的游戏建造高度为当地地面上方 220 km，编辑仅作用于本星图。':'');
   $('orbitError').textContent='';
+  drawPhaseMap();
 }
-$('parent').onchange=()=>fillTargets(null);$('target').onchange=fillOrbit;
+const orbitInputs={a:'distance',e:'ecc',peri:'peri',phase:'phase',inclination:'inclination',ascendingNode:'ascendingNode'};
+function orbitFromFields(){
+  const parent=$('parent').value,target=$('target').value,existing=getBody(target);
+  const b=existing?{...existing}:{id:spatialEdit?.id??newID('body'),parent,name:$('newName').value.trim()||'新轨道',radius:parent==='star'?$('newRadius').valueAsNumber:0};
+  b.kind=$('newKind').value;
+  for(const [key,input] of Object.entries(orbitInputs)){
+    const value=$(input).valueAsNumber;
+    if((key==='inclination'||key==='ascendingNode')&&value===0&&existing?.[key]===undefined)continue;
+    b[key]=value;
+  }
+  return b;
+}
+function updateSpatialDraft(){
+  if(!spatialEdit)return;
+  const b=orbitFromFields();
+  try{
+    checkOrbitNumbers(b);checkOrbitClearance(b,primaryRadius());
+    if(b.kind==='planet'&&b.radius<=0)throw Error('行星半径必须大于零。');
+  }catch(err){$('orbitError').textContent=err.message;return;}
+  spatialEdit.orbit=b;$('orbitError').textContent='';requestMap();
+}
+$('orbitForm').addEventListener('input',updateSpatialDraft);
+for(const button of $('orbitForm').querySelectorAll('.cancel,.close'))button.onclick=()=>{
+  if(spatialEdit){endMapDrag();closeSpatialEditor();render();}else $('editor').close();
+};
+const phaseMap=$('phaseMap'), phaseInput=$('phase');
+let phaseFocus=null;
+function drawPhaseMap(){
+  phaseFocus=null;
+  if(!$('editor').open)return;
+  const {w,h,c}=canvasBox(phaseMap);
+  const orbit={a:1,e:$('ecc').valueAsNumber,peri:$('peri').valueAsNumber,phase:phaseInput.valueAsNumber};
+  const validPhase=range(orbit.phase,0,360);
+  phaseMap.setAttribute('aria-valuenow',validPhase?orbit.phase:0);
+  phaseMap.setAttribute('aria-valuetext',validPhase?num(orbit.phase)+'°':'尚未设定');
+  if(!w||!h||!range(orbit.e,0,.95)||!range(orbit.peri,0,360))return;
+  // Fit the rotated ellipse in the picker. The primary is at its focus.
+  const cos=Math.cos(orbit.peri*DEG),sin=Math.sin(orbit.peri*DEG),minor=Math.sqrt(1-orbit.e**2);
+  const s=Math.min((w/2-17)/Math.hypot(cos,minor*sin),(h/2-17)/Math.hypot(sin,minor*cos));
+  if(s<=0)return;
+  const cx=w/2+orbit.e*s*cos,cy=h/2-orbit.e*s*sin;
+  phaseFocus={cx,cy};
+  orbitLine(orbit,cx,cy,s,true,c);
+  const zero=orbitPoint(orbit,cx,cy,s,0);
+  c.save();c.setLineDash([2,4]);line(c,cx,cy,zero.x,zero.y,'#678582');c.restore();
+  c.font='11px '+mono;c.fillStyle='#9ab8b2';c.textAlign=zero.x>w/2?'right':'left';
+  c.fillText('0°',zero.x+(zero.x>w/2?-5:5),zero.y+(zero.y>h/2?13:-7));
+  if(validPhase){
+    const p=orbitPoint(orbit,cx,cy,s);
+    line(c,cx,cy,p.x,p.y,'#daaf798a');
+    circle(c,p.x,p.y,7,'#f1c787','#1c2c2c');circle(c,p.x,p.y,3,null,'#f1c787');
+  }
+  if($('parent').value==='star')starIcon(c,cx,cy,4);
+  else circle(c,cx,cy,4,'#bbe3d7',artColor($('parent').value));
+}
+function placeOnPhaseMap(e){
+  if(!phaseFocus)return;
+  const phase=phaseAtPoint(pointerXY(e,phaseMap),phaseFocus,$('peri').valueAsNumber);
+  if(phase!==null){phaseInput.value=phase;drawPhaseMap();}
+}
+phaseMap.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary||!phaseFocus)return;
+  phaseMap.setPointerCapture(e.pointerId);placeOnPhaseMap(e);
+};
+phaseMap.onpointermove=phaseMap.onpointerup=e=>{
+  if(phaseMap.hasPointerCapture(e.pointerId))placeOnPhaseMap(e);
+};
+// Both canvases handle touch drags themselves. A native scroll fling can swallow the next tap.
+for(const canvas of [map,phaseMap]){
+  canvas.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault();},{passive:false});
+}
+phaseMap.onkeydown=e=>{
+  const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
+  if(!step && e.key!=='Home' && e.key!=='End')return;
+  e.preventDefault();
+  const current=range(phaseInput.valueAsNumber,0,360)?phaseInput.valueAsNumber:0;
+  phaseInput.value=e.key==='Home'?0:e.key==='End'?360:wrapPhase(current+step*(e.shiftKey?10:1),12);
+  drawPhaseMap();
+};
+for(const field of [phaseInput,$('ecc'),$('peri')])field.addEventListener('input',drawPhaseMap);
+new ResizeObserver(drawPhaseMap).observe(phaseMap);
+$('parent').onchange=()=>{updateOrbitLists($('parent').value,null);fillOrbit();};
+$('target').onchange=fillOrbit;
+$('deleteOrbit').onclick=()=>{
+  const body=getBody($('target').value);
+  if(!body)return;
+  const children=chart.bodies.filter(b=>b.parent===body.id);
+  const markCount=chart.marks.filter(m=>m.body===body.id).length;
+  const effects=[];
+  if(children.length)effects.push(children.length+' 个环行对象');
+  if(markCount)effects.push(markCount+' 个地表标记');
+  const detail=effects.length?'其下的'+effects.join('和')+'也将一并删除。':'';
+  if(!confirm('从本地星图删除'+kindNames[body.kind]+'「'+body.name+'」？'+detail))return;
+
+  const removed=new Set([body.id,...children.map(b=>b.id)]);
+  const next=structuredClone(chart);
+  next.bodies=next.bodies.filter(b=>!removed.has(b.id));
+  next.marks=next.marks.filter(m=>!removed.has(m.body));
+  // Older saves require a complete built-in catalog. Keep that format for custom-only edits.
+  if(!body.id.startsWith('body-'))next.version=2;
+  save(next,'已删除「'+body.name+'」');
+  $('editor').close();clusterIds=null;
+  if(body.parent==='star')setView('system',view.body,'info',view.spatial);
+  else setView('local',body.parent,'info',view.spatial);
+};
 $('orbitForm').onsubmit=e=>{
   e.preventDefault();const parent=$('parent').value,add=$('target').value==='+',name=$('newName').value.trim();
   if(add&&!name){$('orbitError').textContent='请填写对象名称。';return;}
-  const next=structuredClone(chart);let b;
-  if(add){b={id:newID('body'),name,parent,kind:$('newKind').value,radius:parent==='star'?$('newRadius').valueAsNumber:0};next.bodies.push(b);}
-  else b=next.bodies.find(x=>x.id===$('target').value);
-  if(!b){$('orbitError').textContent='找不到该对象，请重新选择。';return;}
-  Object.assign(b,{a:$('distance').valueAsNumber,e:$('ecc').valueAsNumber,phase:$('phase').valueAsNumber,peri:$('peri').valueAsNumber});
+  const next=structuredClone(chart),b=orbitFromFields();
+  if(add)next.bodies.push(b);
+  else{
+    const i=next.bodies.findIndex(x=>x.id===b.id);
+    if(i<0){$('orbitError').textContent='找不到该对象，请重新选择。';return;}
+    next.bodies[i]=b;
+  }
+  if(b.id==='q2'&&b.kind==='moon')next.version=2;
   try{save(next,(add?'已添加':'已更新')+' '+b.name+' 的轨道。');}catch(err){$('orbitError').textContent=err.message;return;}
   $('editor').close();clusterIds=null;
-  if(parent==='star')setView('system',b.id);else{setView('local',parent);pickSatellite(b.id);}
+  const spatial=view.spatial;
+  if(parent==='star')setView('system',b.id,'info',spatial);
+  else if(spatial)setView('local',parent,'info',true,b.id);
+  else{setView('local',parent);pickSatellite(b.id);}
+  if(spatial)frameOrbit(b);
 };
 let markerBody='',editingMarker=null;
 function openMarker(p){
@@ -970,7 +1526,7 @@ $('markerForm').onsubmit=e=>{
   try{save(next,'已记录 '+getBody(markerBody).name+' 上的「'+name+'」。');}catch(err){$('markError').textContent=err.message;return;}
   $('markerDialog').close();clusterIds=null;view.body=markerBody;focusPoint(p);
 };
-$('beaconSource').innerHTML='Meridian 的 '+MERIDIAN_BEACONS.length+' 个量子航标取自本地主工程 <a href="../Source/StarProject/SurveyQuantum.cpp">BuildQuantumBeacons</a> 的运行时坐标。162 个货运点与 SURFACE STATION AND BUILDING UNITS 交付清单逐一核对。本图采用主工程的空间站建造基准（当地地面以上 220 km）。四行星轨道试玩另设 350 km 的初始轨道高度。Q2 在地表视图中显示星下点，海拔按 1,500 km 基准球计算。';
+$('beaconSource').innerHTML='Meridian 的 '+MERIDIAN_BEACONS.length+' 个既有航标取自主工程 <a href="../../Source/StarProject/SurveyQuantum.cpp">BuildQuantumBeacons</a> 的运行时坐标，含 162 个货运点。OM 与通讯阵列按当前星图计算，阵列航标在游戏中实时跟随模型。行星主航标引导飞船抵达约 300 km 高度。';
 $('dataBtn').onclick=()=>{$('importError').textContent='';showDialog($('sources'));};
 $('exportBtn').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(chart,null,2)],{type:'application/json'})),link=document.createElement('a');
@@ -987,10 +1543,27 @@ $('importFile').onchange=async e=>{
 };
 window.addEventListener('storage',e=>{
   if(e.key!==KEY||!e.newValue)return;
-  try{chart=validate(JSON.parse(e.newValue));clusterIds=null;if(!getBody())setView('system','meridian');else render();notice('已同步其他标签页保存的星图。');}catch{/* Keep the open chart when another tab writes an invalid backup. */}
+  let synced;
+  try{synced=validate(JSON.parse(e.newValue));}catch{return;}
+  const target=$('target').value, before=getBody(target);
+  chart=synced;clusterIds=null;
+  if(drag?.orbit && JSON.stringify(drag.orbit)!==JSON.stringify(getBody(drag.orbit.id)))endMapDrag();
+  if($('editor').open||spatialEdit){
+    const parent=$('parent').value;
+    if((parent!=='star'&&!getBody(parent)) || (target!=='+' && JSON.stringify(before)!==JSON.stringify(getBody(target)))){
+      endMapDrag();closeSpatialEditor();$('editor').close();
+    }
+    else updateOrbitLists(parent,target);
+  }
+  if($('markerDialog').open&&!getBody(markerBody))$('markerDialog').close();
+  if(!getBody(view.localPick))view.localPick=null;
+  if(view.point===stationFix.id && getBody('q2')?.kind!=='station')view.point=null;
+  if((view.point===commsBeaconId||view.point?.startsWith('Orbit/'))&&!beacons().some(p=>p.id===view.point))view.point=null;
+  if(!getBody())setView('system','meridian','info',view.spatial);else render();
+  notice('已同步其他标签页保存的星图。');
 });
 new ResizeObserver(()=>{drawPortrait();requestMap();}).observe($('stage'));
-render();
+setView('system','meridian');
 GlobeArt.ready.then(()=>{drawPortrait();requestMap();}).catch(()=>notice('球面纹理读取失败，请重新打开星图。'));
 if(loadWarning){$('storageState').textContent='请检查备份';$('storageState').classList.add('warning');notice(loadWarning);}
 

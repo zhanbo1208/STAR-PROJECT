@@ -17,13 +17,13 @@ void Button(APlayerController* PC,FKey Key,bool Down)
     PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down?IE_Pressed:IE_Released,Down?1.f:0.f));
 }
 
-void Aim(ASurveyPawn* Pilot,int Beacon,bool Aligned=true)
+void Aim(ASurveyPawn* Pilot,int Beacon)
 {
     const FVector Direction=(Pilot->BeaconPosition(Beacon)-Pilot->ShipPosition()).GetSafeNormal();
     for(TActorIterator<AActor> It(Pilot->GetWorld());It;++It)
         if(FindObjectFast<UProceduralMeshComponent>(*It,TEXT("SurveyVesselHull")))
         {
-            It->SetActorRotation(FRotationMatrix::MakeFromX(Aligned?Direction:-Direction).ToQuat());
+            It->SetActorRotation(FRotationMatrix::MakeFromX(Direction).ToQuat());
             break;
         }
 }
@@ -47,14 +47,16 @@ public:
             Ready=Now;Button(PC,EKeys::LeftMouseButton,true);
             Test->TestTrue(TEXT("Calibration takes 5 to 7 seconds"),Calibration>0. && Ready-Calibration>=5.9 && Ready-Calibration<6.2);
         }
-        if(Phase==EQuantumPhase::Travelling && Travel<0.)
+        if((Phase==EQuantumPhase::Aligning || Phase==EQuantumPhase::Travelling) && Committed<0.)
         {
-            Travel=Now;
+            Committed=Now;
             Button(PC,EKeys::LeftMouseButton,false);
-            Test->TestTrue(TEXT("Launch takes a deliberate hold"),Travel-Ready>=.98 && Travel-Ready<1.2);
+            Test->TestTrue(TEXT("Launch takes a deliberate hold"),Committed-Ready>=.98 && Committed-Ready<1.2);
         }
+        if(Phase==EQuantumPhase::Travelling && Travel<0.) Travel=Now;
         const double Step=FVector::Distance(Previous,Position);
-        if(Phase==EQuantumPhase::Travelling && Now>SampleTime)
+        // The handoff frame can contain both the last part of the turn and the first part of travel.
+        if(Phase==EQuantumPhase::Travelling && PreviousPhase==EQuantumPhase::Travelling && Now>SampleTime)
         {
             const double Interval=Now-SampleTime;
             LastSpeed=Step*.01/Interval;
@@ -63,6 +65,7 @@ public:
             SampledSeconds+=Interval;
         }
         SampleTime=Now;
+        PreviousPhase=Phase;
         if(Step>0.1){++MovingFrames;MaxStep=FMath::Max(MaxStep,Step);}
         if(MovingFrames==60 && !Captured && Beacon==ASurveyPawn::StationBeacon)
         {
@@ -97,7 +100,8 @@ private:
     FAutomationTestBase* Test;
     ASurveyPawn* Pilot;
     int Beacon,MovingFrames=0;
-    double Start=-1.,Calibration=-1.,Ready=-1.,Travel=-1.,MaxStep=0.;
+    double Start=-1.,Calibration=-1.,Ready=-1.,Committed=-1.,Travel=-1.,MaxStep=0.;
+    EQuantumPhase PreviousPhase=EQuantumPhase::Idle;
     double SampleTime=0.,SampledSeconds=0.,SampledMetres=0.,FirstSpeed=0.,LastSpeed=0.;
     FVector Previous=FVector::ZeroVector;
     bool Captured=false;
@@ -178,7 +182,7 @@ bool FQuantumTrip::RunTest(const FString&)
     After(.4f,[=,this]{
         Button(PC,EKeys::W,false);Button(PC,EKeys::LeftShift,false);
         TestTrue(TEXT("Climbing through the floor resumes aligned calibration"),Pilot->CalibrationFraction()>0.);
-        Aim(Pilot,ASurveyPawn::StationBeacon,false);
+        TestTrue(TEXT("Turn into clear sky after climbing"),FSurveyFlightFixture::AimAtEmptySky(Pilot));
     });
     auto Partial=MakeShared<double>();
     After(.25f,[=]{*Partial=Pilot->CalibrationFraction();Button(PC,EKeys::W,true);});
@@ -190,7 +194,11 @@ bool FQuantumTrip::RunTest(const FString&)
         TestTrue(TEXT("Manual flight remains available in preparation"),FVector::Dist(*PrepPosition,Pilot->ShipPosition())>100.);
         Aim(Pilot,ASurveyPawn::StationBeacon);
     });
-    After(2.f,[=]{FScreenshotRequest::RequestScreenshot(TEXT("HUDCalibration.png"),false,false);*Partial=Pilot->CalibrationFraction();Aim(Pilot,ASurveyPawn::StationBeacon,false);});
+    After(2.f,[=,this]{
+        FScreenshotRequest::RequestScreenshot(TEXT("HUDCalibration.png"),false,false);
+        *Partial=Pilot->CalibrationFraction();
+        TestTrue(TEXT("Turn away without acquiring another beacon"),FSurveyFlightFixture::AimAtEmptySky(Pilot));
+    });
     After(.6f,[=,this]{
         TestTrue(TEXT("Turning away retains partial progress"),*Partial>.25 && FMath::IsNearlyEqual(*Partial,Pilot->CalibrationFraction(),.02));
         Aim(Pilot,ASurveyPawn::StationBeacon);Button(PC,EKeys::LeftMouseButton,true);

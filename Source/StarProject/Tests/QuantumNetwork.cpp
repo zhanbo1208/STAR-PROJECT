@@ -3,6 +3,7 @@
 #include "SurveyFlightFixture.h"
 #include "../SurveyFreight.h"
 #include "../SurveyOrbitalStation.h"
+#include "../MeridianCommsArray.h"
 #include "../SurveyPort.h"
 #include "../SurveySettlement.h"
 #include "../SurveyTerrain.h"
@@ -10,7 +11,94 @@
 #include "Engine/TargetPoint.h"
 #include "Components/WidgetComponent.h"
 #include "EngineUtils.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/JsonSerializer.h"
 #include "UnrealClient.h"
+#include <cmath>
+
+namespace
+{
+void CheckEditorBeacons(FAutomationTestBase& Test,const TArray<FQuantumBeacon>& Beacons)
+{
+    TMap<FString,FVector> Fixed;
+    FString ExportPath;
+    const bool Export=FParse::Value(FCommandLine::Get(),TEXT("AtlasBeaconExport="),ExportPath);
+    FString Csv=TEXT("id,lat,lon,altKm\n");
+    for(const auto& B:Beacons){
+        if(B.Orbit!=INDEX_NONE)continue;
+        Fixed.Add(B.Source,B.Position);
+        if(Export){
+            const double Lat=std::atan2(B.Position.Z,std::hypot(B.Position.X,B.Position.Y));
+            const double Lon=std::atan2(B.Position.Y,B.Position.X);
+            Csv+=FString::Printf(TEXT("%s,%.8f,%.8f,%.6f\n"),*B.Source,FMath::RadiansToDegrees(Lat),FMath::RadiansToDegrees(Lon),
+                (B.Position.Size()-SurveyTerrain::MeanRadius)*1.e-5);
+        }
+    }
+    if(Export)Test.TestTrue(TEXT("Export live fixed beacon positions"),FFileHelper::SaveStringToFile(Csv,*ExportPath,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+
+    FString Html;
+    if(!Test.TestTrue(TEXT("Open the offline editor"),FFileHelper::LoadFileToString(Html,
+        *(FPaths::ProjectDir()/TEXT("StarChart/orbit editor/index.html")))))return;
+    const FString Tag=TEXT("<script id=\"meridian-beacons\" type=\"application/json\">");
+    const int32 Open=Html.Find(Tag);
+    const int32 End=Html.Find(TEXT("</script>"),ESearchCase::IgnoreCase,ESearchDir::FromStart,Open+Tag.Len());
+    TArray<TSharedPtr<FJsonValue>> Rows;
+    if(!Test.TestTrue(TEXT("Read the editor's Meridian beacon catalog"),Open!=INDEX_NONE && End>Open+Tag.Len() &&
+        FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Html.Mid(Open+Tag.Len(),End-Open-Tag.Len())),Rows)))return;
+    double WorstCm=0.;
+    FString WorstId;
+    for(const auto& Value:Rows){
+        const TSharedPtr<FJsonObject>* Row=nullptr;
+        FString Id;FVector Live;double Lat,Lon,Alt;
+        if(!Value->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"),Id) || !Fixed.RemoveAndCopyValue(Id,Live) ||
+           !(*Row)->TryGetNumberField(TEXT("lat"),Lat) || !(*Row)->TryGetNumberField(TEXT("lon"),Lon) ||
+           !(*Row)->TryGetNumberField(TEXT("altKm"),Alt)){
+            Test.AddError(TEXT("Invalid, unknown or duplicate atlas beacon: ")+Id);return;
+        }
+        const double Phi=FMath::DegreesToRadians(Lat),Lambda=FMath::DegreesToRadians(Lon);
+        const double Radius=SurveyTerrain::MeanRadius+Alt*1.e5;
+        const FVector Editor=Radius*FVector(std::cos(Phi)*std::cos(Lambda),std::cos(Phi)*std::sin(Lambda),std::sin(Phi));
+        const double ErrorCm=FVector::Dist(Editor,Live);
+        if(ErrorCm>WorstCm){WorstCm=ErrorCm;WorstId=Id;}
+    }
+    Test.TestTrue(TEXT("Offline editor covers every fixed runtime beacon"),Fixed.IsEmpty());
+    Test.AddInfo(FString::Printf(TEXT("%d fixed atlas beacons, maximum position error %.3f cm at %s"),Rows.Num(),WorstCm,*WorstId));
+    // The published table uses cooked Win64 berths. The editor's procedural berths
+    // differ by up to 1.13 cm at Meridian's 1,500 km radius.
+    const double ToleranceCm=FPlatformProperties::RequiresCookedData()?1.:2.;
+    Test.TestTrue(FString::Printf(TEXT("Offline atlas agrees with live beacons within %.0f cm"),ToleranceCm),WorstCm<ToleranceCm);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuantumAlignmentTest,"StarProject.Flight.QuantumDepartureAlignment",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FQuantumAlignmentTest::RunTest(const FString&)
+{
+    const FQuat Hull=FRotator(73.,-124.,146.).Quaternion();
+    const auto Turn=SurveyFlight::FQuantumAlignment::Plan(Hull,-Hull.GetForwardVector());
+    TestTrue(TEXT("An inverted ship starts its about-face in its actual pose"),Turn.Attitude(0.).Equals(Hull,1.e-9));
+    TestTrue(TEXT("Halfway through the turn the nose faces local starboard"),
+        Turn.Attitude(Turn.Duration*.5).GetForwardVector().Equals(Hull.GetRightVector(),1.e-8));
+    TestTrue(TEXT("An about-face ends looking aft"),Turn.Attitude(Turn.Duration).GetForwardVector().Equals(-Hull.GetForwardVector(),1.e-8));
+    for(int Hz:{30,60,144})
+    {
+        double Peak=0.;
+        FQuat Previous=Hull;
+        for(double Time=0.;Time<Turn.Duration;Time+=1./Hz)
+        {
+            const FQuat Frame=Turn.Attitude(Time+1./Hz);
+            Peak=FMath::Max(Peak,FMath::RadiansToDegrees(Previous.AngularDistance(Frame))*Hz);
+            TestTrue(TEXT("Turning around keeps the rolled ship's own up axis"),Frame.GetUpVector().Equals(Hull.GetUpVector(),1.e-8));
+            Previous=Frame;
+        }
+        TestTrue(TEXT("The about-face respects the angular rate limit at every frame rate"),Peak>74. && Peak<=75.001);
+    }
+    const auto Straight=SurveyFlight::FQuantumAlignment::Plan(Hull,Hull.GetForwardVector());
+    TestTrue(TEXT("An aligned ship can depart immediately"),Straight.Duration<1.e-6 && Straight.Attitude(0.).Equals(Hull,1.e-9));
+    AddInfo(FString::Printf(TEXT("Rolled 180 degree turn completed in %.2f s; bounded at 30, 60 and 144 Hz"),Turn.Duration));
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuantumNetworkTest,"StarProject.Flight.QuantumBeaconNetwork",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
@@ -28,6 +116,13 @@ bool FQuantumNetworkTest::RunTest(const FString&)
     Sites.Add(TEXT("Quantum/City"),P->Port->StationExit(true));
     Sites.Add(TEXT("Quantum/Spaceport"),P->Port->PadPosition(0));
     Sites.Add(TEXT("Quantum/Station"),P->OrbitalStation->GetActorLocation());
+    for(int I=0;P->OrbitSystem&&I<P->OrbitSystem->Orbits().Num();++I){
+        const auto& O=P->OrbitSystem->Orbits()[I];
+        if(O.Kind==EAtlasBody::Planet)Sites.Add(TEXT("Planet/")+O.Id,P->OrbitSystem->PrimaryFix(I,P->OrbitSystem->Seconds()));
+        else if(auto* A=P->ArrayActors.FindRef(I).Get())
+            Sites.Add(A==P->CommsArray?FString(AMeridianCommsArray::BeaconSource):TEXT("Orbit/")+O.Id,A->GetActorLocation());
+        else if(O.Kind==EAtlasBody::OrbitMark)Sites.Add(TEXT("Orbit/")+O.Id,P->OrbitSystem->Position(I,P->OrbitSystem->Seconds()));
+    }
     for(TActorIterator<ASurveySettlement> It(W);It;++It)
         Sites.Add(It->IsQuarry()?TEXT("Quantum/Quarry04"):TEXT("Quantum/Exchange"),It->ServicePoint());
     for(TActorIterator<ATargetPoint> It(W);It;++It) Sites.Add(TEXT("Survey/")+It->GetName(),It->GetActorLocation());
@@ -40,6 +135,7 @@ bool FQuantumNetworkTest::RunTest(const FString&)
         Sites.Remove(B.Source); Ids.Add(B.Id);
     }
     TestTrue(TEXT("No missing fixes or duplicate identities"),Sites.IsEmpty() && Ids.Num()==P->QuantumBeacons.Num());
+    CheckEditorBeacons(*this,P->QuantumBeacons);
     const auto OldMarks=P->Marks;
     const int OldDestination=P->Destination;
     P->ResetDeveloperPosition(); FSurveyFlightFixture::AtSeat(P);
@@ -64,8 +160,9 @@ bool FQuantumNetworkTest::RunTest(const FString&)
     };
     int PairCount=0, Curves=0;
     double Shortest=DBL_MAX,Longest=0.,WorstKink=0.,MinimumGround=DBL_MAX,WorstSpeedError=0.;
-    for(const auto& Origin:P->QuantumBeacons)
-        for(const auto& Destination:P->QuantumBeacons)
+    const auto Local=P->QuantumBeacons.FilterByPredicate([](const auto& B){return !B.Source.StartsWith(TEXT("Planet/"));});
+    for(const auto& Origin:Local)
+        for(const auto& Destination:Local)
         {
             if(Origin.Id==Destination.Id) continue;
             const FVector Start=Origin.Position+Origin.Position.GetSafeNormal()*40.e5;
@@ -99,7 +196,7 @@ bool FQuantumNetworkTest::RunTest(const FString&)
     auto Completed=MakeShared<int>(0);
     // Each run advances the same drive, input gates, collision sweeps and arrival
     // code as the pawn tick. Fixed input intervals avoid a 20-minute real-time wait.
-    for(const auto& B:P->QuantumBeacons)
+    for(const auto& B:Local)
     {
         After(0.f,[=,this]{
             const FVector Fix=P->BeaconPosition(B.Id),Up=Fix.GetSafeNormal();
@@ -124,17 +221,31 @@ bool FQuantumNetworkTest::RunTest(const FString&)
                 TestTrue(B.Label+TEXT(" / calibration requires a fresh launch press"),P->QuantumPhase()==EQuantumPhase::Ready);
                 P->TickQuantum(false,false,0,.1f);
                 for(int I=0;I<11;++I) P->TickQuantum(false,true,0,.1f);
+                for(int I=0;I<80 && P->QuantumPhase()==EQuantumPhase::Aligning;++I)
+                {
+                    if(auto* Array=P->ArrayActors.FindRef(B.Orbit).Get())Array->Tick(.05f);
+                    P->TickQuantum(false,false,0,.05f);
+                }
                 TestTrue(B.Label+TEXT(" / launch"),P->QuantumPhase()==EQuantumPhase::Travelling && P->DriveTarget==B.Id);
                 double Transit=P->DriveTime;
                 for(int I=0;I<300 && P->QuantumPhase()==EQuantumPhase::Travelling;++I)
                 {
                     const float Step=I%2 ? .16f : .04f;
                     Transit+=Step;
+                    if(auto* Array=P->ArrayActors.FindRef(B.Orbit).Get())Array->Tick(Step);
                     P->TickQuantum(false,false,0,Step);
                 }
                 TestTrue(B.Label+TEXT(" / native drive releases in 10-15 seconds"),Transit>=10. && Transit<=15.);
+                const FVector ArrivalFix=P->BeaconPosition(B.Id);
+                if(P->ArrayActors.Contains(B.Orbit))
+                {
+                    TestTrue(TEXT("Array moved during quantum intercept"),FVector::Distance(Fix,ArrivalFix)>1.e5);
+                    TestTrue(TEXT("Navigation book follows the arriving array"),P->TargetPosition().Equals(ArrivalFix,.01));
+                    AddInfo(FString::Printf(TEXT("Q3 translated %.3f km during transit; release %.4f km from the antenna"),
+                        FVector::Distance(Fix,ArrivalFix)*1.e-5,FVector::Dist(P->ShipPosition(),ArrivalFix)*1.e-5));
+                }
                 const bool Reached=P->QuantumPhase()==EQuantumPhase::Idle && P->LastArrival==B.Id &&
-                    FMath::IsNearlyEqual(FVector::Dist(P->ShipPosition(),Fix)*1.e-5,15.,.01) && P->PlottedBeacon()==B.Id;
+                    FMath::IsNearlyEqual(FVector::Dist(P->ShipPosition(),ArrivalFix)*1.e-5,15.,.01) && P->PlottedBeacon()==B.Id;
                 TestTrue(B.Label+TEXT(" / arrived at matching facility"),Reached);
                 TestTrue(B.Label+TEXT(" / hull and instruments stop on the release frame"),
                     P->HullVelocity.IsZero() && P->RollRate==0. && P->FlightSpeedMS==0. && P->VerticalSpeed==0.);
@@ -143,10 +254,10 @@ bool FQuantumNetworkTest::RunTest(const FString&)
         });
     }
     After(.05f,[=,this]{
-        AddInfo(FString::Printf(TEXT("%d of %d distinct destinations calibrated, launched and arrived"),*Completed,P->QuantumBeacons.Num()));
+        TestEqual(TEXT("All local destinations calibrated, launched and arrived"),*Completed,Local.Num());
         // Sight directly along the line shared by two close real-world facilities.
         const FVector City=P->BeaconPosition(P->CityBeacon), Exchange=P->Exchange->ServicePoint();
-        const FVector Eye=City+(City-Exchange).GetSafeNormal()*3.e8;
+        const FVector Eye=City+(City-Exchange).GetSafeNormal()*800.e5;
         Aim(Eye,Exchange);Prepare();
         TSet<int> CycleIds;
         const int First=P->AimedBeacon;
@@ -176,17 +287,59 @@ bool FQuantumNetworkTest::RunTest(const FString&)
             if(B.Source.StartsWith(TEXT("Freight/")) && (!Remote ||
                 FVector::DistSquared(B.Position,Eye)>FVector::DistSquared(Remote->Position,Eye))) Remote=&B;
         if(!TestNotNull(TEXT("Far hemisphere freight station"),Remote)) return;
-        Aim(Eye,Remote->Position);Prepare();
-        for(int I=0;I<61;++I) P->TickQuantum(false,false,0,.1f);
-        P->HullVelocity=P->Ship->GetActorRightVector()*25000.;
-        P->RollRate=40.;
-        P->MouseBank=8.;
-        for(int I=0;I<11;++I) P->TickQuantum(false,true,0,.1f);
-        const int Target=P->DriveTarget;
-        TestEqual(TEXT("Free aim acquires the distant region without a plotted route"),Target,Remote->Id);
-        TestTrue(TEXT("Quantum takes over translation and rotation from manual cruise"),
-            P->HullVelocity.IsZero() && P->RollRate==0. && P->MouseBank==0. &&
-            P->Ship->GetActorForwardVector().Equals(P->DriveRoute.Direction(P->DriveTime/P->DriveRoute.Duration),.0001));
+        auto Engage=[&]{
+            Aim(Eye,Remote->Position,1.19);Prepare();
+            for(int I=0;I<61;++I) P->TickQuantum(false,false,0,.1f);
+            P->HullVelocity=P->Ship->GetActorRightVector()*25000.;
+            P->RollRate=40.;P->MouseBank=8.;
+            const FQuat Start=P->Ship->GetActorQuat();
+            for(int I=0;I<10;++I) P->TickQuantum(false,true,0,.1f);
+            TestTrue(TEXT("Launch begins the turn from the pilot's current attitude"),
+                P->QuantumPhase()==EQuantumPhase::Aligning && P->Ship->GetActorQuat().Equals(Start,1.e-8));
+            TestTrue(TEXT("The alignment takes over manual cruise and roll"),
+                P->HullVelocity.IsZero() && P->RollRate==0. && P->MouseBank==0. && P->FlightSpeedMS==0.);
+            TestEqual(TEXT("Free aim acquires the distant region without a plotted route"),P->DriveTarget,Remote->Id);
+        };
+        Engage();
+        const FQuat Start=P->Ship->GetActorQuat();
+        FQuat Last=Start;
+        for(int I=0;I<61 && P->QuantumPhase()==EQuantumPhase::Aligning;++I)
+        {
+            P->TickQuantum(true,false,1,1.f/60.f);
+            const FQuat Now=P->Ship->GetActorQuat();
+            TestTrue(TEXT("Hull and cockpit turn together in place at a bounded rate"),
+                P->GetActorQuat().Equals(Now,1.e-8) && P->ShipPosition().Equals(P->DriveRoute.Start,.01) &&
+                FMath::RadiansToDegrees(Last.AngularDistance(Now))<=75./60.+.001);
+            Last=Now;
+        }
+        TestTrue(TEXT("B cancels mid-turn at the current attitude and position"),P->QuantumPhase()==EQuantumPhase::Idle &&
+            Start.AngularDistance(Last)>.1 && P->ShipPosition().Equals(P->DriveRoute.Start,.01) && P->FlightSpeedMS==0.);
+        Engage();
+    });
+    After(.5f,[=,this]{
+        if(!TestTrue(TEXT("The pilot sees the departure turn before translation"),P->QuantumPhase()==EQuantumPhase::Aligning)) return;
+        TestTrue(TEXT("A released launch button leaves the drive turning in place"),P->DriveTime>0. &&
+            P->ShipPosition().Equals(P->DriveRoute.Start,.01) && P->GetActorQuat().Equals(P->DriveAlignment.Attitude(P->DriveTime),1.e-8));
+        FScreenshotRequest::RequestScreenshot(TEXT("QuantumDepartureAlignment.png"),false,false);
+    });
+    After(.15f,[=,this]{
+        const auto* Remote=P->FindQuantumBeacon(P->DriveTarget);
+        if(!TestNotNull(TEXT("Departure target remains locked"),Remote)) return;
+        const double TurnSeconds=P->DriveAlignment.Duration;
+        const double Degrees=FMath::RadiansToDegrees(P->DriveAlignment.Attitude(0.).AngularDistance(P->DriveAlignment.Attitude(TurnSeconds)));
+        FQuat Last=P->Ship->GetActorQuat();
+        for(int I=0;I<300 && P->QuantumPhase()==EQuantumPhase::Aligning;++I)
+        {
+            P->TickQuantum(false,false,1,1.f/60.f);
+            const FQuat Now=P->Ship->GetActorQuat();
+            TestTrue(TEXT("Completing alignment and entering cruise is continuous"),FMath::RadiansToDegrees(Last.AngularDistance(Now))<=75./60.+.001);
+            Last=Now;
+        }
+        TestTrue(TEXT("The first travel frame faces the curve and advances only its share of the frame"),
+            P->QuantumPhase()==EQuantumPhase::Travelling && P->DriveTime<=1./60.+1.e-6 &&
+            P->Ship->GetActorForwardVector().Equals(P->DriveRoute.Direction(P->DriveTime/P->DriveRoute.Duration),1.e-6) &&
+            P->ShipPosition().Equals(P->DriveRoute.Position(P->DriveTime/P->DriveRoute.Duration),.01));
+        AddInfo(FString::Printf(TEXT("Actual curved departure turned %.2f degrees in %.2f s before cruise"),Degrees,TurnSeconds));
         double MinClearance=DBL_MAX;
         int Steps=0;
         while(P->QuantumPhase()==EQuantumPhase::Travelling && Steps++<4000)
@@ -198,12 +351,14 @@ bool FQuantumNetworkTest::RunTest(const FString&)
             P->LastArrival==Remote->Id && P->PlottedBeacon()==Remote->Id && MinClearance>0. &&
             FMath::IsNearlyEqual(FVector::Distance(P->ShipPosition(),Remote->Position)*1.e-5,15.,.01));
         AddInfo(FString::Printf(TEXT("Far route to %s from %.1f km, %d steps, minimum terrain clearance %.1f km"),
-            *Remote->Label,FVector::Distance(Eye,Remote->Position)*1.e-5,Steps,MinClearance*1.e-5));
+            *Remote->Label,FVector::Distance(P->DriveRoute.Start,Remote->Position)*1.e-5,Steps,MinClearance*1.e-5));
     });
     const auto Sample=P->QuantumBeacons.FindByPredicate([](const auto& B){return B.Source.StartsWith(TEXT("Freight/"));});
     if(Sample)
     {
-        const FQuantumBeacon Examples[]={*Sample,*P->FindQuantumBeacon(P->CityBeacon),*P->FindQuantumBeacon(P->StationBeacon)};
+        TArray<FQuantumBeacon> Examples{*Sample,*P->FindQuantumBeacon(P->CityBeacon)};
+        if(const auto* Comms=P->FindQuantumBeacon(P->CommsBeacon))Examples.Add(*Comms);
+        Examples.Add(*P->FindQuantumBeacon(P->StationBeacon));
         for(const auto& B:Examples) for(bool Near:{false,true})
         {
             After(.06f,[=]{

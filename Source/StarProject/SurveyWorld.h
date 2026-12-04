@@ -8,6 +8,7 @@ class UDirectionalLightComponent;
 class USkyAtmosphereComponent;
 class UVolumetricCloudComponent;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 
 // Fixed fine boundaries on both LODs keep neighbouring tiles watertight.
 UCLASS()
@@ -20,6 +21,7 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
     void SelectDetail(const FVector& Viewer);
+    void SetStarlight(FVector Direction,FLinearColor Irradiance);
     int32 FineCount() const;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<USkyAtmosphereComponent> Atmosphere;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UVolumetricCloudComponent> Clouds;
@@ -30,6 +32,8 @@ public:
 private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Tiles;
     UPROPERTY() TObjectPtr<UMaterialInterface> Rock;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudLighting;
+    FVector DirectionToStar=FVector::ZeroVector;
     void BuildTerrain();
     void ConfigureAtmosphere();
 };
@@ -47,7 +51,11 @@ public:
     UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="1", Units="cm")) double Radius = 126000000.;
     UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="0", Units="lux")) float Illuminance = 12.f;
     static FVector InitialPosition();
+    static FLinearColor LightTint() { return FLinearColor(1.f,.86f,.70f); }
+    void PlaceInSystem(FVector Center,FVector Eye,double Lux,double PhysicalRadius,double VisibleFraction);
 private:
+    static constexpr float HaloRadii=8.f;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Corona;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> DistantStars;
     UPROPERTY() TObjectPtr<UMaterialInterface> LegacySkyMaterial;
 };

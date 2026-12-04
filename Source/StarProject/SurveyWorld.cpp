@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -18,6 +19,8 @@ namespace
 constexpr int TileCells=24;
 constexpr int Stride=TileCells+1;
 constexpr int Across=SurveyTerrain::Cells/TileCells;
+const FLinearColor ClearSkyTint(.78f,.96f,1.38f);
+const FLinearColor LowSunTint(1.18f,.66f,.39f);
 static_assert(SurveyTerrain::Cells%TileCells==0 && TileCells%4==0);
 int GridIndex(int X,int Y) { return Y*Stride+X; }
 
@@ -85,13 +88,15 @@ void ASurveyPlanet::ConfigureAtmosphere()
     Atmosphere->SetAtmosphereHeight(8. * Optics.GasHeightKm + BasinAllowanceKm);
     Atmosphere->SetRayleighExponentialDistribution(Optics.GasHeightKm);
     Atmosphere->SetRayleighScattering(FLinearColor(Optics.Red, Optics.Green, Optics.Blue));
-    Atmosphere->SetRayleighScatteringScale(1.f);
+    // Calibrate visible scattering at the game's fixed exposure.
+    Atmosphere->SetRayleighScatteringScale(.46f);
+    Atmosphere->SetSkyAndAerialPerspectiveLuminanceFactor(ClearSkyTint);
     Atmosphere->SetMieExponentialDistribution(Optics.DustHeightKm);
-    Atmosphere->SetMieScattering(FLinearColor(.98f, .95f, .87f));
+    Atmosphere->SetMieScattering(FLinearColor(.98f,.93f,.80f));
     Atmosphere->SetMieScatteringScale(.93 * Optics.DustExtinction);
-    Atmosphere->SetMieAbsorption(FLinearColor(.65f, 1.f, 1.7f));
+    Atmosphere->SetMieAbsorption(FLinearColor(.65f,1.3f,4.2f));
     Atmosphere->SetMieAbsorptionScale(.07 * Optics.DustExtinction);
-    Atmosphere->SetMieAnisotropy(.76f);
+    Atmosphere->SetMieAnisotropy(.84f);
     Atmosphere->SetOtherAbsorptionScale(0.f); // No prescribed ozone layer.
     Atmosphere->SetGroundAlbedo(FColor(111, 91, 76));
 }
@@ -156,6 +161,18 @@ void ASurveyPlanet::BeginPlay()
     BuildTerrain();
     SelectDetail(FVector(SurveyTerrain::MeanRadius,0,0));
 }
+void ASurveyPlanet::SetStarlight(FVector Direction,FLinearColor Irradiance)
+{
+    DirectionToStar=Direction;
+    if(!CloudLighting && Clouds->GetMaterial()){
+        CloudLighting=UMaterialInstanceDynamic::Create(Clouds->GetMaterial(),this);
+        Clouds->SetMaterial(CloudLighting);
+    }
+    if(CloudLighting){
+        CloudLighting->SetVectorParameterValue(TEXT("DirectionToStar"),FLinearColor(Direction.X,Direction.Y,Direction.Z));
+        CloudLighting->SetVectorParameterValue(TEXT("Starlight"),Irradiance);
+    }
+}
 void ASurveyPlanet::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -164,6 +181,14 @@ void ASurveyPlanet::Tick(float Dt)
     {
         FVector Eye; FRotator Rotation;
         PC->GetPlayerViewPoint(Eye,Rotation);
+        const double HeightKm=(Eye.Size()-SurveyTerrain::MeanRadius)*1.e-5;
+        const double SolarElevationSine=Eye.GetSafeNormal().Dot(DirectionToStar);
+        // Low-angle light in the dusty lower atmosphere grades the scattered sky and distant haze.
+        const float Dusk=(1.-FMath::SmoothStep(2.,30.,HeightKm))*FMath::SmoothStep(-.17,-.04,SolarElevationSine)
+            *(1.-FMath::SmoothStep(.02,.32,SolarElevationSine));
+        const FLinearColor Tint=FMath::Lerp(ClearSkyTint,LowSunTint,Dusk);
+        if(!Atmosphere->SkyAndAerialPerspectiveLuminanceFactor.Equals(Tint,.008f))
+            Atmosphere->SetSkyAndAerialPerspectiveLuminanceFactor(Tint);
         SelectDetail(Eye);
     }
 }
@@ -213,10 +238,22 @@ ASurveyStar::ASurveyStar()
     Photosphere->SetMaterial(0,M.Object);
     Photosphere->SetCastShadow(false);
     Photosphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Corona=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StellarHalo"));
+    Corona->SetupAttachment(RootComponent);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Halo(TEXT("/Game/Survey/M_StellarHalo"));
+    Corona->SetStaticMesh(Plane.Object);
+    Corona->SetMaterial(0,Halo.Object);
+    Corona->SetDefaultCustomPrimitiveDataFloat(0,HaloRadii);
+    Corona->SetDefaultCustomPrimitiveDataFloat(1,1.f);
+    Corona->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Corona->SetCastShadow(false);
+    Corona->SetVisibleInRayTracing(false);
+    Corona->SetCanEverAffectNavigation(false);
     Sunlight=CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("StellarLight"));
     Sunlight->SetupAttachment(RootComponent);
     Sunlight->SetMobility(EComponentMobility::Movable);
-    Sunlight->SetLightColor(FLinearColor(1.f,.90f,.78f));
+    Sunlight->SetLightColor(LightTint());
     Sunlight->SetAtmosphereSunLight(true);
     Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black); // The photosphere already supplies the visible disk.
     Sunlight->bCastCloudShadows = true;
@@ -243,39 +280,64 @@ void ASurveyStar::BeginPlay()
     TArray<FVector> Vertices;
     TArray<int32> Indices;
     constexpr int32 Count=5200;
-    Vertices.Reserve(Count*3);
-    Indices.Reserve(Count*3);
+    const FVector2D Rim[]={{1.,0.},{.5,.8660254},{-.5,.8660254},{-1.,0.},{-.5,-.8660254},{.5,-.8660254}};
+    Vertices.Reserve(Count*6);
+    Indices.Reserve(Count*12);
     for (int32 I=0; I<Count; ++I)
     {
         const FVector Direction=Stream.VRand();
         FVector Tangent,Unused;
         Direction.FindBestAxisVectors(Tangent,Unused);
         const FVector Bitangent=FVector::CrossProduct(Direction,Tangent);
-        const double Size=.00036 + .00135*FMath::Pow(Stream.FRand(),4.f);
+        const double Size=.00014+.00058*FMath::Pow(Stream.FRand(),3.f);
         const FVector Center=Direction*1000.;
-        Vertices.Add(Center+Tangent*(Size*1000.));
-        Vertices.Add(Center+(-.5*Tangent+.8660254*Bitangent)*(Size*1000.));
-        Vertices.Add(Center+(-.5*Tangent-.8660254*Bitangent)*(Size*1000.));
-        Indices.Append({3*I,3*I+1,3*I+2});
+        const int Base=Vertices.Num();
+        for(const FVector2D& Point:Rim)
+            Vertices.Add(Center+(Tangent*Point.X+Bitangent*Point.Y)*(Size*1000.));
+        for(int J=1;J<5;++J)Indices.Append({Base,Base+J,Base+J+1});
     }
     DistantStars->SetAbsolute(true,true,true);
     DistantStars->SetWorldLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
-    DistantStars->SetWorldScale3D(FVector(5.e8)); // Celestial sphere radius 5 million km.
+    DistantStars->SetWorldScale3D(FVector(5.e8));
     DistantStars->CreateMeshSection_LinearColor(0,Vertices,Indices,{},{},{},{},false);
     Sunlight->SetAtmosphereSunLight(true);
+    Sunlight->SetLightColor(LightTint());
     Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
 }
 void ASurveyStar::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
     Photosphere->SetRelativeScale3D(FVector(Radius/50.));
+    Corona->SetRelativeScale3D(FVector(Radius*HaloRadii/50.));
     Sunlight->SetIntensity(Illuminance);
     const FVector Center=GetActorLocation();
     if(!Center.IsNearlyZero())
     {
         Sunlight->SetWorldRotation((-Center).Rotation());
-        Sunlight->LightSourceAngle=FMath::RadiansToDegrees(2.*FMath::Asin(FMath::Clamp(Radius/Center.Size(),0.,1.)));
+        Sunlight->SetLightSourceAngle(FMath::RadiansToDegrees(2.*FMath::Asin(FMath::Clamp(Radius/Center.Size(),0.,1.))));
     }
+}
+
+void ASurveyStar::PlaceInSystem(FVector Center,FVector Eye,double Lux,double PhysicalRadius,double VisibleFraction)
+{
+    Radius=PhysicalRadius;Illuminance=Lux;
+    SetActorLocation(Center);
+    const FVector ToLight=Center-Eye;
+    const double Range=FMath::Max(PhysicalRadius,ToLight.Size());
+    // True render depth lets terrain, orbital structures and distant planets occult the disc.
+    Photosphere->SetWorldScale3D(FVector(PhysicalRadius/50.));
+    Corona->SetWorldScale3D(FVector(PhysicalRadius*HaloRadii/50.));
+    Corona->SetCustomPrimitiveDataFloat(1,VisibleFraction);
+    Corona->SetWorldRotation(FRotationMatrix::MakeFromZ(-ToLight).Rotator());
+    Sunlight->SetWorldRotation((-ToLight).Rotation());
+    Sunlight->SetIntensity(Lux);
+    Sunlight->SetLightSourceAngle(FMath::RadiansToDegrees(2.*FMath::Asin(PhysicalRadius/Range)));
+    DistantStars->SetWorldLocation(Eye);
+    // Re-scale only when an observer leaves this sky shell, including custom outer orbits.
+    const double Shell=FMath::Max(3.e12,2.*Range);
+    const double PreviousShell=DistantStars->GetComponentScale().X*1000.;
+    if(PreviousShell<Shell*.75 || PreviousShell>Shell*1.5)
+        DistantStars->SetWorldScale3D(FVector(Shell/1000.));
 }
 
 

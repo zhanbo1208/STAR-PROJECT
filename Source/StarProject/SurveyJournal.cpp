@@ -23,7 +23,8 @@ bool USurveyJournal::Valid() const
     if((Version!=1 && Version!=2) || Planet!=TEXT("Survey-01") || Generation<=0 || !Pilot.Valid() || !Vessel.Valid() ||
         !FMath::IsFinite(HatchTravel) || !FMath::IsFinite(WingDeployment) ||
         Forward.ContainsNaN() || ShipForward.ContainsNaN() || (!FMath::IsFinite(MouseBank) || VesselTilt.ContainsNaN()) || !FMath::IsFinite(Pitch) ||
-        (Version==2 && Destination>ASurveyPawn::StationBeacon && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
+        !FMath::IsFinite(CommsOrbitSeconds) || CommsOrbitSeconds<0. || !FMath::IsFinite(SystemSeconds) || SystemSeconds< -1. ||
+        (Version==2 && Destination>ASurveyPawn::CommsBeacon && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
     if(HullVelocity.ContainsNaN() || SuitDrift.ContainsNaN() || !FMath::IsFinite(RollRate) ||
         (ExteriorSuit && (InCabin || Flying || !FMath::IsFinite(CabinYaw)))) return false;
     if(InCabin && (Flying || CabinEye.ContainsNaN() || !FMath::IsFinite(CabinYaw) ||

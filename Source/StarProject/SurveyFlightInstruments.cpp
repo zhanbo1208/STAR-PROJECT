@@ -2,6 +2,7 @@
 #include "SurveyAtmosphereModel.h"
 #include "SurveyTerrain.h"
 #include "SurveyWorld.h"
+#include "SurveyOrbitSystem.h"
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
@@ -13,10 +14,10 @@ void ASurveyHUD::DrawAtmosphereInstruments(const ASurveyPawn& Pilot)
     if (!Canvas || !Controller || !Controller->IsInputKeyDown(EKeys::V)) return;
 
     const FVector Position = Pilot.GetActorLocation();
-    const double Latitude = FMath::Asin(FMath::Clamp(Position.GetSafeNormal().Z, -1., 1.));
-    const double HeightM = (Position.Size() - SurveyTerrain::MeanRadius) * 0.01;
-    const auto& Planet = SurveyAtmosphere::GetPlanet(0);
-    const auto Air = SurveyAtmosphere::Sample(Planet, HeightM, Latitude);
+    const int I=Pilot.OrbitSystem?Pilot.OrbitSystem->NearestPlanet(Position):INDEX_NONE;
+    const double Radius=Pilot.OrbitSystem?Pilot.OrbitSystem->Orbits()[I].RadiusKm*1.e5:SurveyTerrain::MeanRadius;
+    const double HeightM=((Position-Pilot.PlanetCenterAt(Position)).Size()-Radius)*.01;
+    const auto Air=Pilot.ExteriorSample(Position);
     const FLinearColor Ink(.9f, .95f, 1.f), Accent(.38f, .91f, .97f);
     constexpr float X = 32.f, Y = 181.f;
     DrawRect(FLinearColor(.015f, .03f, .05f, .9f), X - 12.f, Y - 7.f,

@@ -1,6 +1,7 @@
 #include "SurveyMode.h"
 #include "SurveyFreight.h"
 #include "SurveyOrbitalStation.h"
+#include "MeridianCommsArray.h"
 #include "SurveyVessel.h"
 #include "SurveyPort.h"
 #include "SurveyTerrain.h"
@@ -48,13 +49,9 @@ void ASurveyPawn::Report(const FString& Text)
 {
     Notice=Text; NoticeUntil=GetWorld()->GetTimeSeconds()+5.;
 }
-bool ASurveyPawn::FreightWaypoint(int Index) const
-{
-    return Marks.IsValidIndex(Index-20) && Marks[Index-20].Source.StartsWith(TEXT("Freight/"));
-}
 bool ASurveyPawn::SelectFreight(int Index)
 {
-    if(!Freight || !Freight->Sites().IsValidIndex(Index))return false;
+    if(!Freight || !Freight->Sites().IsValidIndex(Index)||!MeridianSignals())return false;
     const auto& S=Freight->Sites()[Index];
     const FString Key=TEXT("Freight/")+S.Code;
     const int Existing=Marks.IndexOfByPredicate([&](const FSurveyMark& M){return M.Source==Key;});
@@ -77,6 +74,7 @@ FString ASurveyPawn::TargetLabel(int I) const
     if(I<=-2) if(const auto* B=FindQuantumBeacon(I)) return B->Label;
     if(I==CityBeacon) return TEXT("Q1 / Civic Commons");
     if(I==StationBeacon) return TEXT("Q2 / Meridian Station");
+    if(I==CommsBeacon) return AMeridianCommsArray::BeaconLabel;
     if(I==ASurveyOrbitalStation::DatumDestination) return TEXT("Civic Commons / orbital datum");
     if(I==ASurveyOrbitalStation::StationDestination) return TEXT("Meridian orbital station");
     if(I==1) return TEXT("Civic Commons");
@@ -85,7 +83,9 @@ FString ASurveyPawn::TargetLabel(int I) const
 }
 FVector ASurveyPawn::TargetPosition() const
 {
-    if(FindQuantumBeacon(Destination) || FreightWaypoint(Destination)) return BeaconPosition(Destination);
+    const int Effective=VisibleDestination();
+    if(Effective!=Destination)return BeaconPosition(Effective);
+    if(FindQuantumBeacon(Destination)||(Marks.IsValidIndex(Destination-20)&&BeaconIdsBySource.Contains(Marks[Destination-20].Source)))return BeaconPosition(Destination);
     if(Destination>=20 && Marks.IsValidIndex(Destination-20)) return Marks[Destination-20].Fix.Resolve();
     if(Destination==ASurveyOrbitalStation::DatumDestination || Destination==ASurveyOrbitalStation::StationDestination){
         TActorIterator<ASurveyOrbitalStation> Station(GetWorld());
@@ -99,7 +99,7 @@ FVector ASurveyPawn::TargetPosition() const
 }
 bool ASurveyPawn::PadGuidance(int& Pad,double& Lateral) const
 {
-    if(!Port || Destination==1 || Destination>ASurveyPort::HangarCount) return false;
+    if(!Port||!MeridianSignals()||Destination<0||Destination==1||Destination>ASurveyPort::HangarCount)return false;
     Pad=Destination==0?1:Destination;
     const FVector T=TargetPosition();
     Lateral=FVector::VectorPlaneProject(GetActorLocation()-T,T.GetSafeNormal()).Size()/100.;
@@ -205,11 +205,12 @@ bool ASurveyPawn::WriteCheckpoint()
     const FVector P=TravelTarget!=INDEX_NONE && Port?Port->StopEye(TravelTarget):bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
     S->Version=2;
     S->FreightLayout=1;
+    if(CommsArray) S->CommsOrbitSeconds=CommsArray->OrbitSeconds();
     S->Pilot=FSurveyFix::At(P);S->Vessel=FSurveyFix::At(ShipPosition());
     S->ShipForward=ShipLevelHeading();
     S->Forward=bFlying?S->ShipForward:Heading;
     S->Pitch=Pitch;
-    const FQuat Level=FRotationMatrix::MakeFromZX(ShipPosition().GetSafeNormal(),S->ShipForward).ToQuat();
+    const FQuat Level=FRotationMatrix::MakeFromZX((ShipPosition()-PlanetCenterAt(ShipPosition())).GetSafeNormal(),S->ShipForward).ToQuat();
     S->VesselTilt=(Level.Inverse()*Ship->GetActorQuat()).Rotator();
     S->MouseBank=MouseBank;
     S->HullVelocity=HullVelocity; S->RollRate=RollRate;
@@ -226,6 +227,8 @@ bool ASurveyPawn::WriteCheckpoint()
         S->PilotLanded=false;
     }
     S->Marks=Marks;S->Destination=Destination;S->Generation=SaveGeneration+1;
+    if(OrbitSystem)S->SystemSeconds=OrbitSystem->Seconds();
+    if(const auto* B=FindQuantumBeacon(Destination);B&&Destination<0){S->AtlasDestination=B->Source;S->Destination=0;}
     // Repeated saves at the same state (e.g. Save and quit followed by window
     // shutdown) must not evict the previous distinct generation.
     if(SaveGeneration>0){
@@ -265,6 +268,9 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     if(!Best || (Previous && !Older))return false;
     const int64 LatestGeneration=Best->Generation;
     if(Previous)Best=Older;
+    if(OrbitSystem)OrbitSystem->SetSeconds(Best->SystemSeconds>=0.?Best->SystemSeconds:Best->CommsOrbitSeconds);
+    for(const auto& Entry:ArrayActors)if(Entry.Value)Entry.Value->SetOrbitSeconds(
+        Best->SystemSeconds<0.||Entry.Value==CommsArray?Best->CommsOrbitSeconds:Best->SystemSeconds);
     StopQuantum();
     CancelTransit();
     bRiding=false;bFlying=Best->Flying;JumpSpeed=0.;VerticalSpeed=0.;
@@ -302,9 +308,14 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         if(Best->VesselLanded)RestoreLegacyFreight(*Freight,VesselFix,VesselForward);
     }
     if(Freight) Freight->Stream(PilotFix.Resolve(),VesselFix.Resolve());
-    const FVector P=RestoreFix(GetWorld(),PilotFix,Best->PilotLanded,bFlying);
-    const FVector V=bFlying?P:RestoreFix(GetWorld(),VesselFix,Best->VesselLanded,true);
-    const FVector Up=P.GetSafeNormal(),ShipUp=V.GetSafeNormal();
+    auto Restore=[&](const FSurveyFix& Fix,bool Landed,bool Flight){
+        const FVector Point=Fix.Resolve(),Center=PlanetCenterAt(Point);
+        if(Center.IsZero())return RestoreFix(GetWorld(),Fix,Landed,Flight);
+        return Point+(Point-Center).GetSafeNormal()*FMath::Max(0.,(Flight?220.:175.)-GroundClearanceAt(Point));
+    };
+    const FVector P=Restore(PilotFix,Best->PilotLanded,bFlying);
+    const FVector V=bFlying?P:Restore(VesselFix,Best->VesselLanded,true);
+    const FVector Up=(P-PlanetCenterAt(P)).GetSafeNormal(),ShipUp=(V-PlanetCenterAt(V)).GetSafeNormal();
     Heading=Tangent(PilotForward,Up); Pitch=FMath::Clamp(Best->Pitch,-85.,85.);
     SetActorLocationAndRotation(P,FRotationMatrix::MakeFromZX(Up,Heading).Rotator());
     MouseBank=FMath::Clamp(Best->MouseBank,-12.,12.);
@@ -326,11 +337,13 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     bWingsExtended=Best->WingsExtended; WingDeployment=FMath::Clamp(Best->WingDeployment,0.f,1.f);
     UpdateVesselMechanisms(0.f);
     Marks=Best->Marks;Destination=Best->Destination;
+    if(const int* Id=BeaconIdsBySource.Find(Best->AtlasDestination))Destination=*Id;
     for(auto& Mark:Marks)
     {
         if(!Mark.Source.StartsWith(TEXT("Freight/")))continue;
         if(const int* Id=BeaconIdsBySource.Find(Mark.Source))Mark.Fix=FSurveyFix::At(BeaconPosition(*Id));
     }
+    if(Best->Version>=2 && Destination==CommsBeacon && !CommsArray)Destination=0;
     // Journal entries retain their stable IDs (20+). Remap retired pad IDs spatially.
     if(Port && Best->Version==1 && Destination!=1 && Destination<20){
         const FVector Old=Port->LegacyPadPosition(Destination==0?0:Destination-1);

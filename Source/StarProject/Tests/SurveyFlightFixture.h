@@ -11,6 +11,30 @@ struct FSurveyFlightFixture
     static FVector Velocity(const ASurveyPawn& Pilot) { return Pilot.HullVelocity; }
     static double RollRate(const ASurveyPawn& Pilot) { return Pilot.RollRate; }
 
+    static bool AimAtEmptySky(ASurveyPawn* Pilot)
+    {
+        const FVector Position = Pilot->ShipPosition();
+        const FVector Up = Position.GetSafeNormal();
+        FVector Tangent, Bitangent;
+        Up.FindBestAxisVectors(Tangent, Bitangent);
+        TArray<FVector> Sights;
+        for (const FQuantumBeacon& Beacon : Pilot->QuantumBeacons)
+            if (Pilot->BeaconVisible(Beacon.Id))
+                Sights.Add((Pilot->BeaconPosition(Beacon.Id) - Position).GetSafeNormal());
+
+        // Leave room for the ship to move without bringing another marker into its 3-degree reticle.
+        for (int Angle = 0; Angle < 360; Angle += 15)
+        {
+            const double Bearing = FMath::DegreesToRadians(double(Angle));
+            const FVector Heading = (Up + Tangent * FMath::Cos(Bearing) + Bitangent * FMath::Sin(Bearing)).GetSafeNormal();
+            if (Sights.ContainsByPredicate([&](const FVector& Sight) { return Sight.Dot(Heading) > FMath::Cos(FMath::DegreesToRadians(12.)); }))
+                continue;
+            Pilot->Ship->SetActorRotation(FRotationMatrix::MakeFromX(Heading).ToQuat());
+            return true;
+        }
+        return false;
+    }
+
     static void ClearParkedHull(ASurveyPawn* Pilot,FVector Goal,FAutomationTestBase* Test)
     {
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(

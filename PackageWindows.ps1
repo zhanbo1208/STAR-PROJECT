@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 # Give the cooker sibling engine and project trees even when UE is installed in the repository.
 $stagingProject = Join-Path $PSScriptRoot 'Build/CookProject/StarProject'
 New-Item -ItemType Directory -Path $stagingProject -Force | Out-Null
-foreach ($name in 'Source','Config','Content','Plugins') {
+foreach ($name in 'Source','Config','Content','Plugins','StarChart','Docs','Tools') {
     $original = Join-Path $PSScriptRoot $name
     $link = Join-Path $stagingProject $name
     if ((Test-Path $original) -and !(Test-Path $link)) {

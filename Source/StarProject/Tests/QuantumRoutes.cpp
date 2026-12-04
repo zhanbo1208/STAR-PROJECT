@@ -2,6 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "SurveyFlightFixture.h"
 #include "../SurveyFreight.h"
+#include "../MeridianCommsArray.h"
 #include "../SurveyTerrain.h"
 #include "Engine/GameViewportClient.h"
 #include "Misc/FileHelper.h"
@@ -32,7 +33,8 @@ bool FQuantumRoutesTest::RunTest(const FString&)
     },.2f));
     struct FTotals {int Next=0,Passed=0,Failed=0;};
     const auto Totals=MakeShared<FTotals>();
-    const int N=P->QuantumBeacons.Num();
+    const auto Local=P->QuantumBeacons.FilterByPredicate([](const auto& B){return !B.Source.StartsWith(TEXT("Planet/"));});
+    const int N=Local.Num();
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>([=,this]{
         FString Rows;
         const double BatchStart=FPlatformTime::Seconds();
@@ -40,7 +42,7 @@ bool FQuantumRoutesTest::RunTest(const FString&)
         {
             const int Flat=Totals->Next++,From=Flat/N,To=Flat%N;
             if(From==To)continue;
-            const auto& A=P->QuantumBeacons[From];const auto& B=P->QuantumBeacons[To];
+            const auto& A=Local[From];const auto& B=Local[To];
             const FVector Fix=P->BeaconPosition(B.Id),Origin=P->BeaconPosition(A.Id);
             const FVector Eye=Origin+Origin.GetSafeNormal()*40.e5;
             const FQuat Aim=FRotationMatrix::MakeFromX(Fix-Eye).ToQuat();
@@ -49,7 +51,7 @@ bool FQuantumRoutesTest::RunTest(const FString&)
             P->StopQuantum();P->LastArrival=INDEX_NONE;
             P->Freight->Stream(Start,Start);
             if(B.Source.StartsWith(TEXT("Freight/")))P->SelectFreight(P->Freight->ByCode(B.Source.Mid(8)));
-            else if(B.Id==P->CityBeacon || B.Id==P->StationBeacon)P->Destination=B.Id;
+            else if(B.Id==P->CityBeacon || P->OrbitalSignal(B.Id))P->Destination=B.Id;
             else P->MarkPosition(B.Label,Fix,B.Source);
             FString Result=TEXT("OK");
             if(P->PlottedBeacon()!=B.Id || !P->TargetPosition().Equals(Fix,1.))Result=TEXT("plot");
@@ -60,13 +62,18 @@ bool FQuantumRoutesTest::RunTest(const FString&)
             for(int K=0;K<25;++K)P->TickQuantum(false,false,0,.25f);
             if(Result==TEXT("OK") && (P->QuantumPhase()!=EQuantumPhase::Ready || P->DriveTarget!=B.Id))Result=TEXT("calibration");
             for(int K=0;K<4;++K)P->TickQuantum(false,true,0,.25f);
+            const auto Advance=[&](float Step){
+                if(auto* Array=P->ArrayActors.FindRef(B.Orbit).Get())Array->Tick(Step);
+                P->TickQuantum(false,false,0,Step);
+            };
+            for(int K=0;K<10 && P->QuantumPhase()==EQuantumPhase::Aligning;++K)Advance(.5f);
             const bool Launched=P->QuantumPhase()==EQuantumPhase::Travelling && P->DriveTarget==B.Id;
             if(Result==TEXT("OK") && !Launched)Result=TEXT("launch");
             const double Duration=Launched?P->DriveRoute.Duration:0.;
             double Low=Start.Size()-SurveyTerrain::GroundRadius(Start);
             for(int K=0;K<36 && P->QuantumPhase()==EQuantumPhase::Travelling;++K)
             {
-                P->TickQuantum(false,false,0,.5f);
+                Advance(.5f);
                 const FVector At=P->ShipPosition();
                 P->Freight->Stream(At,At);
                 Low=FMath::Min(Low,At.Size()-SurveyTerrain::GroundRadius(At));

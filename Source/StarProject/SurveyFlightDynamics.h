@@ -23,18 +23,37 @@ namespace SurveyFlight
     FVector Thrust(FVector& Velocity,FVector Input,double LimitMS,bool Boost,bool Precision,double Dt);
     double Roll(double& Rate,int Input,double Dt);
 
+    struct FQuantumAlignment
+    {
+        static FQuantumAlignment Plan(const FQuat& Hull,const FVector& DepartureDirection);
+        double Progress(double Seconds) const;
+        FQuat Attitude(double Seconds) const;
+        double Duration=0.;
+    private:
+        FQuat Start=FQuat::Identity;
+        FVector LocalAxis=FVector::UpVector;
+        double Angle=0.;
+    };
+
     struct FQuantumArc
     {
         FVector Start=FVector::ZeroVector,End=FVector::ZeroVector;
         FVector Radial=FVector::UpVector,Tangent=FVector::ForwardVector;
         double Angle=0.,Crown=0.,Duration=12.;
         static FQuantumArc Plan(FVector From,FVector Beacon,double PlanetRadius,double Release);
+        static FQuantumArc Planetary(FVector From,FVector To,FVector Center,double Radius,double Release);
+        static FQuantumArc Transfer(FVector From,FVector To,FVector StartCenter,double StartRadius,
+                                    FVector EndCenter,double EndRadius,FVector North,double StarRadius);
+        bool IsTransfer() const { return !TransferPoints.IsEmpty(); }
+        double NextCorner(double Fraction) const;
         void ClearStation(FVector Center,double Radius,FVector StationAxis);
         FVector Position(double DistanceFraction) const;
         FVector Direction(double DistanceFraction) const;
         double LengthCm() const;
     private:
         FVector Bypass=FVector::ZeroVector;
+        FVector Origin=FVector::ZeroVector;
+        TArray<FVector> TransferPoints;
         double Entry=0.,Exit=1.;
         double BypassWeight(double U,double& Derivative) const;
         void CacheArcLengths();

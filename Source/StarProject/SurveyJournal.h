@@ -30,6 +30,9 @@ public:
     UPROPERTY() int32 FreightLayout=0;
     UPROPERTY() FString Planet=TEXT("Survey-01");
     UPROPERTY() int64 Generation=0;
+    UPROPERTY() double CommsOrbitSeconds=0.;
+    UPROPERTY() double SystemSeconds=-1.;
+    UPROPERTY() FString AtlasDestination;
     UPROPERTY() FSurveyFix Pilot;
     UPROPERTY() FSurveyFix Vessel;
     UPROPERTY() FVector Forward=FVector::YAxisVector;

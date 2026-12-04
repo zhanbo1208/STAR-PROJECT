@@ -50,12 +50,13 @@ void ASurveyPawn::QuantumMarkers(TArray<QuantumSight::FMarker>& MarksOnGlass) co
     };
     for(const auto& B:QuantumBeacons)
     {
+        if(!BeaconVisible(B.Id))continue;
         const FVector Fix=BeaconPosition(B.Id);
         const FVector Ray=Frame.InverseTransformPosition(Fix)-SurveyVessel::SeatEye;
         if(Ray.X<=0.) continue;
         const FVector2D Anchor=SightPoint(Ray,false);
         if(!OnWindshield(Anchor,0.)) continue;
-        const double Radius=B.Id==AimedBeacon?19.:B.Id==StationBeacon?13.:9.;
+        const double Radius=B.Id==AimedBeacon?19.:OrbitalSignal(B.Id)?13.:9.;
         MarksOnGlass.Add({B.Id,Anchor,Anchor,Radius,Clear && BeaconInRange(Fix)});
     }
     // Keep the aimed symbol at its sightline. Move only colliding glyphs and
@@ -64,7 +65,7 @@ void ASurveyPawn::QuantumMarkers(TArray<QuantumSight::FMarker>& MarksOnGlass) co
     if(Focus>0) MarksOnGlass.Swap(0,Focus);
     for(auto& M:MarksOnGlass)
     {
-        if(M.Id==AimedBeacon || M.Id==StationBeacon || M.Id==CityBeacon) continue;
+        if(M.Id==AimedBeacon || OrbitalSignal(M.Id) || M.Id==CityBeacon) continue;
         // Reduce the footprint of distant mine clusters before displacing any symbol.
         if(MarksOnGlass.ContainsByPredicate([&](const FMarker& Other){
             return M.Id!=Other.Id && FVector2D::DistSquared(M.Anchor,Other.Anchor)<18.*18.;})) M.Radius=5.;
@@ -72,7 +73,7 @@ void ASurveyPawn::QuantumMarkers(TArray<QuantumSight::FMarker>& MarksOnGlass) co
     for(int I=0;I<MarksOnGlass.Num();++I)
     {
         auto& M=MarksOnGlass[I];
-        const double Extent=M.Id==StationBeacon?M.Radius*1.86:M.Radius;
+        const double Extent=OrbitalSignal(M.Id)?M.Radius*1.86:M.Radius;
         const double Pad=Extent+2.;
         const FVector2D Origin(FMath::Clamp(M.Anchor.X,Pad,Width-Pad),FMath::Clamp(M.Anchor.Y,Pad,Height-Pad));
         M.Centre=Origin;
@@ -83,7 +84,7 @@ void ASurveyPawn::QuantumMarkers(TArray<QuantumSight::FMarker>& MarksOnGlass) co
             for(int J=0;J<I;++J)
             {
                 const auto& Prev=MarksOnGlass[J];
-                const double OtherExtent=Prev.Id==StationBeacon?Prev.Radius*1.86:Prev.Radius;
+                const double OtherExtent=OrbitalSignal(Prev.Id)?Prev.Radius*1.86:Prev.Radius;
                 if(FVector2D::DistSquared(Point,Prev.Centre)<FMath::Square(Pad+OtherExtent)) return false;
             }
             return true;
@@ -145,9 +146,9 @@ public:
             Line({X,Y+8},{X+8,Y},Cyan);
             Line({X+8,Y},{X+W,Y},Trace);
         };
-        const FVector Pos=P->ShipPosition(), Up=Pos.GetSafeNormal();
-        const double Alt=(Pos.Size()-SurveyTerrain::MeanRadius)*.01;
-        const bool Air=SurveyAtmosphere::Sample(SurveyAtmosphere::GetPlanet(0),Alt,FMath::Asin(Up.Z)).PressurePa>0.;
+        const FVector Pos=P->ShipPosition(),Up=(Pos-P->PlanetCenterAt(Pos)).GetSafeNormal();
+        const double Alt=P->GroundClearanceAt(Pos)*.01;
+        const bool Air=P->ExteriorSample(Pos).PressurePa>0.;
         const double StationD2=IsValid(P->OrbitalStation)?FVector::DistSquared(Pos,P->OrbitalStation->GetActorLocation()):DBL_MAX;
         const bool Docking=P->DrivePhase==EQuantumPhase::Idle && StationD2<FMath::Square(18000.*100.) &&
             (P->Destination==ASurveyPawn::StationBeacon || P->Destination==ASurveyOrbitalStation::StationDestination ||
@@ -235,24 +236,27 @@ public:
         if(P->DrivePhase!=EQuantumPhase::Idle)
         {
             const bool Travel=P->DrivePhase==EQuantumPhase::Travelling, Ready=P->DrivePhase==EQuantumPhase::Ready;
+            const bool Turning=P->DrivePhase==EQuantumPhase::Aligning;
+            const bool HasControl=P->QuantumHasControl();
             const int Focus=P->DisplayBeacon();
             const FVector Target=P->BeaconPosition(Focus);
             const bool HasFix=Focus!=INDEX_NONE;
             const double Range=HasFix?FVector::Dist(Pos,Target):0.;
-            const double Fraction=Travel?P->DriveTime/P->DriveRoute.Duration:
+            const double Fraction=Travel?P->DriveTime/P->DriveRoute.Duration:Turning?P->DriveAlignment.Progress(P->DriveTime):
                 Focus==P->DriveTarget?P->CalibrationFraction():0.;
             const bool Clear=P->QuantumAltitudeClear(), Aligned=P->BeaconAligned();
             const bool TooClose=HasFix && !P->BeaconInRange(Target);
             const FLinearColor Blue(.075f,.49f,1.f), Red(1.f,.035f,.025f), Green(.32f,1.f,.48f);
-            const FLinearColor State=Travel?Cyan:!Clear || TooClose?Red:Aligned?Green:Blue;
+            const FLinearColor State=HasControl?Cyan:!Clear || TooClose?Red:Aligned?Green:Blue;
             FString Status;
             if(Travel) Status=TEXT("QUANTUM TRANSIT");
+            else if(Turning) Status=TEXT("ALIGNING TO COURSE");
             else if(!Clear) Status=FString::Printf(TEXT("CLIMB ABOVE %.0f KM"),P->QuantumFloorKm);
             else if(TooClose) Status=TEXT("TARGET TOO CLOSE");
             else if(!Aligned) Status=TEXT("ALIGN BEACON");
             else if(Ready) Status=TEXT("READY");
             else Status=FString::Printf(TEXT("CALIBRATION   %.0f%%"),FMath::FloorToDouble(100.*Fraction));
-            if(!Travel)
+            if(!HasControl)
             {
                 TArray<QuantumSight::FMarker> Sights;
                 P->QuantumMarkers(Sights);
@@ -268,7 +272,7 @@ public:
                 for(const auto& M:Sights)
                 {
                     const auto Ink=M.Available?Blue:Red;
-                    if(M.Id==ASurveyPawn::StationBeacon)
+                    if(P->OrbitalSignal(M.Id))
                     {
                         Arc(M.Centre,M.Radius,M.Radius,0,360,Ink);
                         const FVector2D D(M.Radius*.92,M.Radius*.92);
@@ -317,12 +321,12 @@ public:
                     }
                 }
             }
-            if(Travel) Outline(397,2,230,34);
+            if(HasControl) Outline(397,2,230,34);
             else Panel(397,2,230,34);
             Text(413,4,Status,15,State);
             Line({400,32},{624,32},Trace,3);
             if(Fraction>0.) Line({400,32},{400+224*FMath::Clamp(Fraction,0.,1.),32},State,3);
-            if(!Clear && TooClose && !Travel) Text(641,6,TEXT("TARGET TOO CLOSE"),13,Red);
+            if(!Clear && TooClose && !HasControl) Text(641,6,TEXT("TARGET TOO CLOSE"),13,Red);
             Arc(Centre,182,135,-45,45,State);Arc(Centre,182,135,135,225,State);
             if(Ready && Clear && Aligned)
             {
@@ -330,7 +334,7 @@ public:
                 Line({540,350},{627,350},Trace,2);
                 if(P->HoldLaunch>0.) Line({540,350},{540+87*FMath::Min(1.,P->HoldLaunch),350},Green,3);
             }
-            if(Travel)
+            if(HasControl)
             {
                 Text(365,298,P->TargetLabel(Focus),15,State);
                 Text(365,324,FString::Printf(TEXT("%.1f km"),Range/1.e5),13,Ice);
@@ -482,7 +486,7 @@ public:
         if(!bNavigation)
         {
             Line({231,64},{231,247},Blue,1.4);
-            const FVector Up=P->ShipPosition().GetSafeNormal();
+            const FVector Position=P->ShipPosition(),Up=(Position-P->PlanetCenterAt(Position)).GetSafeNormal();
             const double Pitch=FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(P->Ship->GetActorForwardVector().Dot(Up),-1.,1.)));
             const double Roll=FMath::Atan2(-P->Ship->GetActorRightVector().Dot(Up),P->Ship->GetActorUpVector().Dot(Up));
             const FVector2D C(139,167),Axis(FMath::Cos(Roll),-FMath::Sin(Roll)),Down(-Axis.Y,Axis.X);
@@ -512,6 +516,7 @@ public:
                 default: break;
             }
             if(P->DrivePhase==EQuantumPhase::Travelling) Status=TEXT("QUANTUM FLIGHT");
+            else if(P->DrivePhase==EQuantumPhase::Aligning) Status=TEXT("ALIGNING");
             Line({19,266},{581,266},Blue,2);
             Text(24,280,Status,26,Gold);
             Text(340,288,P->AccessPose>=P->FullTravel-.01f?TEXT("HATCH OPEN"):P->AccessPose>.001f?TEXT("HATCH IN MOTION"):TEXT("HATCH SEALED"),18,Pale);
@@ -531,6 +536,11 @@ public:
             {
                 State=TEXT("IN TRANSIT");
                 Fraction=P->DriveTime/P->DriveRoute.Duration;
+            }
+            else if(P->DrivePhase==EQuantumPhase::Aligning)
+            {
+                State=TEXT("ALIGNING TO COURSE");
+                Fraction=P->DriveAlignment.Progress(P->DriveTime);
             }
             else if(Active)
             {
@@ -565,6 +575,7 @@ void ASurveyPawn::InstallCockpitProjection()
         Display->PrimaryComponentTick.TickGroup=TG_PostPhysics;
         Display->AddTickPrerequisiteActor(this);
         Display->SetWidgetSpace(EWidgetSpace::World);
+        Display->SetTickWhenOffscreen(true);
         Display->SetDrawSize(Size);
         Frame.SetScale3D(Frame.GetScale3D()*Scale);
         Display->SetRelativeTransform(Frame);

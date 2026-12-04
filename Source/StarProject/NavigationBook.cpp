@@ -26,7 +26,7 @@ public:
         auto Text=[&](const TCHAR* S){Form->AddSlot().AutoHeight().Padding(0,3)[SNew(STextBlock).Text(FText::FromString(S))];};
         Text(TEXT("FLIGHT NAVIGATION"));
         Form->AddSlot().AutoHeight().Padding(0,4)[SNew(STextBlock).ColorAndOpacity(FLinearColor(.42,.88,1)).Text_Lambda([this]{
-            return FText::FromString(TEXT("Active   ")+Pilot->TargetLabel(Pilot->Destination));})];
+            return FText::FromString(TEXT("Active   ")+Pilot->TargetLabel(Pilot->VisibleDestination()));})];
         Form->AddSlot().AutoHeight()[SNew(SBox).HeightOverride(150)[SAssignNew(List,SScrollBox)]];
         Form->AddSlot().AutoHeight().Padding(0,6)[SAssignNew(Name,SEditableTextBox).HintText(FText::FromString(TEXT("Waypoint name")))];
         auto Row=SNew(SHorizontalBox);
@@ -64,12 +64,20 @@ public:
         Refresh();
     }
     bool SupportsKeyboardFocus() const override{return true;}
+    void Tick(const FGeometry& Geometry,double Time,float Dt) override
+    {
+        SCompoundWidget::Tick(Geometry,Time,Dt);
+        if(!Pilot.IsValid())return;
+        TArray<int> Signals;Pilot->NavigationSignals(Signals);
+        if(Signals!=ListedSignals){Refresh();RefreshFreight();}
+    }
     FReply OnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E) override{
         if(E.GetKey()==EKeys::Escape){Pilot->CloseNavigation();return FReply::Handled();}
         return SCompoundWidget::OnPreviewKeyDown(G,E);
     }
 private:
     int Region=INDEX_NONE;
+    TArray<int> ListedSignals;
     TSharedPtr<SScrollBox> FreightList;
     TSharedPtr<STextBlock> FreightTitle;
     TSharedPtr<SEditableTextBox> Search;
@@ -77,6 +85,7 @@ private:
     {
         if(!FreightList || !Pilot->Freight)return;
         FreightList->ClearChildren();
+        if(!Pilot->MeridianSignals()){FreightTitle->SetText(FText::FromString(TEXT("Regional signals out of range")));return;}
         const auto& Sites=Pilot->Freight->Sites();
         const int Context=Pilot->FreightContext;
         const bool Field=Sites.IsValidIndex(Context) && !Sites[Context].Hub();
@@ -118,12 +127,14 @@ private:
                 if(I>=20) Name->SetText(FText::FromString(Pilot->Marks[I-20].Name));
                 return FReply::Handled();})];
         };
-        Add(0);Add(1);
-        Add(ASurveyPawn::CityBeacon);Add(ASurveyPawn::StationBeacon);
-        Add(ASurveyOrbitalStation::DatumDestination);
-        Add(ASurveyOrbitalStation::StationDestination);
-        for(int I=Pilot->Marks.Num()-1;I>=0;--I)Add(20+I);
-        for(int I=2;I<=ASurveyPort::HangarCount;++I)Add(I);
+        Pilot->NavigationSignals(ListedSignals);
+        for(int Id:ListedSignals)Add(Id);
+        if(Pilot->MeridianSignals()){
+            Add(0);Add(1);Add(ASurveyOrbitalStation::DatumDestination);Add(ASurveyOrbitalStation::StationDestination);
+            for(int I=2;I<=ASurveyPort::HangarCount;++I)Add(I);
+        }
+        for(int I=Pilot->Marks.Num()-1;I>=0;--I)
+            if(Pilot->Marks[I].Source.IsEmpty()||Pilot->MeridianSignals())Add(20+I);
     }
     TWeakObjectPtr<ASurveyPawn> Pilot;
     TSharedPtr<SScrollBox> List;

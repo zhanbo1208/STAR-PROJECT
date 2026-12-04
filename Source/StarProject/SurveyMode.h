@@ -12,14 +12,18 @@
 class UCameraComponent;
 class STextBlock;
 enum class EDeckStatus { Offline, Flight, Landing, AlignGear, Landed };
-enum class EQuantumPhase { Idle, Calibrating, Ready, Travelling };
+enum class EQuantumPhase { Idle, Calibrating, Ready, Aligning, Travelling };
 struct FQuantumBeacon
 {
     int Id;
     FString Label, Source;
     FVector Position;
+    int Orbit=INDEX_NONE;
 };
 class ASurveyOrbitalStation;
+class AMeridianCommsArray;
+class ASurveyOrbitSystem;
+namespace SurveyAtmosphere { struct FSample; }
 class ASurveyPort;
 class ASurveyRover;
 class ASurveySettlement;
@@ -33,9 +37,19 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    static constexpr int CityBeacon=15, StationBeacon=16;
+    static constexpr int CityBeacon=15, StationBeacon=16, CommsBeacon=17;
+    static bool IsOrbitalBeacon(int Id) { return Id==StationBeacon || Id==CommsBeacon; }
     static double CruiseLimitMS(double AltitudeM);
     FVector BeaconPosition(int Beacon) const;
+    bool BeaconVisible(int Id) const;
+    bool MeridianSignals() const;
+    bool OrbitalSignal(int Id) const;
+    void NavigationSignals(TArray<int>& Ids) const;
+    int VisibleDestination() const;
+    void CarryOrbitFrame(double Before,double Now);
+    FVector PlanetCenterAt(FVector Point) const;
+    double GroundClearanceAt(FVector Point) const;
+    SurveyAtmosphere::FSample ExteriorSample(FVector Point) const;
     static constexpr double QuantumMinRangeKm=25.;
     EQuantumPhase QuantumPhase() const { return DrivePhase; }
     static constexpr double CalibrationSeconds=6.;
@@ -61,7 +75,6 @@ public:
     UPROPERTY() TObjectPtr<class ASurveyFreight> Freight;
     int FreightContext=INDEX_NONE;
     bool SelectFreight(int Site);
-    bool FreightWaypoint(int Index) const;
     bool UseFreightTerminal();
     void CloseNavigation();
     FString Notice;
@@ -86,12 +99,16 @@ private:
     friend class SFlightConsole;
     friend class FQuantumNetworkTest;
     friend class FQuantumRoutesTest;
+    friend class FAtlasSystemFlightTest;
+    UPROPERTY() TObjectPtr<ASurveyOrbitSystem> OrbitSystem;
+    UPROPERTY() TMap<int,TObjectPtr<AMeridianCommsArray>> ArrayActors;
     TArray<FQuantumBeacon> QuantumBeacons;
     TMap<FString,int> BeaconIdsBySource;
     void BuildQuantumBeacons();
-    SurveyFlight::FQuantumArc PlanQuantumRoute(FVector Start,FVector Target) const;
+    SurveyFlight::FQuantumArc PlanQuantumRoute(FVector Start,FVector Target,double LaunchLead=0.,double ArrivalLead=0.) const;
     const FQuantumBeacon* FindQuantumBeacon(int Id) const;
     int PlottedBeacon() const;
+    FVector FutureBeacon(int Id,double Lead) const;
     int PickQuantumBeacon(int Cycle);
     void QuantumMarkers(TArray<QuantumSight::FMarker>& Markers) const;
     bool BeaconInRange(const FVector& Target) const;
@@ -129,11 +146,18 @@ private:
     void RefreshSkidContact(bool RestoreParked=false);
     void SetDeckStatus(EDeckStatus Status);
     bool TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt);
+    bool QuantumHasControl() const { return DrivePhase==EQuantumPhase::Aligning || DrivePhase==EQuantumPhase::Travelling; }
+    void PlanQuantumDeparture(const FVector& Target,double FrameRemainder);
     void StopQuantum();
     UPROPERTY() TObjectPtr<ASurveyOrbitalStation> OrbitalStation;
+    UPROPERTY() TObjectPtr<AMeridianCommsArray> CommsArray;
     EQuantumPhase DrivePhase=EQuantumPhase::Idle;
     int DriveTarget=INDEX_NONE, LastArrival=INDEX_NONE;
     SurveyFlight::FQuantumArc DriveRoute;
+    SurveyFlight::FQuantumAlignment DriveAlignment;
+    FVector DriveAimPoint=FVector::ZeroVector;
+    int DriveLocalPlanet=INDEX_NONE;
+    FVector DriveLocalOrigin=FVector::ZeroVector;
     double DriveTime=0., HoldB=0., FlightSpeedMS=0.;
     FVector HullVelocity=FVector::ZeroVector, SuitDrift=FVector::ZeroVector;
     double RollRate=0.;

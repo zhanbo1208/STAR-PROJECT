@@ -22,44 +22,60 @@ def custom(m,code,ins,x,y):
     c.set_editor_property("code",code)
     for key,node,out in ins: assert E.connect_material_expressions(node,out,c,key) or E.connect_material_expressions(node,"",c,key), (key,out)
     return c
-if not u.EditorAssetLibrary.does_asset_exist("/Game/Survey/M_Photosphere"):
-    m=material("M_Photosphere")
+def stellar_material(name):
+    m=u.load_asset("/Game/Survey/"+name) if u.EditorAssetLibrary.does_asset_exist("/Game/Survey/"+name) else material(name)
+    edit.delete_all_material_expressions(m)
     m.set_editor_property("shading_model",u.MaterialShadingModel.MSM_UNLIT)
-    n=expr(m,u.MaterialExpressionPixelNormalWS,-600,0)
-    eye=expr(m,u.MaterialExpressionCameraVectorWS,-600,180)
-    t=expr(m,u.MaterialExpressionTime,-600,360)
-    c=expr(m,u.MaterialExpressionCustom,-320,0)
-    inputs=[]
-    for key in ["N","ViewDir","Seconds"]:
-        i=u.CustomInput()
-        i.set_editor_property("input_name",key)
-        inputs.append(i)
-    c.set_editor_property("inputs",inputs)
-    c.set_editor_property("output_type",u.CustomMaterialOutputType.CMOT_FLOAT3)
-    c.set_editor_property("code","""
-float3 p=normalize(N);
-float v=0, amplitude=0.55;
-float3 q=p*8 + Seconds*float3(.013,-.009,.006);
-for(int octave=0;octave<4;octave++){
-    float3 cell=floor(q), f=frac(q);
-    f=f*f*(3-2*f);
-    float wave=0;
-    for(int k=0;k<8;k++){
-        float3 b=float3(k&1,(k>>1)&1,(k>>2)&1);
-        float h=frac(sin(dot(cell+b,float3(17.13,53.17,97.31)))*4375.23);
-        float3 w=lerp(1-f,f,b);
-        wave+=w.x*w.y*w.z*h;
-    }
-    v+=amplitude*wave;
-    q=q*2.08+float3(7,11,3);
-    amplitude*=.5;
-}
-float limb=.34+.66*pow(saturate(dot(p,normalize(ViewDir))),.55);
-return lerp(float3(1.7,.27,.025),float3(7.6,3.3,.72),smoothstep(.26,.78,v))*limb;
-""")
-    for node,key in [(n,"N"),(eye,"ViewDir"),(t,"Seconds")]: connect(node,"",c,key)
-    edit.connect_material_property(c,"",u.MaterialProperty.MP_EMISSIVE_COLOR)
-    save(m)
+    return m
+
+m=stellar_material("M_Photosphere")
+normal=expr(m,u.MaterialExpressionPixelNormalWS,-600,0)
+eye=expr(m,u.MaterialExpressionCameraVectorWS,-600,160)
+time=expr(m,u.MaterialExpressionTime,-600,320)
+disc=custom(m,"""
+float3 n=normalize(N);
+float mu=saturate(dot(n,normalize(ViewDir)));
+float3 p=n*38.0+Seconds*float3(.012,-.007,.004);
+float granules=sin(p.x+sin(p.z))*sin(p.y+sin(1.4*p.x))*sin(.7*p.z+p.y);
+float limb=.69+.31*sqrt(mu);
+return float3(52.,42.,32.)*limb*(1.+.035*granules);
+""",[("N",normal,""),("ViewDir",eye,""),("Seconds",time,"")],-300,0)
+assert edit.connect_material_property(disc,"",u.MaterialProperty.MP_EMISSIVE_COLOR)
+save(m)
+
+m=stellar_material("M_StellarHalo")
+m.set_editor_property("blend_mode",u.BlendMode.BLEND_ADDITIVE)
+m.set_editor_property("translucency_pass",u.MaterialTranslucencyPass.MTP_BEFORE_DOF)
+m.set_editor_property("two_sided",True)
+m.set_editor_property("use_translucency_vertex_fog",True)
+m.set_editor_property("compute_fog_per_pixel",True)
+m.set_editor_property("apply_cloud_fogging",True)
+uv=expr(m,u.MaterialExpressionTextureCoordinate,-600,0)
+extent=expr(m,u.MaterialExpressionScalarParameter,-600,160)
+extent.set_editor_property("parameter_name","ExtentInRadii")
+extent.set_editor_property("default_value",8.)
+extent.set_editor_property("use_custom_primitive_data",True)
+extent.set_editor_property("primitive_data_index",0)
+visibility=expr(m,u.MaterialExpressionScalarParameter,-600,320)
+visibility.set_editor_property("parameter_name","VisiblePhotosphere")
+visibility.set_editor_property("default_value",1.)
+visibility.set_editor_property("use_custom_primitive_data",True)
+visibility.set_editor_property("primitive_data_index",1)
+halo=custom(m,"""
+// The angular profile follows the stellar radius at every orbit and field of view.
+float r=length(2.*UV-1.)*Extent;
+float d=max(0.,r-1.);
+float3 rim=float3(2.55,.89,.23)*exp2(-3.5*d);
+float3 aureole=float3(.50,.155,.038)*exp2(-1.25*d);
+float3 wings=float3(.135,.045,.014)*exp2(-.69*d);
+return (rim+aureole+wings)*lerp(.025,1.,Visible)*(1.-smoothstep(Extent*.72,Extent,r));
+""",[("UV",uv,""),("Extent",extent,""),("Visible",visibility,"")],-300,0)
+assert edit.connect_material_property(halo,"",u.MaterialProperty.MP_EMISSIVE_COLOR)
+opacity=expr(m,u.MaterialExpressionConstant,-300,260)
+opacity.set_editor_property("r",1.)
+assert edit.connect_material_property(opacity,"",u.MaterialProperty.MP_OPACITY)
+save(m)
+u.log("STELLAR_MATERIALS_SAVED")
 
 if not u.EditorAssetLibrary.does_asset_exist("/Game/Survey/M_Regolith"):
     m=material("M_Regolith")

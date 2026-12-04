@@ -143,6 +143,109 @@
       "e": 0,
       "phase": 45,
       "peri": 0
+    },
+    {
+      "id": "body-1a23027f-bcd9-490d-ad92-bdae77d2c1f5",
+      "name": "comms array",
+      "parent": "meridian",
+      "kind": "station",
+      "radius": 0,
+      "a": 2116.64,
+      "e": 0,
+      "phase": 245.04,
+      "peri": 0
+    },
+    {
+      "id": "body-0f22b489-d1d3-4590-aea2-135befebbf28",
+      "name": "comms array #2",
+      "parent": "meridian",
+      "kind": "station",
+      "radius": 0,
+      "a": 2346,
+      "e": 0,
+      "phase": 355.7,
+      "peri": 0,
+      "inclination": 135
+    },
+    {
+      "id": "body-996d0db1-7409-4c19-a448-c6177f086e4a",
+      "parent": "meridian",
+      "name": "comms array #3",
+      "radius": 0,
+      "kind": "station",
+      "a": 2557.7,
+      "e": 0,
+      "peri": 0,
+      "phase": 118.88,
+      "inclination": 45
+    },
+    {
+      "id": "body-1c00219d-c894-4992-94d7-2c79b623f7df",
+      "parent": "meridian",
+      "name": "OM-1",
+      "radius": 0,
+      "kind": "station",
+      "a": 3000,
+      "e": 0,
+      "peri": 0,
+      "phase": 0
+    },
+    {
+      "id": "body-afc21863-3ef5-4542-a295-db9627a35591",
+      "parent": "meridian",
+      "name": "OM2",
+      "radius": 0,
+      "kind": "station",
+      "a": 3000,
+      "e": 0,
+      "peri": 0,
+      "phase": 180
+    },
+    {
+      "id": "body-3a2750de-6140-4542-97fd-6d66f0edd6b2",
+      "parent": "meridian",
+      "name": "OM3",
+      "radius": 0,
+      "kind": "station",
+      "a": 3000,
+      "e": 0,
+      "peri": 0,
+      "phase": 90
+    },
+    {
+      "id": "body-b67c8efe-3c89-4db7-a3ba-8be5404a002f",
+      "parent": "meridian",
+      "name": "OM5",
+      "radius": 0,
+      "kind": "station",
+      "a": 3000,
+      "e": 0,
+      "peri": 0,
+      "phase": 270
+    },
+    {
+      "id": "body-a00b8c47-dc76-4f2c-aa6b-6222f4e91fbb",
+      "parent": "meridian",
+      "name": "OM-4",
+      "radius": 0,
+      "kind": "station",
+      "a": 3000,
+      "e": 0,
+      "peri": 0,
+      "phase": 90,
+      "inclination": 90
+    },
+    {
+      "id": "body-053e58b7-37b9-4ddc-9191-08ef901e936f",
+      "parent": "meridian",
+      "name": "OM6",
+      "radius": 0,
+      "kind": "station",
+      "a": 3000,
+      "e": 0,
+      "peri": 0,
+      "phase": 270,
+      "inclination": 90
     }
   ],
   "marks": []
