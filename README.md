@@ -153,6 +153,9 @@ Windows Development 中的 `StarProject.Orbit.DockArrival` 会从机库按正常
 主城及交通：进一步细化主城材质，更改轨道交通模型，列车模型，以及站台风格
 飞船和操控：细化了飞船材质，添加飞船内部空间以及舱门动作，滚转以及操控进一步优化
 
+## 更新0.9.0
+meridian地面站分布更加随机均衡，完善了meridian近地轨道系统，添加COMMS ARRAY（通讯卫星）以便后续玩法的完善，添加OM（轨道标记Orbit Mark）；制作了其他三个行星（Ferrum, Cinder, Rime）的基础模型；优化了恒星光照
+
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
 This project is currently dominated by CODEX (CHATGPT 6.2 Astra). Please pay attention
