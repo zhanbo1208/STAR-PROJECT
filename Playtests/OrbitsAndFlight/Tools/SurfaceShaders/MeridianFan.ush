@@ -1,0 +1,24 @@
+// 16 m pixels sampled in Meridian's +X tangent frame. Match across the
+// 1024 m local UV wraps. The atlas leaves the specimen face unaltered.
+float2 fieldM=radial.yz*(1500000./max(radial.x,.98));
+float2 fieldUV=(fieldM+float2(4096.,8192.))/float2(32768.,16384.);
+float2 fieldDx=ddx(fieldUV),fieldDy=ddy(fieldUV);
+float2 boundary=min(fieldUV,1.-fieldUV)*float2(32768.,16384.);
+float valley=smoothstep(12.,1680.,min(boundary.x,boundary.y))*(1.-smoothstep(38.,175.,footprint));
+if(Body<.5 && radial.x>.995 && valley>.001)
+{
+    float3 fan=Texture2DSampleGrad(ValleyMap,ValleyMapSampler,fieldUV,fieldDx,fieldDy).rgb;
+    // The deposit map repeats every 128 m. Two integer vectors spanning
+    // the metre wrap keep its alternate orientation continuous at tile seams.
+    float2x2 oblique=float2x2(3.,5.,-5.,3.)/1024.;
+    float2 shelf=Texture2DSampleGrad(DepthMap,DepthMapSampler,mul(oblique,P.yz),
+                                     mul(oblique,gx.yz),mul(oblique,gy.yz)).rg;
+    float streaks=(shelf.g-.5)*.56+(shelf.r-.5)*.37;
+    deposits=lerp(deposits,.37*deposits+.56*streaks+.18*fan.g-.1*fan.b,valley);
+    float3 rock=float3(.067,.045,.034);
+    float3 chalk=float3(.239,.144,.094);
+    float3 sand=lerp(terrain,float3(.199,.096,.052),.63);
+    float3 bed=lerp(lerp(sand,chalk,fan.b*.72),rock,saturate(fan.g*1.26+.11));
+    float exposure=clamp(1.+1.33*(fan.r-.52)+.28*streaks,.35,1.47);
+    terrain=lerp(terrain,bed*exposure,valley);
+}

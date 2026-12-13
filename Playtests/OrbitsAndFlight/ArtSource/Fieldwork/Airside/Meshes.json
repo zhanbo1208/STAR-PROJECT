@@ -1,0 +1,22 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "ApronGrit": "/Game/Survey/SettlementArt/Finishes/MI_ApronGrit",
+  "BrushedNickel": "/Game/Survey/SettlementArt/Finishes/MI_BrushedNickel",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "CraneOchre": "/Game/Survey/SettlementArt/Finishes/MI_CraneOchre",
+  "DustShoulder": "/Game/Survey/Fieldwork/M_DustShoulder",
+  "GalleryTeal": "/Game/Survey/SettlementArt/Finishes/MI_GalleryTeal",
+  "HaulLane": "/Game/Survey/Fieldwork/M_HaulLane",
+  "MillSteel": "/Game/Survey/SettlementArt/Finishes/MI_MillSteel",
+  "Refractory": "/Game/Survey/SettlementArt/Finishes/MI_Refractory"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "AirsideGravel.fbx": "none",
+  "PortShoulder.fbx": "none",
+  "ServiceLane.fbx": "none",
+  "SignalVerge.fbx": "none"
+ },
+ "root": "."
+}

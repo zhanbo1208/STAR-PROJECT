@@ -4,6 +4,9 @@
 #include "Misc/AutomationTest.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../SurveyMode.h"
+#include "../SurveyGeology.h"
+#include "Engine/SkeletalMesh.h"
+#include "RenderTimer.h"
 #include "../SurveyFieldDistrict.h"
 #include "../SurveyOrbitalStation.h"
 #include "../SurveyPort.h"
@@ -21,9 +24,12 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/SkyLightComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "ContentStreaming.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
@@ -41,50 +47,10 @@
 #include "RHIStats.h"
 #include "Scalability.h"
 #include "UnrealClient.h"
+#include "FieldworkClip.h"
 
 namespace
 {
-struct FFieldworkClip
-{
-    FProcHandle Process;
-    void* In=nullptr;
-    int32 Count=0;
-
-    bool Begin(const FString& Encoder,const FString& File,int32 Width,int32 Height)
-    {
-        void* ChildIn=nullptr;
-        if(!FPlatformProcess::CreatePipe(ChildIn,In,true))return false;
-        const FString Args=FString::Printf(TEXT("-nostdin -hide_banner -loglevel error -y -f rawvideo -pixel_format bgra -video_size %dx%d -framerate 24 -i pipe:0 -an -vcodec libx264 -threads 3 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart \"%s\""),Width,Height,*File);
-        Process=FPlatformProcess::CreateProc(*Encoder,*Args,false,true,true,nullptr,0,nullptr,nullptr,ChildIn);
-        FPlatformProcess::ClosePipe(ChildIn,nullptr);
-        Count=0;
-        return Process.IsValid();
-    }
-    bool Push(const TArray<FColor>& Image)
-    {
-        int32 Progress=0,Bytes=Image.Num()*sizeof(FColor);
-        while(Progress<Bytes)
-        {
-            int32 Written=0;
-            if(!FPlatformProcess::WritePipe(In,reinterpret_cast<const uint8*>(Image.GetData())+Progress,Bytes-Progress,&Written) || Written<=0)return false;
-            Progress+=Written;
-        }
-        ++Count;
-        return true;
-    }
-    bool Finish()
-    {
-        if(In){ FPlatformProcess::ClosePipe(nullptr,In);In=nullptr; }
-        if(!Process.IsValid())return false;
-        FPlatformProcess::WaitForProc(Process);
-        int32 Code=-1;
-        FPlatformProcess::GetProcReturnCode(Process,&Code);
-        FPlatformProcess::CloseProc(Process);
-        return Code==0;
-    }
-    ~FFieldworkClip(){if(In)Finish();}
-};
-
 struct FFieldworkMark
 {
     int32 Route=0;
@@ -101,6 +67,41 @@ float ReadFloat(const TCHAR* Name)
 }
 }
 
+// The first shadow-page dispatch precedes the automation controller. A
+// command-line probe in a dedicated test process covers that dispatch too.
+void FieldworkShadowProbe(UWorld* World)
+{
+    FString Omit;
+    if(!FParse::Value(FCommandLine::Get(),TEXT("FieldStartupShadow="),Omit) ||
+        !FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"))) return;
+    TArray<FString> Groups;
+    Omit.ParseIntoArray(Groups,TEXT("+"),true);
+    int32 Count=0;
+    for(TActorIterator<AActor> It(World);It;++It)
+    {
+        TInlineComponentArray<UPrimitiveComponent*> Parts(*It);
+        for(auto* Part:Parts)
+        {
+            if(!Part->CastShadow)continue;
+            auto* Mesh=Cast<UStaticMeshComponent>(Part);
+            const FString Model=Mesh?GetNameSafe(Mesh->GetStaticMesh()):FString();
+            const FString Finish=Mesh?GetNameSafe(Mesh->GetMaterial(0)):FString();
+            if(Groups.ContainsByPredicate([&](const FString& Group)
+            {
+                return Group==TEXT("All") || It->GetClass()->GetName()==Group || Part->GetName()==Group ||
+                    Part->GetClass()->GetName()==Group || Model==Group || Finish==Group ||
+                    (Group==TEXT("Instanced") && Part->IsA<UInstancedStaticMeshComponent>()) ||
+                    (Group.StartsWith(TEXT("~")) && (Model.Contains(Group.Mid(1)) || Part->GetName().Contains(Group.Mid(1))));
+            }))
+            {
+                Part->SetCastShadow(false);
+                ++Count;
+            }
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Shadow first draw: %d isolated for %s"),Count,*Omit);
+}
+
 class FFieldworkCamera final : public IAutomationLatentCommand
 {
     FAutomationTestBase& Test;
@@ -113,6 +114,7 @@ class FFieldworkCamera final : public IAutomationLatentCommand
     ASurveyStar* Star;
     USkyLightComponent* Sky=nullptr;
     APortFlightOperations* Equipment=nullptr;
+    TSet<ESurveyBody> EquipmentRecorded;
     ACameraActor* Camera=nullptr;
     UCameraComponent* Lens=nullptr;
     UGameViewportClient* View=nullptr;
@@ -125,20 +127,45 @@ class FFieldworkCamera final : public IAutomationLatentCommand
     int32 FirstRoute=1,LastRoute=18,Timings=144,StillCount=0;
     double LastTime=0.;
     FString Dir,Mode,Encoder,Subset,Set,Data,Trace,Views,Bindings,CurrentStill;
-    double Epoch=0.,PressureTravel=0.;
+    double Epoch=0.,PressureTravel=0.,ClockFraction=0.,KeyTurn=0.,KeyHeight=-90.;
+    bool bSiteReport=false;
+    bool bFrameCosts=false;
+    bool bCheckDeck=false;
+    FString FrameCosts;
+    void DeckViews();
+    void FleetViews();
+    void ReadFleet(APortFlightOperations& Line);
+    void ResetFleet();
+    FTransform FleetPose;
+    double FleetGear=1.,FleetCanopy=1.,FleetAge=10.;
+    bool bHaveFleetPose=false;
+    float ExposureDelta=0.f, FillScale=1.f, DirectScale=1.f;
+    TMap<ULocalLightComponent*,float> FixtureRadii;
+    TMap<USpotLightComponent*,TPair<FLinearColor,float>> PortControl;
+    UPointLightComponent* Flood=nullptr;
+    float FloodRadius=0.f;
+    FLinearColor FloodColour;
+    TArray<TWeakObjectPtr<ULightComponent>> LightTest;
+    FString Energy=TEXT("view,frame,sun_lux,reflected_lux,bounce_key_intensity,bounce_visible,bounce_casts,sun_casts\n");
     float Sharpen=-1.f;
     bool WasHUD=false,bWaiting=false,bFilm=false,bTime=false,bPass=false,bQuick=false;
     FDelegateHandle ShotHandle;
     FFieldworkClip Record;
     TMap<UMeshComponent*,TArray<UMaterialInterface*>> SavedSurfaces;
     TMap<ULightComponent*,FLinearColor> LampColors;
+    TArray<TWeakObjectPtr<UPrimitiveComponent>> IsolatedCasters;
     FFieldworkMark& Active(){return Marks[Shot];}
     void Add(int32 Route,const TCHAR* Tag,TFunction<void(double)> Func,int32 Frames=48,const FString& Pass=FString())
     {
         if(Route<FirstRoute || Route>LastRoute)return;
         FString Name=FString::Printf(TEXT("%02d-%s"),Route,Tag);
         if(!Pass.IsEmpty())Name+=TEXT("-")+Pass;
-        if(!Subset.IsEmpty() && !Name.Contains(Subset))return;
+        if(!Subset.IsEmpty())
+        {
+            TArray<FString> Include;
+            Subset.ParseIntoArray(Include,TEXT("+"),true);
+            if(!Include.ContainsByPredicate([&](const FString& Key){return Name.Contains(Key);}))return;
+        }
         Marks.Add({Route,Name,MoveTemp(Func),Frames,Pass});
     }
     void Plan();
@@ -147,7 +174,9 @@ class FFieldworkCamera final : public IAutomationLatentCommand
     void Experiment(const FString& Pass);
     void Sample(double T);
     void Picture(int32 W,int32 H,const TArray<FColor>& Image);
-    void Bind(AActor* Owner);
+    void Bind(AActor* Owner,bool bOnlyExhibits=false);
+    void ProbeCasters(const TCHAR* Args);
+    void SurveyApron();
     void End();
     void Save(const FString& File,const FString& Text)
     {
@@ -192,11 +221,94 @@ public:
     virtual bool Update() override;
 };
 
-void FFieldworkCamera::Bind(AActor* Owner)
+void FFieldworkCamera::SurveyApron()
 {
+    FString At=TEXT("owner,component,asset,x_m,y_m,z_m,bearing,lo_x,lo_y,lo_z,hi_x,hi_y,hi_z,collision,casts\n");
+    auto Read=[&](AActor& Owner)
+    {
+        TInlineComponentArray<UStaticMeshComponent*> Parts(&Owner);
+        for(auto* C:Parts)
+        {
+            const UStaticMesh* Asset=C->GetStaticMesh();
+            if(!Asset || C->IsA<UInstancedStaticMeshComponent>() || !C->IsVisible() || C->bHiddenInGame)continue;
+            const FTransform T=C->GetComponentTransform().GetRelativeTransform(Apron);
+            const FVector O=T.GetLocation()*.01;
+            if(O.X>133. || O.X< -613. || FMath::Abs(O.Y)>415.)continue;
+            const FBox Extents=Asset->GetBoundingBox().TransformBy(T.ToMatrixWithScale());
+            const FVector A=Extents.Min*.01,B=Extents.Max*.01;
+            At+=FString::Printf(TEXT("%s,%s,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d\n"),
+                *Owner.GetClass()->GetName(),*C->GetName(),*Asset->GetName(),
+                O.X,O.Y,O.Z,T.GetRotation().Rotator().Yaw,A.X,A.Y,A.Z,B.X,B.Y,B.Z,
+                int(C->GetCollisionEnabled()),int(C->CastShadow));
+        }
+    };
+    Read(*Port);Read(*Ship);
+    Save(TEXT("mounts.csv"),At);
+    FString Grid=TEXT("east_m,north_m,rock_m\n");
+    for(int32 Y=-400;Y<=400;Y+=4)for(int32 X=-632;X<=140;X+=4)
+        Grid+=FString::Printf(TEXT("%d,%d,%.5f\n"),X,Y,Grade(Apron,X,Y));
+    Save(TEXT("apron-grade.csv"),Grid);
+}
+
+void FFieldworkCamera::ProbeCasters(const TCHAR* Args)
+{
+    FString Filter;
+    FParse::Value(Args,TEXT("FieldNoCast="),Filter);
+    if(Filter.IsEmpty() && !FParse::Param(Args,TEXT("FieldCasterSurvey")))return;
+    FString Report=TEXT("class,owner,component,asset,instances,extent_x_m,extent_y_m,extent_z_m,isolated\n");
+    for(TActorIterator<AActor> It(World);It;++It)
+    {
+        TInlineComponentArray<UPrimitiveComponent*> Components(*It);
+        for(UPrimitiveComponent* C:Components)
+        {
+            if(!C->CastShadow || !C->IsVisible() || C->bHiddenInGame)continue;
+            const UInstancedStaticMeshComponent* Group=Cast<UInstancedStaticMeshComponent>(C);
+            const UStaticMeshComponent* Surface=Cast<UStaticMeshComponent>(C);
+            const FString Name=Surface?GetNameSafe(Surface->GetStaticMesh()):C->GetClass()->GetName();
+            const FString Type=It->GetClass()->GetName();
+            const FVector Extent=C->Bounds.BoxExtent*.01;
+            const bool Isolate=!Filter.IsEmpty() && (Type.Contains(Filter) || C->GetName().Contains(Filter)
+                || Name.Contains(Filter) || (Filter==TEXT("Large") && Extent.GetMax()>1500.)
+                || (Filter==TEXT("Instances") && Group));
+            if(Isolate){C->SetCastShadow(false);IsolatedCasters.Add(C);}
+            Report+=FString::Printf(TEXT("%s,%s,%s,%s,%d,%.2f,%.2f,%.2f,%d\n"),*Type,*It->GetName(),
+                *C->GetName(),*Name,Group?Group->GetInstanceCount():1,Extent.X,Extent.Y,Extent.Z,int32(Isolate));
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Caster inspection: %d isolated for %s"),IsolatedCasters.Num(),*Filter);
+    Save(TEXT("casters.csv"),Report);
+}
+
+void FFieldworkCamera::Bind(AActor* Owner,bool bOnlyExhibits)
+{
+    if(!Owner)return;
+    if(!bOnlyExhibits)
+    {
+        TInlineComponentArray<USurveySuit*> People(Owner);
+        for(auto* Part:People)
+        {
+            auto* Mesh=Cast<USkeletalMesh>(Part->GetSkinnedAsset());
+            if(!Mesh)continue;
+            const auto& Materials=Mesh->GetMaterials();
+            for(int32 I=0;I<Part->GetNumMaterials() && Materials.IsValidIndex(I);++I)
+            {
+                UMaterialInterface* M=Part->GetMaterial(I);
+                TArray<UTexture*> Textures;
+                if(M)M->GetUsedTextures(Textures);
+                TArray<FString> Maps;
+                for(UTexture* T:Textures) if(IsValid(T))Maps.AddUnique(T->GetName());
+                Maps.Sort();
+                Bindings+=FString::Printf(TEXT("%s,%s,%d,%d,%s,%d,%s,%s,%s,%s\n"),*Owner->GetName(),*Part->GetName(),
+                    int32(Part->IsVisible() && !Part->bHiddenInGame),int32(Part->GetCollisionEnabled()),*Mesh->GetPathName(),I,
+                    *Materials[I].MaterialSlotName.ToString(),*GetPathNameSafe(Materials[I].MaterialInterface.Get()),
+                    *GetPathNameSafe(M),*FString::Join(Maps,TEXT("|")));
+            }
+        }
+    }
     TInlineComponentArray<UStaticMeshComponent*> Parts(Owner);
     for(auto* Part:Parts)
     {
+        if(bOnlyExhibits && !Exhibits.ContainsByPredicate([Part](const auto& Weak){return Weak.Get()==Part;}))continue;
         UStaticMesh* Mesh=Part->GetStaticMesh();
         if(!Mesh)continue;
         for(int32 I=0;I<Part->GetNumMaterials();++I)
@@ -244,6 +356,115 @@ bool FFieldworkCamera::Start()
     if(!Test.TestTrue(TEXT("Visible player ship uses the crew fuselage"),
        Hull && Hull->GetStaticMesh() && Hull->GetStaticMesh()->GetFName()==TEXT("CrewFuselage") && Hull->IsVisible() && !Hull->bHiddenInGame))return false;
     IFileManager::Get().MakeDirectory(*Dir,true);
+    ProbeCasters(Args);
+    FParse::Value(Args,TEXT("FieldDay="),ClockFraction);
+    FParse::Value(Args,TEXT("FieldKeyTurn="),KeyTurn);
+    FParse::Value(Args,TEXT("FieldKeyElevation="),KeyHeight);
+    bSiteReport=FParse::Param(Args,TEXT("StandInspection"));
+    bCheckDeck=FParse::Param(Args,TEXT("DeckInspection"));
+    bFrameCosts=bTime && FParse::Param(Args,TEXT("TimingDetail"));
+    if(bFrameCosts)FrameCosts=TEXT("view,sample,wall_ms,game_ms,game_idle_ms,render_ms,render_idle_ms,rhi_ms,gpu_ms,frame,triangles,draws\n");
+    FParse::Value(Args,TEXT("FieldEVOffset="),ExposureDelta);
+    FParse::Value(Args,TEXT("FieldSkyGain="),FillScale);
+    FParse::Value(Args,TEXT("FieldKeyGain="),DirectScale);
+    float Reach=0.f;
+    if(FParse::Value(Args,TEXT("FieldFloodReach="),Reach))
+    {
+        Flood=Cast<UPointLightComponent>(Ship->GetDefaultSubobjectByName(TEXT("InstrumentFlood")));
+        if(!Test.TestNotNull(TEXT("Instrument light available"),Flood))return false;
+        FloodRadius=Flood->AttenuationRadius;FloodColour=Flood->GetLightColor();
+        Flood->SetAttenuationRadius(Reach);
+        Flood->MarkRenderStateDirty();
+        if(FParse::Param(Args,TEXT("FieldFloodCool")))
+            Flood->SetLightColor(FLinearColor(1.f,.70f,.43f));
+        UE_LOG(LogTemp,Display,TEXT("Fieldwork flight deck flood radius %.1f cm colour %s"),
+            Reach,*Flood->GetLightColor().ToString());
+    }
+    if(FParse::Param(Args,TEXT("FieldSingleFlood")))
+        for(const TCHAR* Key:{TEXT("StarboardConsoleFlood"),TEXT("PortConsoleFlood")})
+            if(auto* Task=Cast<USpotLightComponent>(Ship->GetDefaultSubobjectByName(Key)))
+            {
+                PortControl.Add(Task,TPair<FLinearColor,float>(Task->GetLightColor(),Task->Intensity));
+                Task->SetIntensity(0.f);
+            }
+    float DeskGain=1.f;
+    if(FParse::Value(Args,TEXT("FieldDeskGain="),DeskGain))
+    {
+        int32 Count=0;
+        TInlineComponentArray<USpotLightComponent*> Lamps(P->Exchange.Get());
+        for(auto* Lamp:Lamps)
+        {
+            if(Lamp->GetRelativeLocation().Equals(FVector(0.,142.5,268.5),.01) ||
+               FMath::Abs(Lamp->GetRelativeLocation().Z-268.6)<.02)
+            {
+                PortControl.Add(Lamp,TPair<FLinearColor,float>(Lamp->GetLightColor(),Lamp->Intensity));
+                Lamp->SetIntensity(Lamp->Intensity*DeskGain);
+                ++Count;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Fieldwork pendant flux x %.3f on %d sources"),DeskGain,Count);
+    }
+    float Flux=-1.f;
+    const bool Warm=FParse::Param(Args,TEXT("FieldTerminalFilter"));
+    if(FParse::Value(Args,TEXT("FieldTerminalFlux="),Flux) || Warm)
+    {
+        TInlineComponentArray<USpotLightComponent*> Lamps(Port);
+        for(auto* Light:Lamps)if(FMath::IsNearlyEqual(Light->GetRelativeLocation().X,3020.,.01))
+        {
+            PortControl.Add(Light,TPair<FLinearColor,float>(Light->GetLightColor(),Light->Intensity));
+            if(Warm)Light->SetLightColor(FLinearColor(1.f,.424f,.127f));
+            if(Flux>=0.f)Light->SetIntensity(Flux);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Fieldwork apron terminal controls: %d filter %d flux %.2f"),PortControl.Num(),int(Warm),Flux);
+    }
+    float Radius=0.f;
+    if(FParse::Value(Args,TEXT("FieldFixtureRadius="),Radius))
+    {
+        TInlineComponentArray<ULocalLightComponent*> Lamps(P->StationActor.Get());
+        for(auto* Source:Lamps)if(Source->GetName().StartsWith(TEXT("GalleryDiffuser")) || Source->GetName().StartsWith(TEXT("GalleryDownlight")))
+        {
+            FixtureRadii.Add(Source,Source->AttenuationRadius);
+            Source->SetAttenuationRadius(Radius);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Fieldwork diffuser control: %d fixtures to %.1f cm"),FixtureRadii.Num(),Radius);
+    }
+    FString Omit;
+    FParse::Value(Args,TEXT("FieldShadowControl="),Omit);
+    if(!Omit.IsEmpty() || FParse::Param(Args,TEXT("FieldLightSurvey")))
+    {
+        FString Lumens=TEXT("class,owner,name,light,visibility,shadows,power,omitted\n");
+        for(TActorIterator<AActor> It(World);It;++It)
+        {
+            TInlineComponentArray<ULightComponent*> Lights(*It);
+            for(auto* Lamp:Lights)
+            {
+                const bool bLocal=!Lamp->IsA<UDirectionalLightComponent>();
+                const bool bOff=Lamp->CastShadows && ((Omit==TEXT("Bounce") && Lamp==Star->Planetshine) ||
+                    (Omit==TEXT("Sun") && Lamp==Star->Sunlight) || (Omit==TEXT("Local") && bLocal));
+                Lumens+=FString::Printf(TEXT("%s,%s,%s,%s,%d,%d,%.7f,%d\n"),
+                    *It->GetClass()->GetName(),*It->GetName(),*Lamp->GetName(),*Lamp->GetClass()->GetName(),
+                    int(Lamp->IsVisible()),int(Lamp->CastShadows),Lamp->Intensity,int(bOff));
+                if(bOff){Lamp->SetCastShadows(false);LightTest.Add(Lamp);}
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Shadow controls %s: %d"),*Omit,LightTest.Num());
+        Save(TEXT("lights.csv"),Lumens);
+    }
+    if(FParse::Param(Args,TEXT("FieldSurveyGrade")))
+    {
+        // Grid posts span the city, airport and paths to the eastern quarry.
+        // Store geocentric heights. A flat datum must not drain down the curve
+        // of the planet into the survey frame's distant corners.
+        TArray<float> Relief;
+        Relief.Reserve(1025*513);
+        for(int32 Y=0;Y<=512;++Y)for(int32 X=0;X<=1024;++X)
+        {
+            const FVector Radial(SurveyTerrain::MeanRadius,(X-128)*3200.,(Y-256)*3200.);
+            Relief.Add(float((SurveyTerrain::GroundRadius(Radial.GetSafeNormal())-SurveyTerrain::MeanRadius)*.01));
+        }
+        const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Relief.GetData()),Relief.Num()*sizeof(float));
+        Test.TestTrue(TEXT("Meridian 32 m height survey"),FFileHelper::SaveArrayToFile(Bytes,*(Dir/TEXT("grade.f32"))));
+    }
     Apron=Port->GetActorTransform();Parked=Ship->GetActorTransform();Home=P->GetActorTransform();
     WasHUD=PC->GetHUD() && PC->GetHUD()->bShowHUD;
     if(PC->GetHUD())PC->GetHUD()->bShowHUD=false;
@@ -264,7 +485,9 @@ bool FFieldworkCamera::Start()
     Bindings=TEXT("actor,component,visible,collision,mesh,slot,name,imported,effective,textures\n");
     Bind(Ship);Bind(Port);Bind(P->Exchange);Bind(P->StationActor);
     for(auto D:P->FieldDistricts)Bind(D);
-    Save(TEXT("bindings.csv"),Bindings);
+    Bind(P);Bind(P->Quarry);Bind(P->FlightOps);
+    for(TActorIterator<ASurveyGeology> Geology(World);Geology;++Geology)Bind(*Geology);
+    for(TActorIterator<AQuarryBasaltOutcrop> Face(World);Face;++Face)Bind(*Face);
     Data=TEXT("route,view,phase,frame,ms,vram_mib,budget_mib,streaming_mib,non_streaming_mib,wanted,draws,triangles\n");
     Views=TEXT("route,view,t,world_x_cm,world_y_cm,world_z_cm,pitch,yaw,roll,hfov,epoch_s,planet,sun_x,sun_y,sun_z,visible_sun,key,sky,bounce,ev_bias,white_k,bloom,pressure_pa,air_k,dust_depth,wind_x,wind_y,wind_z,ship_x_cm,ship_y_cm,ship_z_cm,gear,stair,hatch,main,lift,suit_lod,probe_mm\n");
     Trace=TEXT("view,t,texture,resident,total\n");
@@ -395,6 +618,40 @@ void FFieldworkCamera::Experiment(const FString& Pass)
 
 void FFieldworkCamera::Sample(double T)
 {
+    if(Active().Name==TEXT("08-rider") && Index==0 && FParse::Param(FCommandLine::Get(),TEXT("FitRiders")))
+    {
+        FString Fit=TEXT("seat_x,seat_y,bone,r00,r01,r02,x,r10,r11,r12,y,r20,r21,r22,z\n");
+        TInlineComponentArray<USurveySuit*> People(Port);
+        for(const auto* Rider:People)
+        {
+            auto* Seat=Rider->GetAttachParent();
+            if(!Seat || !Seat->GetAttachParent() || Seat->GetAttachParent()->GetFName()!=TEXT("ExpressCar"))continue;
+            const FVector Origin=Seat->GetRelativeLocation();
+            const FTransform InCar=Rider->GetComponentTransform().GetRelativeTransform(Port->CarFrame());
+            const auto& Bind=Rider->GetSkinnedAsset()->GetRefSkeleton();
+            const auto& Current=Rider->GetComponentSpaceTransforms();
+            TArray<FTransform> Rest;
+            for(int32 I=0;I<Bind.GetNum();++I)
+            {
+                const int32 Parent=Bind.GetParentIndex(I);
+                FTransform Chain=Bind.GetRefBonePose()[I];
+                if(Parent>=0)Chain*=Rest[Parent];
+                Rest.Add(Chain);
+                const FTransform Delta=Chain.Inverse()*Current[I]*InCar;
+                Fit+=FString::Printf(TEXT("%.3f,%.3f,%s"),Origin.X,Origin.Y,*Bind.GetBoneName(I).ToString());
+                const FVector X=Delta.TransformVector(FVector::XAxisVector),Y=Delta.TransformVector(FVector::YAxisVector),
+                    Z=Delta.TransformVector(FVector::ZAxisVector),Location=Delta.GetLocation();
+                for(int32 K=0;K<3;++K)Fit+=FString::Printf(TEXT(",%.8f,%.8f,%.8f,%.6f"),X[K],Y[K],Z[K],Location[K]);
+                Fit+=TEXT("\n");
+            }
+        }
+        FFileHelper::SaveStringToFile(Fit,*(Dir/TEXT("seated.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    }
+    if(bSiteReport && Active().Route==3)
+    {
+        SurveyApron();
+        bSiteReport=false;
+    }
     const FVector Eye=Camera->GetActorLocation(),Centre=Ship->GetActorLocation();
     const FRotator Rotation=Camera->GetActorRotation();
     const FVector Sun=-Star->Sunlight->GetForwardVector();
@@ -407,18 +664,34 @@ void FFieldworkCamera::Sample(double T)
         Star->Sunlight->Intensity,Sky->Intensity,Star->Planetshine->Intensity,S.AutoExposureBias,S.WhiteTemp,S.BloomIntensity,
         AirData.PressurePa,AirData.AirK,AirData.DustDepth,AirData.Wind.X,AirData.Wind.Y,AirData.Wind.Z,
         Centre.X,Centre.Y,Centre.Z,H.Gear,H.Stair,P->Crew.Hatch,H.Exhaust,H.LiftExhaust,P->Suit->GetPredictedLODLevel(),PressureTravel*1000.);
-    if(Index==0 || Index==(bTime?Timings:Active().Frames)/2 || Index==(bTime?Timings:Active().Frames)-1)
+    const int32 SampleCount=bTime?Timings:(Active().Frames|1);
+    if(Index==0 || Index==SampleCount/2 || Index==SampleCount-1)
+    {
+        Energy+=FString::Printf(TEXT("%s,%d,%.6f,%.8f,%.9f,%d,%d,%d\n"),*Active().Name,Index,
+            Star->DirectLux,Star->ReflectedLux,Star->Planetshine->Intensity,int(Star->Planetshine->IsVisible()),
+            int(Star->Planetshine->CastShadows),int(Star->Sunlight->CastShadows));
         for(auto Weak:InspectionMaps)if(auto* Tex=Weak.Get())
             Trace+=FString::Printf(TEXT("%s,%.5f,%s,%d,%d\n"),*Active().Name,T,*Tex->GetName(),Tex->GetNumResidentMips(),Tex->GetNumMips());
+    }
 }
 
 void FFieldworkCamera::End()
 {
     if(ShotHandle.IsValid())UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
     ResetExperiment();
+    Save(TEXT("lights-sampled.csv"),Energy);
     Save(TEXT("poses.csv"),Views);Save(TEXT("mips.csv"),Trace);
+    Save(TEXT("bindings.csv"),Bindings);
+    for(auto Weak:IsolatedCasters)if(auto* C=Weak.Get())C->SetCastShadow(true);
+    for(auto Pair:FixtureRadii)Pair.Key->SetAttenuationRadius(Pair.Value);
+    if(Flood){Flood->SetAttenuationRadius(FloodRadius);Flood->SetLightColor(FloodColour);Flood->MarkRenderStateDirty();}
+    for(auto Pair:PortControl){Pair.Key->SetLightColor(Pair.Value.Key);Pair.Key->SetIntensity(Pair.Value.Value);}
+    for(auto Weak:LightTest)if(auto* Lamp=Weak.Get())Lamp->SetCastShadows(true);
     if(bTime)Save(TEXT("frames.csv"),Data);
+    if(bFrameCosts)Save(TEXT("costs.csv"),FrameCosts);
+    if(bCheckDeck)Ship->SetPilotControls(.5,0.,0.,0.,.1);
     if(!bTime)Test.TestEqual(TEXT("One still per camera path"),StillCount,Marks.Num());
+    ResetFleet();
     for(auto Weak:Exhibits)if(auto* C=Weak.Get())C->DestroyComponent();
     if(Equipment)Equipment->Destroy();
     Switch(ESurveyBody::Meridian);
@@ -451,6 +724,14 @@ bool FFieldworkCamera::Update()
         FTextureMemoryStats Texture;
         RHIGetTextureMemoryStats(Texture);
         const int32 Ordinal=Frame-1-Preroll;
+        if(bFrameCosts)
+        {
+            auto Ms=[](uint32 Cycles){return FPlatformTime::ToMilliseconds(Cycles);};
+            FrameCosts+=FString::Printf(TEXT("%s,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%llu,%d,%d\n"),
+                *Active().Name,Ordinal,(Now-LastTime)*1000.,Ms(GGameThreadTime),Ms(GGameThreadWaitTime),
+                Ms(GRenderThreadTime),Ms(GRenderThreadWaitTime),Ms(GRHIThreadTime),Ms(RHIGetGPUFrameCycles()),
+                static_cast<unsigned long long>(GFrameCounter),GNumPrimitivesDrawnRHI[0],GNumDrawCallsRHI[0]);
+        }
         Data+=FString::Printf(TEXT("%d,%s,%s,%d,%.4f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d\n"),
             Active().Route,*Active().Name,Ordinal<0?TEXT("cut"):TEXT("move"),Ordinal,(Now-LastTime)*1000.,
             Memory.UsedLocal/1048576.,Memory.BudgetLocal/1048576.,Texture.StreamingMemorySize/1048576.,Texture.NonStreamingMemorySize/1048576.,
@@ -481,8 +762,9 @@ bool FFieldworkCamera::Update()
         Ship->SetChaseView(false);
         P->Crew.Hatch=0.;Ship->SetHatch(0.);
         Ship->Hardware.SetPower(0.,0.);Ship->Hardware.Restore(1.,1.,true,false);
-        Epoch=0.;PressureTravel=0.;
-        StageFleet(Active().Route==7);
+        Epoch=ClockFraction*SurveyEphemeris::Body(ESurveyBody::Meridian).PeriodS;PressureTravel=0.;
+        ResetFleet();
+        StageFleet(Active().Route==7 && !Active().Name.StartsWith(TEXT("07-live-")));
     }
     Scene->Seconds=Epoch;
     Index=FMath::Max(0,Frame-Preroll);
@@ -492,11 +774,29 @@ bool FFieldworkCamera::Update()
     Active().Pose(T);
     const FVector Eye=Camera->GetActorLocation();
     Star->IlluminateAt(Eye);
+    // Diagnostic azimuth/elevation only. The normal review and its sky are
+    // driven by the ephemeris. The recorded vector always describes the key.
+    if((KeyTurn!=0. || KeyHeight>-89.) && P->BodyFrame==ESurveyBody::Meridian && Active().Route<=10)
+    {
+        const FVector Up=Apron.GetUnitAxis(EAxis::Z);
+        FVector Sun=FQuat(Up,FMath::DegreesToRadians(KeyTurn)).RotateVector(-Star->Sunlight->GetForwardVector());
+        if(KeyHeight>-89.)
+        {
+            const double Angle=FMath::DegreesToRadians(KeyHeight);
+            Sun=FVector::VectorPlaneProject(Sun,Up).GetSafeNormal()*FMath::Cos(Angle)+Up*FMath::Sin(Angle);
+        }
+        Star->Sunlight->SetWorldRotation((-Sun).Rotation());
+    }
     if(!P->bFlying)P->Camera->SetWorldLocationAndRotation(Eye,Camera->GetActorQuat());
     if(!Frame){P->NextWeatherDisplay=0.;P->TickWeather(0.);}
     P->UpdateDustView();P->UpdateSurveyLamp();
     Lens->PostProcessSettings=P->Camera->PostProcessSettings;
+    if(FillScale!=1.f)Sky->SetIntensity(Sky->Intensity*FillScale);
+    if(DirectScale!=1.f)Star->Sunlight->SetIntensity(Star->Sunlight->Intensity*DirectScale);
+    if(ExposureDelta!=0.f)Lens->PostProcessSettings.AutoExposureBias+=ExposureDelta;
     if(bPass)Experiment(Active().Pass);
+    if(FParse::Param(FCommandLine::Get(),TEXT("MassingStudy")))
+        View->EngineShowFlags.SetLightingOnlyOverride(true);
     if(!Frame)
     {
         Sky->SetWorldLocation(Eye+SurveySystem::LocalCm(P->BodyFrame,Eye,World).GetSafeNormal()*420.);
@@ -541,8 +841,232 @@ void FFieldworkCamera::StageFleet(bool ActiveNow)
         }
         Part(TEXT("Wisp"),TEXT("Hull"),Wisp);
         Part(TEXT("Bale"),TEXT("Hull"),Bale);
+        Bind(Port,true);
     }
     for(auto Weak:Exhibits)if(auto* C=Weak.Get())C->SetVisibility(ActiveNow);
+}
+
+void FFieldworkCamera::ReadFleet(APortFlightOperations& Line)
+{
+    // Read the relative frame of each actual component after Animate. For
+    // deployed gear record the distance to the port surface in the tangent
+    // frame here, then test the tread vertices against the pad in Blender.
+    const double Ground=Apron.InverseTransformPosition(Port->PadPosition(0)).Z;
+    FString Log=TEXT("step,part,x_cm,y_cm,z_cm,qx,qy,qz,qw,visible,rig_floor_cm,bounds_foot_cm\n");
+    const FTransform Rig=Line.PlayerRig->GetComponentTransform();
+    const double RigFloor=Apron.InverseTransformPosition(Rig.GetLocation()).Z-Ground;
+    for(int32 Step=0;Step<=200;++Step)
+    {
+        const double T=Step/200.;
+        Line.Gear=1.-T;
+        Line.Canopy=T;
+        Line.WaveAge=T;
+        FPortFlightLog Pose;
+        Pose.Bank=42.*FMath::Sin(T*UE_DOUBLE_PI);
+        Pose.bGearDown=T<.5;
+        Line.Animate(0.,&Pose);
+        for(auto& Entry:Line.MovingParts)
+        {
+            auto* Part=Entry.Value.Mesh;
+            if(!Part || !Part->GetStaticMesh())continue;
+            const auto X=Part->GetRelativeTransform();
+            const auto V=X.GetLocation();
+            const auto Q=X.GetRotation();
+            const FTransform Local=Part->GetComponentTransform().GetRelativeTransform(Apron);
+            const double Foot=Part->GetStaticMesh()->GetBoundingBox().TransformBy(Local).Min.Z-Ground;
+            Log+=FString::Printf(TEXT("%d,%s,%.6f,%.6f,%.6f,%.10f,%.10f,%.10f,%.10f,%d,%.6f,%.6f\n"),
+                Step,*Entry.Key.ToString(),V.X,V.Y,V.Z,Q.X,Q.Y,Q.Z,Q.W,int32(Part->IsVisible()),RigFloor,Foot);
+        }
+    }
+    Save(TEXT("fleet.csv"),Log);
+}
+void FFieldworkCamera::ResetFleet()
+{
+    if(bHaveFleetPose && P->FlightOps)
+    {
+        auto* Line=P->FlightOps.Get();
+        Line->PlayerRig->SetRelativeTransform(FleetPose);
+        Line->Gear=FleetGear;
+        Line->Canopy=FleetCanopy;
+        Line->WaveAge=FleetAge;
+        Line->Animate(0.,nullptr);
+    }
+}
+
+void FFieldworkCamera::FleetViews()
+{
+    // The three overview marks keep their original positions. For wheel
+    // contact and boarding use the rig the player can approach on the stand.
+    auto RigView=[this](const TCHAR* Name,FVector Eye,FVector EndEye,FVector Target,double Fov,int32 Move=0)
+    {
+        Add(7,Name,[=,this](double T)
+        {
+            auto* Line=P->FlightOps.Get();
+            if(!Line || Line->IsHidden() || Line->CurrentRig!=0)
+            {
+                Test.AddError(TEXT("Meridian live flight line missing"));return;
+            }
+            if(!bHaveFleetPose)
+            {
+                bHaveFleetPose=true;
+                FleetPose=Line->PlayerRig->GetRelativeTransform();
+                FleetGear=Line->Gear;FleetCanopy=Line->Canopy;FleetAge=Line->WaveAge;
+                Test.TestEqual(TEXT("Tern articulated pieces"),Line->MovingParts.Num(),10);
+                const FVector RigCm=Apron.InverseTransformPosition(Line->PlayerRig->GetComponentLocation());
+                UE_LOG(LogTemp,Display,TEXT("Fieldwork flight datum %s cm, stand %.4f cm"),
+                    *RigCm.ToString(),Apron.InverseTransformPosition(Port->PadPosition(0)).Z);
+                ReadFleet(*Line);
+            }
+            Line->PlayerRig->SetRelativeTransform(FleetPose);
+            FPortFlightLog State;
+            const double Phase=.5-.5*FMath::Cos(T*UE_DOUBLE_PI);
+            if(Move==2 || Move==3)
+                Line->PlayerRig->AddLocalOffset(FVector(0.,0.,740.));
+            Line->Canopy=Move==1?Phase:Move?0.:1.;
+            Line->Gear=Move==2?1.-Phase:Move==3?0.:1.;
+            Line->WaveAge=Move==4?T:10.;
+            State.Bank=Move==3?42.*FMath::Sin(T*UE_DOUBLE_PI):0.;
+            State.bGearDown=Line->Gear>.5;
+            Line->Animate(0.,&State);
+            const FTransform Source=Line->PlayerRig->GetComponentTransform();
+            Look(Source,FMath::Lerp(Eye,EndEye,T),Target,Fov);
+        },Move==2?97:73);
+    };
+    RigView(TEXT("live-line"),{15.46,-13.67,-.101},{18.4,-3.46,.523},{.13,5.6,.38},76.);
+    RigView(TEXT("live-ground"),{6.51,-9.38,-1.335},{2.2,-10.21,-1.296},{.86,.0,-.868},76.);
+    RigView(TEXT("live-nose"),{6.455,-1.30,-1.213},{4.22,-1.36,-1.522},{5.143,0,-1.072},69.);
+    RigView(TEXT("live-rear"),{-3.87,-3.42,-1.42},{-1.756,-3.78,-1.29},{-2.18,-2.1,-1.158},70.);
+    RigView(TEXT("live-glass"),{4.776,-2.470,1.559},{.676,-3.378,1.225},{1.77,0.,.898},69.,1);
+    RigView(TEXT("live-hood"),{-1.914,2.919,1.731},{.935,3.149,1.354},{.76,.365,.873},58.,1);
+    RigView(TEXT("live-wheel"),{7.638,-4.47,-2.735},{-1.028,-5.253,-2.41},{3.52,0.,-.594},72.,2);
+    RigView(TEXT("live-landing"),{-6.68,-5.446,-2.749},{.38,-5.38,-2.321},{-2.16,-.98,-.451},72.,2);
+    RigView(TEXT("live-trailing"),{-6.236,-5.217,1.892},{-.867,-6.045,.72},{-2.57,-3.143,.2},59.,3);
+    RigView(TEXT("live-fold"),{1.48,-2.17,-1.484},{-2.34,-2.68,-1.337},{-.21,-.884,-.486},64.,4);
+    RigView(TEXT("live-livery"),{6.85,-2.18,1.282},{1.32,-4.343,2.752},{3.74,-.707,.461},66.);
+    RigView(TEXT("live-deck"),{1.44,-.053,.96},{1.44,.053,.96},{4.6,0.,.516},82.,5);
+    RigView(TEXT("live-stern"),{-8.941,.872,.91},{-7.777,4.432,1.561},{-4.868,.41,.503},76.);
+    auto Close=[this](const TCHAR* Name,FVector Body,FVector A,FVector B,FVector Focus,double Fov)
+    {
+        Add(7,Name,[=,this](double T){Look(Apron,Body+FMath::Lerp(A,B,T),Body+Focus,Fov);},73);
+    };
+    const FVector W(39.,8.,1.15),B(-32.,-35.,34.60);
+    Close(TEXT("parcel"),W,{4.52,-6.787,.441},{-3.347,-5.961,.65},{0.,-.48,.018},76.);
+    Close(TEXT("parcel-door"),W,{1.338,-3.344,.21},{-1.837,-3.444,.629},{-.146,-1.10,.123},70.);
+    Close(TEXT("parcel-keel"),W,{5.3,4.639,-.62},{1.427,6.214,-.818},{0.,.44,-.521},68.);
+    Close(TEXT("parcel-dorsal"),W,{-7.117,2.121,4.288},{-5.618,-1.064,5.323},{-.465,0.,.45},70.);
+    Close(TEXT("parcel-stern"),W,{-6.251,-2.711,1.092},{-7.446,1.023,.816},{-3.511,0.,-.038},70.);
+    Close(TEXT("freight"),B,{-12.852,14.87,7.971},{6.633,18.854,6.703},{-.596,0.,.409},75.);
+    Close(TEXT("freight-saddle"),B,{5.14,-6.89,.653},{-4.56,-7.025,.29},{.67,-1.755,.61},77.);
+    Close(TEXT("freight-rack"),B,{4.26,-3.776,4.139},{-2.951,-3.212,3.928},{-.53,-.897,1.09},77.);
+    Close(TEXT("freight-nose"),B,{12.502,5.927,1.427},{13.47,-4.271,1.698},{6.54,0.,.193},75.);
+    Close(TEXT("freight-return"),B,{-13.634,-10.326,-3.89},{-15.453,5.726,-3.826},{-5.28,.344,.054},72.);
+}
+
+void FFieldworkCamera::DeckViews()
+{
+    auto ViewPart=[this](int32 Route,const TCHAR* Name,FVector A,FVector B,FVector Focus,double Fov)
+    {
+        Add(Route,Name,[=,this](double T){Look(Parked,FMath::Lerp(A,B,T),Focus,Fov);},49);
+    };
+    ViewPart(4,TEXT("windscreen"),{8.16,-2.34,2.68},{7.67,2.41,2.56},{4.81,0.,1.56},61.);
+    ViewPart(4,TEXT("forecap"),{9.38,2.14,.33},{8.18,3.04,.53},{5.94,.38,.21},58.);
+    ViewPart(4,TEXT("cheek"),{5.7,-3.17,2.1},{4.28,-3.4,1.47},{4.33,-.12,1.352},61.);
+    ViewPart(4,TEXT("portspar"),{1.4,-14.4,-.17},{-3.2,-14.6,.97},{-2.86,-9.61,.63},64.);
+    ViewPart(4,TEXT("starspar"),{1.4,14.4,-.17},{-3.2,14.6,.97},{-2.86,9.61,.63},64.);
+    ViewPart(4,TEXT("cellport"),{1.74,-7.609,.192},{-1.63,-9.106,-.633},{-.804,-7.283,1.226},60.);
+    ViewPart(4,TEXT("cellstar"),{-1.63,9.106,-.633},{1.74,7.609,.192},{-.804,7.283,1.226},60.);
+    ViewPart(4,TEXT("service"),{3.732,2.182,3.971},{.133,2.771,3.944},{2.234,.48,1.652},59.);
+    ViewPart(4,TEXT("serviceport"),{1.324,-2.698,3.418},{3.44,-3.466,3.611},{2.293,-.48,1.722},66.);
+    ViewPart(4,TEXT("beam"),{12.17,-2.43,.21},{12.17,2.43,.17},{-1.,0.,.54},93.);
+    ViewPart(4,TEXT("packing"),{.73,-.159,.99},{1.09,.17,.71},{.90,1.21,.808},78.);
+    ViewPart(4,TEXT("strike"),{1.45,1.96,1.216},{1.97,1.9,.263},{1.235,1.243,.75},61.);
+    Add(4,TEXT("dog"),[this](double T)
+    {
+        P->Crew.Hatch=T;Ship->SetHatch(T);
+        Look(Parked,{2.33,.23,.76},{.80,1.40,.69},74.);
+    },73);
+    Add(4,TEXT("rise"),[this](double T)
+    {
+        P->Crew.Hatch=T;Ship->SetHatch(T);
+        Look(Parked,{.84,3.08,1.758},{.78,1.48,.748},69.);
+    },73);
+    for(int32 I=0;I<2;++I)
+        Add(5,I?TEXT("nosepad"):TEXT("aftpad"),[this,I](double T)
+        {
+            const double G=I?T:1.-T;
+            if(!Ship->Hardware.PilotAboard())Ship->SetPilotAboard(true);
+            Ship->Hardware.Restore(G,0.,G>.5,false);
+            Look(Parked,I?FVector(4.34,4.09,-1.52):FVector(-7.28,-3.98,-1.26),
+                I?FVector(1.38,1.03,-1.17):FVector(-5.125,-1.056,-1.17),66.);
+        },97);
+    Add(5,TEXT("keel"),[this](double T)
+    {
+        const double G=.5+.5*FMath::Cos(2.*PI*T);
+        if(!Ship->Hardware.PilotAboard())Ship->SetPilotAboard(true);
+        Ship->Hardware.Restore(G,0.,G>.5,false);
+        Look(Parked,{4.92,-.17,-1.95},{-.94,.06,-.819},72.);
+    },145);
+    Add(5,TEXT("fold"),[this](double T)
+    {
+        Ship->Hardware.Restore(1.,1.-T,true,false);
+        Look(Parked,{3.165,4.22,-.823},{.842,2.18,-.791},79.);
+    },97);
+    Add(5,TEXT("handrail"),[this](double T)
+    {
+        Ship->Hardware.Restore(1.,T,true,false);
+        Look(Parked,{-.98,3.882,1.502},{.817,2.521,-.726},78.);
+    },97);
+    Add(5,TEXT("railside"),[this](double T)
+    {
+        Ship->Hardware.Restore(1.,T,true,false);
+        Look(Parked,{-.98,3.882,.978},{.817,2.521,-.726},78.);
+    },97);
+    ViewPart(5,TEXT("bells"),{-11.74,1.4,.369},{-11.74,-1.56,.645},{-7.93,0.,.348},57.);
+    ViewPart(5,TEXT("rack"),{-7.61,3.48,1.746},{-8.0,2.78,2.31},{-6.17,.886,.92},54.);
+    ViewPart(6,TEXT("aisle"),{.754,.66,1.32},{2.63,.32,1.31},{4.741,0.,.848},90.);
+    ViewPart(6,TEXT("bagrow"),{.711,.94,.824},{.74,.249,1.32},{.667,-.932,.717},86.);
+    ViewPart(6,TEXT("clasp"),{.09,.25,.89},{.12,-.12,1.289},{-.1,-.82,1.085},61.);
+    ViewPart(6,TEXT("backs"),{2.33,.691,.977},{3.13,.46,1.226},{3.813,.01,.94},68.);
+    ViewPart(6,TEXT("cushion"),{4.338,.87,1.254},{4.605,.81,1.061},{4.02,0.,.87},71.);
+    ViewPart(6,TEXT("lower"),{.256,.784,.49},{.853,.53,.661},{1.828,-.113,-.243},81.);
+    ViewPart(6,TEXT("lockers"),{.531,.598,.13},{.241,-.042,.36},{.884,-.902,.188},69.);
+    ViewPart(6,TEXT("headliner"),{1.112,.556,.45},{.723,-.204,.33},{.267,.05,1.654},82.);
+    ViewPart(6,TEXT("dials"),{4.038,.248,1.203},{4.054,-.279,1.211},{4.836,.043,1.048},68.);
+    ViewPart(6,TEXT("footway"),{4.027,.756,1.096},{4.127,.708,.745},{4.79,.27,.443},71.);
+    auto Control=[this](const TCHAR* Name,FVector Eye,FVector Target,double Fov,bool Occupied=true)
+    {
+        Add(6,Name,[=,this](double T)
+        {
+            const double Push=-FMath::Cos(2.*PI*T);
+            const double Roll=FMath::Sin(2.*PI*T);
+            Ship->Hardware.LiftExhaust=.5-.5*Push;
+            Ship->SetPilotControls(.5+.5*Push,Push,Roll,Push,.1);
+            Ship->Hardware.LiftExhaust=0.;
+            Look(Parked,Eye,Target,Fov);
+            if(!Occupied)return;
+            P->SetActorHiddenInGame(false);
+            FCrewPose Pose;
+            Pose.Seat=Pose.Reach=Pose.FootWeight=1.;
+            Pose.Dt=1./24.;Pose.MovingFrame=true;
+            Pose.Feet=Parked.TransformPosition(FVector(398.,0.,-1.));
+            Pose.Facing=Parked.GetRotation();
+            for(int32 I=0;I<2;++I)
+            {
+                Pose.HandTargets[I]=Ship->PilotContact(I);
+                Pose.GripFrames[I]=Ship->PilotGripFrame(I);
+                Pose.FeetTargets[I]=Ship->PilotContact(I+2);
+                Pose.PedalNormals[I]=Ship->PilotPedalNormal(I);
+            }
+            P->Suit->Pose(Pose);
+        },97);
+    };
+    Control(TEXT("sideconsole"),{4.126,-.194,1.247},{4.494,-.507,.941},74.,false);
+    Control(TEXT("flyer"),{3.741,.819,1.336},{4.365,.02,.958},83.);
+    Control(TEXT("knuckles"),{4.308,.456,1.237},{4.452,-.061,1.057},71.);
+    Control(TEXT("quadrant"),{4.408,-.074,1.249},{4.509,-.475,.97},71.);
+    Control(TEXT("boots"),{4.569,.505,.738},{4.873,.032,.484},95.);
+    Control(TEXT("toes"),{4.628,-.041,.718},{4.916,-.254,.528},80.);
+    Control(TEXT("visor"),{5.464,2.258,1.61},{4.045,0.,1.234},52.);
 }
 
 void FFieldworkCamera::Plan()
@@ -596,18 +1120,84 @@ void FFieldworkCamera::Plan()
     Add(2,TEXT("plan"),[this](double T){Look(Apron,{13900.,-2550.+500.*T,8680.},{14500.,0.,50.},85.);});
     Add(2,TEXT("west"),[this](double T){Look(Apron,{15700.-2900.*T,1400.,1240.-440.*T},{9150.,-550.,70.},80.);},73);
     Add(2,TEXT("roof"),[this](double T){Look(Apron,{13600.+1100.*T,-820.,595.},{15100.,450.,105.},76.);});
+    if(FParse::Param(FCommandLine::Get(),TEXT("DistrictInspection")))
+    {
+        Add(2,TEXT("inbound"),[this](double T){Look(Apron,{9550.+3530.*T,1400.,780.},{15700.,1300.,120.},80.);},97);
+        Add(2,TEXT("southeast"),[this](double T){Look(Apron,{19500.-2400.*T,4400.-800.*T,3340.-520.*T},{15000.,0.,40.},78.);},73);
+        Add(2,TEXT("platform"),[this](double T){Look(Apron,{14460.+330.*T,44.,1.71},{15000.,78.,47.},76.,true);});
+        Add(2,TEXT("back"),[this](double T){Look(Apron,{14610.-330.*T,44.,1.71},{13500.,34.,24.},76.,true);});
+        Add(2,TEXT("edge"),[this](double T){Look(Apron,{9600.+1200.*T,525.,184.},{11100.,1080.,12.},74.,true);},73);
+        Add(2,TEXT("wayleave"),[this](double T){Look(Apron,{1900.+1850.*T,165.,136.},{5500.,-620.,45.},76.,true);});
+        Add(2,TEXT("fan"),[this](double T){Look(Apron,{12300.-1100.*T,-3900.,580.},{4680.,0.,125.},78.,true);});
+        Add(2,TEXT("strata"),[this](double T){Look(Apron,{4015.+44.*T,-442.,1.67},{4041.,-435.,.42},69.,true);},73);
+        Add(2,TEXT("windrow"),[this](double T){Look(Apron,{20731.+9.*T,899.-4.*T,1.8},{20744.35,901.46,.37},68.,true);});
+        Add(2,TEXT("loose"),[this](double T){Look(Apron,{4386.+7.*T,-108.4,1.39},{4389.78,-105.7,.05},75.,true);});
+        Add(2,TEXT("returning"),[this](double T){Look(Apron,{9524.+39.*T,3.,20.},{9543.,42.,.22},76.,true);});
+        Add(2,TEXT("cut"),[this](double T){Look(Apron,{19000.+1360.*T,2440.,271.},{21100.,1300.,10.},75.,true);});
+        Add(2,TEXT("lift"),[this](double T){Look(Apron,{20162.+125.*T,158.,62.},{20521.,573.,15.},68.,true);});
+        Add(2,TEXT("dock"),[this](double T){Look(Apron,{10711.-91.*T,375.,3.1},{10668.,266.,6.},70.,true);});
+        Add(2,TEXT("shops"),[this](double T){Look(Apron,{14827.+36.*T,91.,1.72},{14831.+32.*T,111.,3.6},75.,true);},97);
+        Add(2,TEXT("machine"),[this](double T){Look(Apron,{14851.-8.*T,101.,1.62},{14848.,107.1,1.95},70.,true);});
+        Add(2,TEXT("loading"),[this](double T){Look(Apron,{14872.-40.*T,127.,1.71},{14855.-23.*T,111.,4.2},73.,true);},73);
+        Add(2,TEXT("canopy"),[this](double T){Look(Apron,{14558.+30.*T,40.,1.65},{14612.,38.,3.42},73.,true);},73);
+        Add(2,TEXT("cabinet"),[this](double T){Look(Apron,{14589.+6.*T,33.,1.54},{14591.75,37.2,1.25},68.,true);});
+        Add(2,TEXT("arcade"),[this](double T){Look(Apron,{14985.-70.*T,92.,1.72},{14870.,126.,7.},70.,true);});
+    }
     Add(3,TEXT("eye"),Stand);
     Add(3,TEXT("stand"),[this](double T){Look(Apron,{89.,-86.+61.*T,99.},{-6.,0.,.3},83.);});
     Add(3,TEXT("cart"),[this](double T){Look(Apron,{-15.+7.*T,15.,2.04},{-8.,22.,1.75},75.);});
     Add(3,TEXT("handoff"),[this](double T){Look(Apron,{18.4-2.*T,-12.,1.79},{14.,-9.,1.01},68.);});
     Add(3,TEXT("return"),[this](double T){Look(Apron,{-47.,-22.+18.*T,2.03},{7.75,1.,2.6},65.);});
     Add(3,TEXT("round"),[this](double T){
-        // Follow the pedestrian space between the port courier's wing and the sample trolley.
         const double A=2.*PI*T-.76;
-        const double Aisle=FMath::SmoothStep(.40,.96,-FMath::Sin(A));
+        // Keep the original circular survey for paired runs. The supplementary
+        // aisle pass follows the path between the courier and trolley.
+        const double Aisle=FParse::Param(FCommandLine::Get(),TEXT("PedestrianInspection"))?
+            FMath::SmoothStep(.40,.96,-FMath::Sin(A)):0.;
         Look(Parked,{17.6*FMath::Cos(A),(17.6-6.6*Aisle)*FMath::Sin(A),-.45},{.4,0.,.05},85.+14.*Aisle);
     },145);
     Add(3,TEXT("service"),[this](double T){Look(Apron,{-25.-13.*T,-15.-7.*T,2.06},{-65.,-42.,5.2},75.);});
+    if(FParse::Param(FCommandLine::Get(),TEXT("StandInspection")))
+    {
+        auto Inspection=[&](const TCHAR* Key,FVector A,FVector B,FVector Aim,double Fov=69.)
+        {
+            Add(3,Key,[=,this](double T){Look(Apron,FMath::Lerp(A,B,T),Aim,Fov);},49);
+        };
+        Inspection(TEXT("plot"),{-1.,-4.,143.},{-1.,4.,143.},{-1.,0.,0.},104.);
+        Inspection(TEXT("wheel"),{13.14,-11.,.59},{14.39,-10.49,.65},{13.31,-9.33,.49},54.);
+        Inspection(TEXT("jack"),{-13.2,20.4,.59},{-10.3,20.,.8},{-10.5,21.,.56},68.);
+        Inspection(TEXT("tread"),{12.8,-9.8,2.01},{18.,-11.,2.2},{20.1,-5.92,.53},75.);
+        Inspection(TEXT("lens"),{21.55,-4.91,.58},{20.52,-6.14,.49},{20.,-4.2,.61},72.);
+        Inspection(TEXT("hinge"),{6.68,6.3,.64},{10.46,5.5,.63},{8.625,4.13,.6});
+        Inspection(TEXT("sole"),{1.85,4.07,.82},{3.4,2.84,.6},{1.62,1.63,.44},64.);
+        Inspection(TEXT("shoe"),{8.81,-4.33,.52},{12.31,-3.47,.55},{10.28,-1.51,.62});
+        Inspection(TEXT("loader"),{-17.,16.,2.07},{-5.,14.,1.96},{-7.93,21.91,1.94},72.);
+        Inspection(TEXT("dockwalk"),{27.,-9.,2.01},{27.,-30.,2.16},{30.4,-60.,3.65});
+        Inspection(TEXT("threshold"),{20.,-62.,2.},{24.,-60.,1.96},{31.,-62.,2.15});
+        Inspection(TEXT("sump"),{-39.,-11.,1.79},{-33.,-11.,1.8},{-42.,-5.,.23});
+        Inspection(TEXT("lip"),{-25.4,3.11,1.08},{-27.,-6.,1.14},{-29.,-8.,.25});
+        Inspection(TEXT("apronwest"),{-80.,-52.,12.},{-46.,-26.,8.},{-13.,12.,2.});
+        Inspection(TEXT("routes"),{-78.,-91.,116.},{-147.,-194.,147.},{-128.,-234.,1.},79.);
+        Inspection(TEXT("shop"),{-156.,-286.,5.},{-128.,-297.,4.},{-118.,-349.,8.7},83.);
+        Inspection(TEXT("rails"),{-163.,-311.,3.96},{-159.,-316.,3.96},{-166.,-319.,5.45},77.);
+        Inspection(TEXT("bench"),{-92.,-329.,3.92},{-84.,-329.,3.93},{-85.,-336.,2.97});
+        Inspection(TEXT("frombay"),{-126.,-344.,5.5},{-81.,-337.,6.},{-111.,-237.,9.8},78.);
+        Inspection(TEXT("tower"),{-20.,34.,29.},{-87.,44.,56.},{-65.,78.,67.},62.);
+        Inspection(TEXT("stairsback"),{14.,10.,1.93},{6.,8.,2.04},{8.61,2.61,1.7});
+        Inspection(TEXT("fromrail"),{65.,11.,2.},{41.,6.,2.},{14.,0.,1.87});
+        Inspection(TEXT("sort"),{-19.4,18.8,2.2},{-13.47,18.24,2.11},{-15.58,21.56,1.55},79.);
+        Inspection(TEXT("clamp"),{-18.4,20.79,1.91},{-16.93,20.37,1.89},{-15.87,21.337,1.23},73.);
+        Inspection(TEXT("roll"),{-13.6,20.4,3.38},{-10.32,20.12,3.27},{-11.842,21.98,2.51},79.);
+        Inspection(TEXT("porter"),{-14.,12.8,2.02},{-24.,12.9,1.94},{-19.,16.37,1.26},76.);
+        Inspection(TEXT("connect"),{-25.,-9.,1.97},{-26.,-4.4,1.94},{-29.37,-7.37,1.44},73.);
+        Inspection(TEXT("interceptor"),{-39.22,-7.,.94},{-41.318,-4.,1.29},{-41.366,-6.,.21},74.);
+        Inspection(TEXT("apronbend"),{14.,-213.,5.39},{6.,-262.,3.8},{6.,-313.,1.24},68.);
+        Inspection(TEXT("truck"),{8.1,-303.,2.53},{-6.,-309.,2.48},{-85.,-311.,1.947},82.);
+        Inspection(TEXT("wharf"),{-71.,-307.,2.29},{-92.,-307.,2.26},{-85.,-313.99,2.3},73.);
+        Inspection(TEXT("lowerroad"),{-105.,-310.,2.51},{-91.,-309.,2.61},{4.,-309.,2.2},69.);
+        Inspection(TEXT("serviceplan"),{11.,-202.,282.},{11.,-208.,282.},{9.,-205.,0.},82.);
+        Inspection(TEXT("vestibule"),{27.1,-57.,1.87},{27.43,-63.,1.86},{30.41,-62.,1.67},84.);
+    }
     Add(4,TEXT("latch"),[this](double T){
         P->Crew.Hatch=1.-FMath::Abs(2.*T-1.);Ship->SetHatch(P->Crew.Hatch);
         Look(Parked,{3.54,4.08,-.27},{.91,1.45,.24},66.);
@@ -635,12 +1225,14 @@ void FFieldworkCamera::Plan()
         Look(Parked,{4.09,-.37+.21*T,1.21},{4.46,0.,.98},57.);
     });
     Add(6,TEXT("pedals"),[this](double T){Look(Parked,{3.97,-.17+.3*T,1.09},{4.66,0.,.38},83.);});
+    if(bCheckDeck)DeckViews();
     const FVector Fleet[]={{-18.,-9.,2.11},{39.,8.,1.15},{-32.,-35.,34.60}};
     const TCHAR* Labels[]={TEXT("tern"),TEXT("wisp"),TEXT("bale")};
     for(int I=0;I<3;++I)Add(7,Labels[I],[this,Centre=Fleet[I]](double T)
     {
         Look(Apron,Centre+FVector(14.+3.*T,-18.+3.*T,7.8),Centre,65.);
     });
+    if(FParse::Param(FCommandLine::Get(),TEXT("FleetInspection")))FleetViews();
     auto Train=[this](double Fraction,bool CityBound){
         Port->RestoreService(CityBound,Fraction);
         Look(Port->CarFrame(),{2.60,0.,3.04},{3.79,4.,2.66},83.);
@@ -656,10 +1248,66 @@ void FFieldworkCamera::Plan()
     Add(8,TEXT("arrival"),[Train](double T){Train(.983+.016*T,true);});
     Add(8,TEXT("inbound"),[Train](double T){Train(.138+.022*T,false);});
     Add(8,TEXT("car"),[this](double T){Port->RestoreService(true,.853+.008*T);Look(Port->CarFrame(),{3.74-1.5*T,-.34,3.1},{-4.1,.32,2.58},81.);});
+    if(FParse::Param(FCommandLine::Get(),TEXT("ExpressInspection")))
+    {
+        auto Detail=[this](const TCHAR* Name,double Start,double End,bool City,FVector From,FVector To,FVector Target,double Fov)
+        {
+            Add(8,Name,[this,Start,End,City,From,To,Target,Fov](double T)
+            {
+                Port->RestoreService(City,FMath::Lerp(Start,End,T));
+                Look(Port->CarFrame(),FMath::Lerp(From,To,T),Target,Fov);
+            });
+        };
+        Detail(TEXT("open"),.994,1.,true,{.0,.22,2.81},{.0,.22,2.81},{0.,3.44,2.36},90.);
+        Detail(TEXT("shut"),0.,.006,true,{-1.02,4.29,3.04},{.57,4.86,2.79},{0.,1.82,2.67},68.);
+        Detail(TEXT("sill"),.003,.0,true,{1.74,2.61,1.97},{1.39,2.69,2.34},{0.,1.71,1.45},66.);
+        Detail(TEXT("treads"),1.,1.,false,{0.,6.71,1.43},{.23,4.91,2.08},{0.,2.13,2.11},72.);
+        Detail(TEXT("saloon"),.12,.126,true,{-6.72,.15,2.86},{-5.49,-.25,2.88},{1.07,.2,2.39},82.);
+        Detail(TEXT("boots"),.235,.241,false,{5.95,-.06,1.91},{4.97,.24,1.87},{4.79,-1.07,1.72},65.);
+        Detail(TEXT("rider"),.49,.496,true,{5.88,-.05,2.64},{5.34,.24,2.75},{4.73,-1.01,2.22},65.);
+        Detail(TEXT("return"),.62,.626,false,{-3.23,.12,2.91},{-3.76,-.12,2.77},{-4.46,1.05,2.37},65.);
+        Detail(TEXT("dispatch"),.161,.166,true,{2.3,-.38,2.949},{2.386,-.37,2.96},{5.88,-9.8,2.35},90.);
+        Detail(TEXT("cleaners"),.795,.803,false,{2.3,-.38,3.042},{2.386,-.39,3.047},{3.59,-9.646,2.49},90.);
+        Detail(TEXT("drainage"),.528,.539,false,{2.3,-.38,3.042},{2.386,-.39,3.047},{5.98,-9.68,2.402},90.);
+        Detail(TEXT("scarps"),.245,.254,true,{2.3,-.37,3.042},{2.37,-.388,3.034},{5.99,-9.618,2.029},90.);
+        Detail(TEXT("returnworks"),.46,.474,false,{2.3,-.38,3.047},{2.38,-.37,3.042},{6.41,-9.618,2.33},90.);
+        Detail(TEXT("nearside"),.526,.539,true,{2.3,-.38,3.047},{2.38,-.37,3.042},{6.41,-9.618,2.33},90.);
+        Detail(TEXT("canyon"),.453,.464,false,{3.1,.87,2.7},{3.089,.824,2.87},{5.45,7.26,2.07},80.);
+        Detail(TEXT("wedge"),.21,.218,true,{6.21,.53,3.01},{7.75,-.56,2.86},{8.97,.17,2.81},79.);
+        Detail(TEXT("nose"),.262,.268,false,{13.66,-5.4,3.29},{14.59,2.93,3.04},{8.63,.0,2.74},64.);
+        Detail(TEXT("truck"),.646,.652,false,{11.33,-5.62,1.07},{5.21,-4.59,.82},{6.86,-.72,.55},76.);
+        Detail(TEXT("bearing"),.651,.657,true,{-9.2,5.2,1.52},{-4.71,5.2,.79},{-6.89,.87,.53},77.);
+        Detail(TEXT("slope"),.608,.617,true,{-8.65,-4.85,.65},{-4.13,-4.75,.61},{-6.42,-1.314,.42},72.);
+        Detail(TEXT("bogie"),.384,.391,false,{-5.6,4.2,1.2},{-7.69,4.18,1.03},{-6.2,1.296,.48},65.);
+        Detail(TEXT("gauge"),.609,.614,true,{-9.4,-2.5,.17},{-8.11,-1.9,.33},{-6.22,-.73,.285},84.);
+        Detail(TEXT("cant"),.346,.355,false,{10.4,-4.94,1.26},{8.95,-5.78,.86},{6.54,-1.28,.35},71.);
+        Detail(TEXT("outer"),.358,.366,true,{-4.12,4.78,1.13},{-7.22,4.39,.68},{-5.98,1.21,.44},73.);
+        Detail(TEXT("profile"),.37,.376,true,{1.,-24.,2.63},{9.,-21.,4.4},{0.,0.,2.03},70.);
+        Detail(TEXT("bend"),.395,.409,false,{3.99,-45.,13.},{11.,-38.,16.},{-.1,0.,2.1},63.);
+    }
     Add(9,TEXT("entry"),[this](double T){Look(P->Exchange->GetActorTransform(),{.1,-9.4+5.4*T,1.7},{.34,2.37,1.39},79.);},73);
     Add(9,TEXT("desk"),Desk);
     Add(9,TEXT("side"),[this](double T){Look(P->Exchange->GetActorTransform(),{-3.7+1.2*T,-.4,1.6},{.54,1.81,1.21},69.);});
     Add(9,TEXT("dial"),[this](double T){Look(P->Exchange->GetActorTransform(),{1.96-.74*T,.23,1.65},{1.39,1.69,1.37},53.);});
+    if(FParse::Param(FCommandLine::Get(),TEXT("AssayInspection")))
+    {
+        const auto Room=P->Exchange->GetActorTransform();
+        auto Slice=[this,Room](const TCHAR* Name,FVector A,FVector B,FVector At,double Angle)
+        {
+            Add(9,Name,[this,Room,A,B,At,Angle](double T){Look(Room,FMath::Lerp(A,B,T),At,Angle);});
+        };
+        Slice(TEXT("guard"),{.37,3.94,1.66},{1.92,3.92,1.73},{.04,.16,1.38},87.);
+        Slice(TEXT("handover"),{-.89,.64,1.56},{.42,.64,1.61},{-.123,2.13,1.387},53.);
+        Slice(TEXT("contact"),{-.362,1.334,1.255},{.165,1.39,1.198},{-.113,2.083,1.14},55.);
+        Slice(TEXT("pan"),{-1.027,.912,1.56},{-1.636,1.29,1.421},{-.822,1.913,1.192},58.);
+        Slice(TEXT("wheel"),{1.91,1.12,1.62},{1.116,1.07,1.48},{1.39,1.69,1.37},47.);
+        Slice(TEXT("lock"),{-1.809,1.26,1.67},{-2.736,1.451,1.56},{-2.491,2.94,1.28},68.);
+        Slice(TEXT("cores"),{-4.27,1.41,1.69},{-6.02,.73,1.65},{-5.78,3.11,1.457},76.);
+        Slice(TEXT("vise"),{-4.078,1.966,1.495},{-5.14,1.827,1.64},{-4.47,2.88,1.137},63.);
+        Slice(TEXT("wet"),{3.027,1.123,1.716},{6.44,1.337,1.663},{5.46,3.331,1.445},78.);
+        Slice(TEXT("throw"),{1.35,-.53,1.677},{2.138,.76,1.625},{.031,1.861,1.447},71.);
+        Slice(TEXT("street"),{2.06,-7.52,1.744},{1.27,-6.31,1.81},{.284,1.053,2.708},86.);
+    }
     TActorIterator<AQuarryBasaltOutcrop> Rocks(World);
     if(Test.TestTrue(TEXT("Quarry installed"),bool(Rocks)))
     {
@@ -710,6 +1358,11 @@ void FFieldworkCamera::Plan()
             {
                 Equipment->SetActorHiddenInGame(false);
                 Equipment->SetApron(FrameAt,Body,0);
+                if(!EquipmentRecorded.Contains(Body))
+                {
+                    Bind(Equipment);
+                    EquipmentRecorded.Add(Body);
+                }
             }
             return FrameAt;
         }

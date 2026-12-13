@@ -1,0 +1,182 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "BraidedFan.fbx": {
+   "collision": [],
+   "max_m": [
+    27.294910430908203,
+    10.820982933044434,
+    4.124864101409912
+   ],
+   "min_m": [
+    -27.613079071044922,
+    -13.926279067993164,
+    -3.568244695663452
+   ],
+   "sha256": "0bd58da4d5a50f5e851863157aec8a6580e72f1eae84c050411f8eb122da4697",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BeddedLedge",
+      "BrokenSlab",
+      "Talus"
+     ],
+     "max_m": [
+      27.294910430908203,
+      10.820982933044434,
+      4.124864101409912
+     ],
+     "median_uv_tiles_per_metre": 0.95027,
+     "min_m": [
+      -27.613079071044922,
+      -13.926279067993164,
+      -3.568244695663452
+     ],
+     "name": "BraidedFan",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01076,
+     "triangles": 4648,
+     "triangles_by_material": {
+      "BeddedLedge": 1992,
+      "BrokenSlab": 976,
+      "Talus": 1680
+     },
+     "triangles_with_uv_area": 4648,
+     "unbevelled_88_to_92_degree_edges": 75,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BeddedLedge": 0.95553,
+      "BrokenSlab": 0.95185,
+      "Talus": 0.9417
+     },
+     "vertices": 2484,
+     "welded_manifold_edges": 6972
+    }
+   ]
+  },
+  "DarkParting.fbx": {
+   "collision": [],
+   "max_m": [
+    36.065853118896484,
+    14.853605270385742,
+    7.002935886383057
+   ],
+   "min_m": [
+    -36.075958251953125,
+    -17.747394561767578,
+    -6.717022895812988
+   ],
+   "sha256": "cbda238cb7719989817c6fc8754677d05ae9828e7aa72fd0df5f7ce26be626b5",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BrokenSlab",
+      "BasaltBlock",
+      "Talus"
+     ],
+     "max_m": [
+      36.065853118896484,
+      14.853605270385742,
+      7.002935886383057
+     ],
+     "median_uv_tiles_per_metre": 0.94566,
+     "min_m": [
+      -36.075958251953125,
+      -17.747394561767578,
+      -6.717022895812988
+     ],
+     "name": "DarkParting",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00953,
+     "triangles": 4968,
+     "triangles_by_material": {
+      "BasaltBlock": 968,
+      "BrokenSlab": 2320,
+      "Talus": 1680
+     },
+     "triangles_with_uv_area": 4968,
+     "unbevelled_88_to_92_degree_edges": 71,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BasaltBlock": 0.94589,
+      "BrokenSlab": 0.95079,
+      "Talus": 0.9329
+     },
+     "vertices": 2644,
+     "welded_manifold_edges": 7452
+    }
+   ]
+  },
+  "OldDivide.fbx": {
+   "collision": [],
+   "max_m": [
+    51.569644927978516,
+    19.665603637695312,
+    12.395627975463867
+   ],
+   "min_m": [
+    -52.29987716674805,
+    -28.292152404785156,
+    -10.362628936767578
+   ],
+   "sha256": "d070e2e2ee4bd394c2186f0b9d53016f86728db72788c16789fd951c68ee0a37",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BeddedLedge",
+      "BasaltBlock",
+      "Talus"
+     ],
+     "max_m": [
+      51.569644927978516,
+      19.665603637695312,
+      12.395627975463867
+     ],
+     "median_uv_tiles_per_metre": 0.94039,
+     "min_m": [
+      -52.29987716674805,
+      -28.292152404785156,
+      -10.362628936767578
+     ],
+     "name": "OldDivide",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00863,
+     "triangles": 5176,
+     "triangles_by_material": {
+      "BasaltBlock": 968,
+      "BeddedLedge": 2528,
+      "Talus": 1680
+     },
+     "triangles_with_uv_area": 5176,
+     "unbevelled_88_to_92_degree_edges": 67,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BasaltBlock": 0.95295,
+      "BeddedLedge": 0.93728,
+      "Talus": 0.93706
+     },
+     "vertices": 2748,
+     "welded_manifold_edges": 7764
+    }
+   ]
+  }
+ }
+}

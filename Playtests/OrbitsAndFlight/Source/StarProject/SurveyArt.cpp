@@ -35,7 +35,7 @@ UStaticMeshComponent* SurveyArt::PlaceSiteDetail(AActor& Owner,const TCHAR* Mesh
     return Part;
 }
 
-void SurveyArt::PlaceFieldEquipment(AActor& Owner,const TCHAR* Mesh,FVector LocationCm,float Yaw)
+void SurveyArt::PlaceFieldEquipment(AActor& Owner,const TCHAR* Mesh,FVector LocationCm,float Yaw,TOptional<double> SupportCm)
 {
     if(auto* Part=Attach(Owner,TEXT("SettlementArt"),Mesh,LocationCm,FVector::OneVector,Yaw))
     {
@@ -43,6 +43,22 @@ void SurveyArt::PlaceFieldEquipment(AActor& Owner,const TCHAR* Mesh,FVector Loca
         Part->SetCollisionResponseToAllChannels(ECR_Ignore);
         Part->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Block);
         Part->SetCullDistance(16000.f);
+        if(SupportCm.IsSet())
+        {
+            // Camera clearance uses the original installation. Seat the visible
+            // shoes on the surveyed deck, including the tyre below its axle.
+            const double Level=SupportCm.GetValue()-Part->GetStaticMesh()->GetBoundingBox().Min.Z;
+            if(FMath::IsNearlyEqual(LocationCm.Z,Level,.02))return;
+            LocationCm.Z=Level;
+            if(auto* Seated=Attach(Owner,TEXT("SettlementArt"),Mesh,LocationCm,FVector::OneVector,Yaw))
+            {
+                Seated->SetCullDistance(16000.f);
+                Seated->ComponentTags.Add(TEXT("DeckLevel"));
+                Part->SetVisibility(false);
+                Part->SetCastShadow(false);
+                Part->ComponentTags.Add(TEXT("ClearanceQuery"));
+            }
+        }
     }
 }
 
@@ -50,12 +66,18 @@ void SurveyArt::ReplaceDressedInstances(UHierarchicalInstancedStaticMeshComponen
     TFunctionRef<bool(const FTransform&)> Dressed)
 {
     TArray<FTransform> Visible;
+    TArray<float> Custom;
+    const int32 Width=Source.NumCustomDataFloats;
     const int32 Count=Source.GetInstanceCount();
     for(int32 I=0;I<Count;++I)
     {
         FTransform T;
         Source.GetInstanceTransform(I,T);
-        if(!Dressed(T)) Visible.Add(T);
+        if(!Dressed(T))
+        {
+            Visible.Add(T);
+            if(Width>0)Custom.Append(Source.PerInstanceSMCustomData.GetData()+Width*I,Width);
+        }
     }
     if(Visible.Num()==Count) return;
     // The original layer continues to answer all gameplay queries at the tested surfaces.
@@ -71,7 +93,10 @@ void SurveyArt::ReplaceDressedInstances(UHierarchicalInstancedStaticMeshComponen
         Rest->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Rest->SetCanEverAffectNavigation(false);
         Rest->SetCullDistances(Source.InstanceStartCullDistance,Source.InstanceEndCullDistance);
+        if(Width>0)Rest->SetNumCustomDataFloats(Width);
         Rest->AddInstances(Visible,false);
+        if(Width>0)static_cast<UInstancedStaticMeshComponent*>(Rest)->SetCustomData(0,Visible.Num()-1,Custom,false);
+        Rest->SetCastShadow(Source.CastShadow);
         Owner->AddInstanceComponent(Rest);
         Rest->RegisterComponent();
     }

@@ -1,4 +1,5 @@
 #include "SurveyPort.h"
+#include "FieldworkDepth.h"
 #include "CivilArchitecture.h"
 #include "SurveyArt.h"
 #include "ServiceMediumComponent.h"
@@ -8,6 +9,8 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -73,6 +76,14 @@ ASurveyPort::ASurveyPort()
     Carriage->SetStaticMesh(ExpressModel.Object);
     Carriage->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Carriage->SetCanEverAffectNavigation(false);
+    // Keep the panoramic and return panes out of the single opaque projection.
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> CoachOcclusion(TEXT("/Game/Survey/Fieldwork/CoachOccluder"));
+    auto* Shade=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PassengerCarShadow"));
+    Shade->SetupAttachment(Carriage);
+    Shade->SetMobility(EComponentMobility::Movable);
+    Shade->SetStaticMesh(CoachOcclusion.Object);
+    FieldworkDepth::Configure(*Shade);
+    if(CoachOcclusion.Succeeded())Carriage->SetCastShadow(false);
     auto* Coachwork=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ExpressCoachwork"));
     Coachwork->SetupAttachment(Car);
     Coachwork->SetMobility(EComponentMobility::Movable);
@@ -80,6 +91,13 @@ ASurveyPort::ASurveyPort()
     Coachwork->SetStaticMesh(Panels.Object);
     Coachwork->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Coachwork->SetCanEverAffectNavigation(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Rails(TEXT("/Game/Survey/Fieldwork/BodyFrameOccluder"));
+    auto* FrameDepth=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CoachworkShadow"));
+    FrameDepth->SetupAttachment(Coachwork);
+    FrameDepth->SetMobility(EComponentMobility::Movable);
+    FrameDepth->SetStaticMesh(Rails.Object);
+    FieldworkDepth::Configure(*FrameDepth);
+    if(Rails.Succeeded())Coachwork->SetCastShadow(false);
     Traction=CreateDefaultSubobject<UAudioComponent>(TEXT("TractionMotor"));
     Traction->SetupAttachment(Car);
     Traction->SetRelativeLocation(FVector(-310.,0.,70.));
@@ -88,17 +106,24 @@ ASurveyPort::ASurveyPort()
 void ASurveyPort::BeginPlay()
 {
     Super::BeginPlay();
-    if(DistrictGeometry[BlockDeck]->GetInstanceCount()==0) BuildDistricts();
-    SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("MeridianPortTower"),FVector(-65.,78.,0.)*100.);
-    SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("PortLoadingBridge"),FVector(-8.,22.,.36)*100.);
-    for(const double Y:{-62.,62.})
-        CivilArchitecture::TaskLight(*this,FVector(30.2,Y,4.30),FVector(.36,0.,-1.),2250.f,12.f,66.f);
-    SurveyArt::PlaceFieldEquipment(*this,TEXT("CoreTrolley"),FVector(14.,-9.,.34)*100.,-8.f);
-    SurveyArt::PlaceFieldEquipment(*this,TEXT("FieldTransit"),FVector(20.,-4.2,.34)*100.,85.f);
+    // The saved scene predates the cadastral survey. Re-evaluate it against the
+    // installed terrain without replacing the saved actors or station anchors.
+    BuildDistricts();
+    FieldworkDepth::Companion(SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("MeridianPortTower"),
+        FVector(-65.,78.,0.)*100.),TEXT("TowerOccluder"));
+    const double ApronCm=GetActorTransform().InverseTransformPosition(PadPosition(0)).Z;
+    // The installed, non-blocking service lift has a 395 mm wheel radius
+    // under a 400 mm axle. Measure from its actual tread at LOD0.
+    if(auto* Lift=SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("PortLoadingBridge"),FVector(-800.,2200.,ApronCm-.5)))
+        Lift->ComponentTags.Add(TEXT("DeckLevel"));
+
+    SurveyArt::PlaceFieldEquipment(*this,TEXT("CoreTrolley"),FVector(14.,-9.,.34)*100.,-8.f,ApronCm);
+    SurveyArt::PlaceFieldEquipment(*this,TEXT("FieldTransit"),FVector(20.,-4.2,.34)*100.,85.f,ApronCm);
     if(auto* Bogies=SurveyArt::PlaceSiteDetail(*this,TEXT("ExpressUnderframe"),FVector::ZeroVector,0.f,false))
     {
         Bogies->SetMobility(EComponentMobility::Movable);
         Bogies->AttachToComponent(Car,FAttachmentTransformRules::KeepRelativeTransform);
+        FieldworkDepth::Companion(Bogies,TEXT("TruckOccluder"));
     }
     for(const int Side:{-1,1})
         for(int Bay=0;Bay<12;++Bay)
@@ -110,7 +135,8 @@ void ASurveyPort::BeginPlay()
     {
         const double Deck=Ground(CentreX,0.)+.25;
         for(int Bay=-4;Bay<=4;++Bay)
-            SurveyArt::PlaceSiteDetail(*this,TEXT("ConcourseBay"),FVector(CentreX+Bay*6.,7.26,Deck)*100.);
+            FieldworkDepth::Companion(SurveyArt::PlaceSiteDetail(*this,TEXT("ConcourseBay"),
+                FVector(CentreX+Bay*6.,7.26,Deck)*100.),TEXT("ShelterOccluder"));
         for(const int Side:{-1,1})
         {
             const double Start=CentreX+Side*25.6,End=CentreX+Side*34.;
@@ -134,6 +160,7 @@ void ASurveyPort::BeginPlay()
     UServiceMediumComponent::AddGlass(Car,ESurveyBody::Meridian,FVector(97.,136.,230.));
     CivilArchitecture::DressPort(*this,DistrictGeometry,*Car,Ground);
     CivilArchitecture::BuildPromenade(*this,Ground);
+    FitObservationCar();
     PositionCar();
     SurveySound::StartDistrictSource(*Traction,ESurveyBody::Meridian);
 }
@@ -204,6 +231,13 @@ void ASurveyPort::PositionCar()
     const double Lateral=LineAcceleration(Progress,bCityBound).Dot(Right);
     const FVector Up=FVector::UpVector+Right*FMath::Clamp(Lateral/2.12,-.213,.213);
     Car->SetRelativeLocationAndRotation(FMath::Lerp(A,B,Index-I)*100.,FRotationMatrix::MakeFromXZ(Along,Up).ToQuat());
+    PositionRunningGear(Index);
+    // Travel is keyed to the existing jerk-limited line clock. Both landing
+    // gaps and the door state also restore correctly after a time jump.
+    const double Close=FMath::SmoothStep(0.,1.45,FMath::Min(Progress,1.-Progress)*TripSeconds);
+    for(int32 Leaf=0;Leaf<SaloonLeaves.Num();++Leaf)
+        if(auto* Pane=SaloonLeaves[Leaf].Get())
+            Pane->SetRelativeLocation(FVector((Leaf==0?-1.:1.)*FMath::Lerp(163.6,52.3,Close),182.6,0.));
 }
 void ASurveyPort::ArriveAtPlatform()
 {
@@ -257,11 +291,17 @@ void ASurveyPort::OnConstruction(const FTransform& Transform)
 void ASurveyPort::BuildDistricts()
 {
     TArray<FTransform> Parts[LayerCount];
+    TArray<float> TerraceData,StreetData,WorkroomData[2];
+    FVector3f Address(1.43f,.32f,.16f);
     auto Block=[&](ELayer L,double E,double N,double Base,double W,double D,double H,double Yaw=0.){
         Parts[L].Emplace(FRotator(0,Yaw,0),FVector(E,N,Base+H*.5)*100.,FVector(W,D,H));
+        if(L==Glass || L==Drum)WorkroomData[L==Glass?0:1].Append({Address.X,Address.Y,Address.Z});
+        if(L==Asphalt)StreetData.Append({float(W),float(D),.5f});
     };
     auto Beam=[&](ELayer L,FVector A,FVector B,double Width,double Depth){
-        Parts[L].Emplace((B-A).Rotation(),(A+B)*50.,FVector((B-A).Size()+.08,Width,Depth));
+        const double Length=(B-A).Size()+.08;
+        Parts[L].Emplace((B-A).Rotation(),(A+B)*50.,FVector(Length,Width,Depth));
+        if(L==Asphalt)StreetData.Append({float(Length),float(Width),.15f});
     };
     auto Pad=[&](double E,double N,double W,double D,double Z){
         Block(Asphalt,E,N,Z-.8,W,D,.8);
@@ -309,54 +349,132 @@ void ASurveyPort::BuildDistricts()
     }
     Block(Mast,-65,78,0,14,14,65);Block(Drum,-65,78,64,31,31,9);
     Block(Shell,-65,78,73,30,29,1.6,22);Block(Mast,-65,78,74,1.4,1.4,17);
-    // Mixed-use blocks are distinct, non-overlapping 190 m parcels on a 200 m
-    // grid. Each has street frontage, an accessible court and actual buildings.
-    FRandomStream Plan(183907);
-    for(int Col=-24;Col<=24;++Col)for(int Row=-22;Row<=22;++Row){
-        const double X=CityStation+200.*Col,Y=Row*200.;
-        const double R=FMath::Sqrt(FMath::Square(Col/24.)+FMath::Square(Row/21.));
-        const double Edge=1.+.055*FMath::Sin(3.*FMath::Atan2(Y,X-CityStation));
-        if(R>Edge || Row==0) continue; // reserved cross-city transit promenade
-        const double Core=1.-FMath::SmoothStep(.12,.96,R);
-        const double G=Ground(X,Y);
-        // Tilt paving with the local survey; independent building bases follow grade.
-        const FVector Along(1.,0.,(Ground(X+95,Y)-Ground(X-95,Y))/190.);
-        const FVector Across(0.,1.,(Ground(X,Y+95)-Ground(X,Y-95))/190.);
-        const FQuat Grade=FRotationMatrix::MakeFromXY(Along,Across).ToQuat();
-        Parts[BlockDeck].Emplace(Grade,FVector(X,Y,G-.95)*100.,FVector(190,190,2.4));
-        Beam(Asphalt,{X-100,Y-100,Ground(X-100,Y-100)+.05},{X+100,Y-100,Ground(X+100,Y-100)+.05},10,.5);
-        Beam(Asphalt,{X-100,Y-100,Ground(X-100,Y-100)+.05},{X-100,Y+100,Ground(X-100,Y+100)+.05},10,.5);
-        const int Sector=(FMath::Abs(Col/4)+2*FMath::Abs(Row/4))%4;
-        const bool Commons=(Col%6==0 && Row%5==1) || (Col==0 && Row==-1);
-        if(Commons){
-            Block(Drum,X,Y,G-1,142,142,4);
-            Block(Dome,X,Y,G-24,131,131,54);
-            for(int S:{-1,1})Block(Shell,X+S*73,Y,G,20,38,8);
+    // The plan is surveyed east and north of the Civic Commons terminus.
+    // The port, railway and civic axis are independent of the lease boundaries.
+    TArray<FString> Plan;
+    const FString PlanPath=FPaths::ProjectContentDir()/TEXT("SurveyData/MeridianDistricts.csv");
+    if(!FFileHelper::LoadFileToStringArray(Plan,*PlanPath) || Plan.Num()<2)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Missing Meridian street survey %s"),*PlanPath);
+        return;
+    }
+    for(int32 I=1;I<Plan.Num();++I)
+    {
+        TArray<FString> Line;
+        Plan[I].ParseIntoArray(Line,TEXT(","),false);
+        if(!((Line.Num()==6 && Line[0]==TEXT("R")) || (Line.Num()==10 && Line[0]==TEXT("P"))))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Malformed street survey at line %d"),I+1);
+            return;
+        }
+        auto Value=[&](int32 C){return FCString::Atod(*Line[C]);};
+        const double East=Value(1),X=CityStation+East,Y=Value(2);
+        const double W=Value(3),D=Value(4),Yaw=Value(5);
+        if(Line.Num()==6)
+        {
+            const double EndX=CityStation+W;
+            // Different wearing courses meet just below the top of the kerb.
+            const double Top=Yaw>17.?.115:Yaw>10.?.085:.06;
+            Beam(Asphalt,{X,Y,Ground(X,Y)+Top-.27},{EndX,D,Ground(EndX,D)+Top-.27},Yaw,.54);
             continue;
         }
-        const int Count=R<.48?6:R<.76?4:3;
-        for(int B=0;B<Count;++B){
-            const int NX=Count==6?3:2;
-            const double E=X+(B%NX-(NX-1)*.5)*(NX==3?55.:84.)+Plan.FRandRange(-4.,4.);
-            const double N=Y+((B/NX)-.5)*81.+Plan.FRandRange(-5.,5.);
-            const double Z=Ground(E,N)+.3;
-            const double W=Plan.FRandRange(29.,49.),D=Plan.FRandRange(35.,60.);
-            const double H=(15.+225.*Core*Core)*Plan.FRandRange(.60,1.1);
-            if(Sector==2 && R>.3){
-                Block(Concrete,E,N,Z-2,W+9,D+8,6);
-                Block(Drum,E,N,Z+4,W,D,H*.73);
-                Block(Dome,E,N,Z+H*.73,W*1.02,D*1.02,8.);
-            }else{
-                Block(Concrete,E,N,Z-2,W+6,D+6,7);
-                Block(Glass,E,N,Z+5,W,D,H*.72);
-                Block(Shell,E,N,Z+5+H*.72,W+2,D+2,1.5);
-                Block(Glass,E+1,N,Z+6.5+H*.72,W*.78,D*.83,H*.28);
-                Block(Shell,E+1,N,Z+6.5+H,W*.83,D*.9,1.8);
-                if(Core>.55)Block(Alloy,E-W*.48,N+D*.38,Z+5,2.4,3.2,H*.86);
+        const int32 Use=FCString::Atoi(*Line[6]),Ward=FCString::Atoi(*Line[7]);
+        const int32 Terrace=FCString::Atoi(*Line[8]),Lot=FCString::Atoi(*Line[9]);
+        FRandomStream Lease(18432+Ward*5041+Terrace*101+Lot);
+        const FQuat Bearing=FRotator(0.,Yaw,0.).Quaternion();
+        const FVector U=Bearing.GetAxisX(),V=Bearing.GetAxisY();
+        const FVector Centre(X,Y,Ground(X,Y));
+        auto Elevation=[&](const FVector& Offset){return Ground(X+Offset.X,Y+Offset.Y);};
+        const double SlopeU=(Elevation(U*(W*.5))-Elevation(U*(-W*.5)))/W;
+        const double SlopeV=(Elevation(V*(D*.5))-Elevation(V*(-D*.5)))/D;
+        const FQuat Grade=FRotationMatrix::MakeFromXY(U+FVector(0,0,SlopeU),V+FVector(0,0,SlopeV)).ToQuat();
+        // Lift the terrace only enough to clear local high points. Skirt the low side.
+        double Highest=0.,Lowest=0.;
+        for(int A=-1;A<=1;++A)for(int B=-1;B<=1;++B)
+        {
+            const double DX=A*.5*W,DY=B*.5*D;
+            const double Residual=Elevation(U*DX+V*DY)-Centre.Z-DX*SlopeU-DY*SlopeV;
+            Highest=FMath::Max(Highest,Residual);Lowest=FMath::Min(Lowest,Residual);
+        }
+        const double DeckZ=Centre.Z+Highest+.205,Depth=Highest-Lowest+1.25;
+        Parts[BlockDeck].Emplace(Grade,(FVector(X,Y,DeckZ)-Grade.GetUpVector()*(Depth*.5))*100.,FVector(W,D,Depth));
+        auto Hub=[&](double E,double N,double Radius){
+            return 1.-FMath::SmoothStep(0.,Radius,FMath::Sqrt(FMath::Square(East-E)+FMath::Square(Y-N)));
+        };
+        const double Core=Hub(210.,130.,1990.);
+        const double Schools=Hub(-2044.,2264.,940.)+.78*Hub(2021.,-2144.,820.);
+        const double Centres=Hub(-2597.,-2195.,1230.)+.92*Hub(2525.,2247.,1350.)+.78*Hub(-3180.,-485.,990.);
+        const double Spine=1.-FMath::SmoothStep(120.,680.,FMath::Abs(Y));
+        const double Radius=FMath::Sqrt(FMath::Square(East/4900.)+FMath::Square(Y/4470.));
+        const double Fringe=FMath::SmoothStep(.71,1.07,Radius);
+        const float Patina=.02f+.96f*FRandomStream(79*Ward+135*Terrace+Lot).GetFraction();
+        TerraceData.Append({float(W),float(D),float(Use)+Patina,float(Fringe),
+            float(FMath::Clamp(FMath::Sqrt(SlopeU*SlopeU+SlopeV*SlopeV)*25.,0.,1.)),(Terrace&1)?.75f:.25f});
+        const float Vintage=.65f*FRandomStream(73501+Ward*321).GetFraction()+.35f*FRandomStream(9350+Ward*217+Terrace*37).GetFraction();
+        Address=FVector3f(float(Use)+Patina,Vintage,float(Fringe));
+        const bool Foundry=Use==4,Service=Use==3;
+        const bool Court=Use==0,Science=Use==5;
+        const bool BigHall=(Foundry || Service || Fringe>.73);
+        const bool Garden=(Use==1 || Science) && W>176. && D>159. && Lease.FRand()<.092;
+        if(Garden)
+        {
+            Block(Drum,X,Y,DeckZ-1.,142.,142.,4.,Yaw);
+            Block(Dome,X,Y,DeckZ-24.,131.,131.,54.,Yaw);
+            for(int Side:{-1,1})
+            {
+                const FVector P=Centre+U*(Side*73.);
+                Block(Shell,P.X,P.Y,DeckZ,20.,38.,8.,Yaw);
+            }
+            continue;
+        }
+        // Match the long elevations to the sidings. The original courts have
+        // short frontages and a shared lane, in contrast with the later campus.
+        const int32 NX=BigHall?(W>302.?2:1):FMath::Clamp(FMath::RoundToInt(W/(Court?57.:81.)),1,4);
+        const int32 NY=Foundry || Fringe>.61?1:FMath::Clamp(FMath::RoundToInt(D/(Service?109.:77.)),1,3);
+        const double PitchX=W/NX,PitchY=D/NY;
+        const double Setback=Foundry?.232:Service?.131:Court?.029:.065;
+        const double Side=(Terrace&1)?1.:-1.;
+        const double RowHeight=Lease.FRandRange(.71f,1.21f);
+        for(int32 J=0;J<NY;++J)for(int32 K=0;K<NX;++K)
+        {
+            if((K+J)>0 && Lease.FRand()<Fringe*.39)continue;
+            Address.X=float(Use)+.04f+.92f*FMath::Frac(Patina+.227f*K+.164f*J);
+            const double DX=(K+.5-.5*NX)*PitchX+PitchX*Lease.FRandRange(-.062f,.062f);
+            const double DY=(J+.5-.5*NY)*PitchY+PitchY*(Side*Setback*.58+Lease.FRandRange(-.018f,.018f));
+            const FVector P=Centre+U*DX+V*DY;
+            const double Z=DeckZ+DX*SlopeU+DY*SlopeV;
+            const double Bw=FMath::Min(BigHall?177.:64.,PitchX*Lease.FRandRange(Court?.61f:.423f,BigHall?.738f:.685f));
+            const double Bd=FMath::Min(BigHall?101.:74.,PitchY*Lease.FRandRange(Foundry?.34f:.475f,Foundry?.533f:.65f));
+            const double Body=Foundry?14.:Service?22.:Court?35.:Science?43.:Use==2?52.:68.;
+            const double Focus=BigHall?7.*Spine:Core*161.+Centres*135.+Schools*97.+Spine*49.;
+            const double H=FMath::Clamp((Body+Focus)*RowHeight*Lease.FRandRange(.73f,1.19f)*(1.-.57*Fringe),10.,310.);
+            const bool Round=!BigHall && (Science?Lease.FRand()<.58:!Court && Lease.FRand()<.115);
+            if(Round)
+            {
+                Block(Concrete,P.X,P.Y,Z-2.,Bw+9.,Bd+8.,6.,Yaw);
+                Block(Drum,P.X,P.Y,Z+4.,Bw,Bd,H*.73,Yaw);
+                Block(Dome,P.X,P.Y,Z+H*.73,Bw*1.02,Bd*1.02,8.,Yaw);
+            }
+            else
+            {
+                const bool Reverse=BigHall && Side<0.;
+                const double Frontage=Yaw+(Reverse?180.:0.);
+                const FVector Q=P+(Reverse?-U:U);
+                Block(Concrete,P.X,P.Y,Z-2.,Bw+6.,Bd+6.,7.,Frontage);
+                Block(Glass,P.X,P.Y,Z+5.,Bw,Bd,H*.72,Frontage);
+                Block(Shell,P.X,P.Y,Z+5.+H*.72,Bw+2.,Bd+2.,1.5,Frontage);
+                Block(Glass,Q.X,Q.Y,Z+6.5+H*.72,Bw*.78,Bd*.83,H*.28,Frontage);
+                Block(Shell,Q.X,Q.Y,Z+6.5+H,Bw*.83,Bd*.90,1.8,Frontage);
+                if(H>135.)
+                {
+                    const FVector ServiceCore=P-U*(Bw*.48)+V*(Bd*.38);
+                    Block(Alloy,ServiceCore.X,ServiceCore.Y,Z+5.,2.4,3.2,H*.86,Yaw);
+                }
             }
         }
     }
     // Civic commons at the end of the express, crowned by a stepped beacon.
+    Address=FVector3f(1.87f,.8f,.12f);
     const double Civic=Ground(CityStation,78.);
     for(int Tier=0;Tier<5;++Tier){
         const double W=81.-12.*Tier;
@@ -399,7 +517,27 @@ void ASurveyPort::BuildDistricts()
         auto* L=DistrictGeometry[I].Get();
         const FString Path=FString::Printf(TEXT("/Game/Survey/Port/M_%s"),Materials[I]);
         if(auto* M=LoadObject<UMaterialInterface>(nullptr,*Path))L->SetMaterial(0,M);
-        L->ClearInstances();L->AddInstances(Parts[I],false,false,false);
+        L->ClearInstances();
+        if(I==BlockDeck)
+        {
+            L->SetNumCustomDataFloats(6);
+            if(auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Fieldwork/M_Terrace")))
+                L->SetMaterial(0,M);
+        }
+        if(I==Asphalt)
+        {
+            if(auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/Fieldwork/M_EstateRoad")))
+                L->SetMaterial(0,M);
+        }
+        TArray<float>* Data=I==BlockDeck?&TerraceData:I==Glass?&WorkroomData[0]:
+            I==Drum?&WorkroomData[1]:I==Asphalt?&StreetData:nullptr;
+        if(Data && I!=BlockDeck)L->SetNumCustomDataFloats(3);
+        L->AddInstances(Parts[I],false,false,false);
+        if(Data && !Data->IsEmpty())
+        {
+            check(Data->Num()==L->NumCustomDataFloats*L->GetInstanceCount());
+            static_cast<UInstancedStaticMeshComponent*>(L)->SetCustomData(0,L->GetInstanceCount()-1,*Data,true);
+        }
     }
     PositionCar();
 }

@@ -35,11 +35,11 @@
   },
   "ExpressUnderframe": {
     "materials": [
+      "Patina",
       "Graphite",
-      "Stainless",
-      "Patina"
+      "Stainless"
     ],
-    "triangles": 37356,
+    "triangles": 13740,
     "pivot_m": [
       0,
       0,

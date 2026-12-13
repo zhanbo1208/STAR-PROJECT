@@ -124,14 +124,23 @@ def check_mesh(mesh, source, slots):
     return measured
 
 
-def import_family(manifest_path, receipt_path):
+def import_family(manifest_path, receipt_path, incremental=False):
     editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     if not editor:
         raise RuntimeError("Run with -ExecutePythonScript in the full Unreal Editor")
     folder, inputs, materials = prepare(manifest_path)
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     saved, receipt = [], {}
+    prior = json.loads(receipt_path.read_text(encoding="utf-8-sig")) if incremental and receipt_path.is_file() else {}
     for path, source, expected_slots in inputs:
+        installed = prior.get(path.stem, {})
+        target = folder + "/" + path.stem
+        if installed.get("source_fbx_sha256") == source["sha256"] and unreal.EditorAssetLibrary.does_asset_exist(target):
+            mesh = unreal.load_asset(target)
+            current = check_mesh(mesh, source, materials)
+            if current == installed:
+                receipt[path.stem] = current
+                continue
         mesh = import_mesh(path, folder, source["surfaces"])
         slots = list(mesh.get_editor_property("static_materials"))
         names = [str(slot.get_editor_property("imported_material_slot_name")) for slot in slots]
@@ -143,7 +152,7 @@ def import_family(manifest_path, receipt_path):
             raise RuntimeError(f"Unreal could not build LODs for {path.name}")
         receipt[path.stem] = check_mesh(mesh, source, materials)
         saved.append(mesh)
-    if not unreal.EditorAssetLibrary.save_loaded_assets(saved, only_if_is_dirty=False):
+    if saved and not unreal.EditorAssetLibrary.save_loaded_assets(saved, only_if_is_dirty=False):
         raise RuntimeError(f"Unreal could not save the imported meshes to {folder}")
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
     receipt_path.write_text(json.dumps(receipt, indent=2)+"\n", encoding="utf-8")

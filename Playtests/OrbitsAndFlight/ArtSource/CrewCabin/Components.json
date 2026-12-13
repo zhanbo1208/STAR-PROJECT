@@ -13,6 +13,7 @@
       "M_Glazing_ExteriorSmoked",
       "M_Cabin_ServiceEnamel",
       "M_Seat_Fabric",
+      "M_Hull_Accent",
       "M_LaunchWingSkin",
       "M_Engine_Heat",
       "M_NavLight_Stbd",
@@ -22,10 +23,9 @@
       "M_Bell_Oxide",
       "M_Nozzle_Ceramic",
       "M_Engine_Braid",
-      "M_Hull_Accent",
       "M_NavLight_Port"
     ],
-    "triangles": 347630,
+    "triangles": 390982,
     "pivot_m": [
       0,
       0,
@@ -117,7 +117,7 @@
       "M_Glazing_OpticalClear",
       "M_DeckHud"
     ],
-    "triangles": 163345,
+    "triangles": 190047,
     "pivot_m": [
       0,
       0,
@@ -234,7 +234,7 @@
       "M_Metal_Bare",
       "M_Cockpit_FrameMatte"
     ],
-    "triangles": 11832,
+    "triangles": 13000,
     "pivot_m": [
       0.875,
       -1.218,
@@ -245,10 +245,9 @@
   "CrewUpperRail": {
     "materials": [
       "M_Safety_Yellow",
-      "M_Metal_Bare",
-      "M_Cockpit_FrameMatte"
+      "M_Metal_Bare"
     ],
-    "triangles": 2040,
+    "triangles": 1224,
     "pivot_m": [
       0.385,
       -2.37,
@@ -263,7 +262,7 @@
       "M_Cockpit_FrameMatte",
       "M_Shoe_Rubber"
     ],
-    "triangles": 7720,
+    "triangles": 8452,
     "pivot_m": [
       0.875,
       -2.92,
@@ -274,10 +273,9 @@
   "CrewLowerRail": {
     "materials": [
       "M_Safety_Yellow",
-      "M_Metal_Bare",
-      "M_Cockpit_FrameMatte"
+      "M_Metal_Bare"
     ],
-    "triangles": 1156,
+    "triangles": 340,
     "pivot_m": [
       0.385,
       -2.92,

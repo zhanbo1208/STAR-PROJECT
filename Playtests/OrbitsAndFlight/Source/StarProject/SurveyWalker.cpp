@@ -1,4 +1,5 @@
 #include "SurveyShip.h"
+#include "FieldworkDepth.h"
 #include "SurveyAtmosphereModel.h"
 #include "SurveyTerrain.h"
 #include "Components/CapsuleComponent.h"
@@ -119,6 +120,12 @@ void ASurveyShip::InstallCrewHardware()
     };
     CrewHatch=Part(TEXT("PressureHatch"),TEXT("/Game/Survey/CrewCabin/CrewHatch"),RootComponent);
     CrewHatch->SetRelativeLocation(FVector(41.,125.,-29.));
+    auto* HatchCast=Part(TEXT("HatchCast"),TEXT("/Game/Survey/Fieldwork/HatchOccluder"),CrewHatch);
+    if(HatchCast->GetStaticMesh())
+    {
+        FieldworkDepth::Configure(*HatchCast);
+        CrewHatch->SetCastShadow(false);
+    }
     CrewHandle=Part(TEXT("LatchSpindle"),TEXT("/Game/Survey/CrewCabin/CrewHandle"),CrewHatch);
     CrewHandle->SetRelativeLocation(FVector(75.,6.,104.));
 }

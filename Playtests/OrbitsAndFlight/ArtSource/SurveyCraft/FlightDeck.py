@@ -267,12 +267,28 @@ class Deck:
             back=3.52 if side>0 else 3.98
             y=side*.62
             rings=[]
-            for x,zin,half in ((back,.33,.107),(back+.13,.38,.145),(4.22,.47,.17),(4.48,.55,.15),(4.78,.64,.13)):
-                rings.append([(x,y+side*dy,zin+.24+dz) for dy,dz in ((-half,0),(half,.027),(half+.025,-.12),(-half-.010,-.19))])
+            def cap(x):
+                return max(.536,min(.813 if side>0 else .884,.572+(x-3.94)*.380))
+            profile=[(back,.130),(back+.016,.142),(back+.090,.149),(4.22,.159),
+                     (4.48,.154),(4.574,.153),(4.715,.144),(4.78,.132)]
+            for x,half in profile:
+                rings.append([(x,y+side*dy,cap(x)+dz) for dy,dz in ((-half+.014,0),(half-.014,0),
+                    (half,-.011),(half+.007,-.038),(half+.018,-.125),(half-.004,-.157),
+                    (-half+.012,-.196),(-half-.009,-.172),(-half,-.012))])
             self.p.append(self.k.loft("Pilot side console casting",rings,[IVORY],smooth=35))
             for j,x in enumerate((4.10,4.26,4.43,4.61)):
                 z=.62+(x-3.94)*.38
                 if side>0 and j in (2,3):continue
+                # A stepped mounting bed picks up both rows of screws under
+                # each horizontal module, including the low end of the ramp.
+                levels=[]
+                for d in (-.065,-.059,.059,.065):
+                    z0=cap(x+d)-.006
+                    z1=z+.018
+                    levels.append([(x+d,y+e,h) for e,h in ((-.109,z0),(.109,z0),(.109,z1-.005),
+                        (.104,z1),(-.104,z1),(-.109,z1-.005))])
+                self.p.append(self.k.loft("Switch plinth",levels,[CASE,BRONZE],
+                    lambda m,n:1 if n in (2,4) else 0,smooth=35))
                 self.p.append(self.k.box("Screwed equipment module",(x,y,z+.031),(.137,.230,.029),PANEL,.007))
                 module=("PWR","MAIN","LIFT","CAB") if side>0 else ("RADIO","ENV","SURVEY","TEMP")
                 desc=module[j];xx=x-.033
@@ -287,8 +303,21 @@ class Deck:
                     self.p.append(self.k.tube("Safety collared selector",loc,loc+Vector((.012,0,.033)),.006,
                                              AMBER if j==3 else ALLOY,end_radius=.008,sides=12))
                     for ox in (-.051,.051):self.pins.add((x+ox,y+yy,z+.049),(0,0,1),.003)
-            for yy in (-.124,.124):
-                self.p.append(self.k.beam("Console rolled edge",(max(back,3.98),y+yy,.643),(4.75,y+yy,.931),.014,.012,ALLOY,.003))
+            for direction in (-1,1):
+                def hem(x,half):
+                    return Vector((x,y+direction*(half-.019),cap(x)+.002))
+                for a,b in zip(profile,profile[1:]):
+                    self.p.append(self.k.beam("Console rolled edge",hem(*a),hem(*b),.014,.012,ALLOY,.003))
+                for a in (profile[2],profile[3],profile[-2]):
+                    p=hem(*a)
+                    self.p.append(self.k.tube("Console seam keeper",p-Z*.007,p+Z*.009,.009,CASE,sides=8))
+            if side>0:
+                rows=[]
+                for xx in (4.366,4.529,4.58,4.694):
+                    z0=cap(xx)-.006
+                    rows.append([(xx,yy,h) for yy,h in ((.493,z0),(.609,z0),(.609,.841),(.600,.850),
+                                (.447,.850),(.440,.835),(.447,z0+.023))])
+                self.p.append(self.k.loft("Quadrant shoe",rows,[CASE,ALLOY],lambda n,j:1 if j==4 else 0,smooth=41))
         # Switch banks on the near-vertical knee returns are separate from the horizontal consoles.
         for side in (1.,-1.):
             yy=.57*side
@@ -303,7 +332,7 @@ class Deck:
             self.p.append(self.k.box("Heel pan",(4.67,yy,.335),(.85,.323,.065),PANEL,.020))
             for j in range(12):
                 x=4.41+j*.048
-                self.p.append(self.k.beam("Heel pan traction rib",(x,yy-.141,.372),(x,yy+.141,.372),.009,.008,ALLOY,.002))
+                self.p.append(self.k.beam("Heel pan traction rib",(x,yy-.141,.371),(x,yy+.141,.371),.009,.008,ALLOY,.002))
             self.p.append(self.k.box("Pilot seat track",(4.03,side*.205,.263),(.82,.045,.102),ALLOY,.012))
             self.p.append(self.k.beam("Seat scissor strut",(3.72,side*.20,.27),(4.10,side*.20,.56),.043,.033,CASE,.006))
     def controls(self):

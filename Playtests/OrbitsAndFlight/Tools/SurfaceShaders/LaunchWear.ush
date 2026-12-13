@@ -1,0 +1,35 @@
+// UV0 is shared by four sheets. Linear vertex alpha carries the face and
+// side, so the service worker's reach and slipstream stains do not repeat.
+float which=floor(Sheet*3.+.5);
+float upper=step(1.5,which);
+float port=which-2.*upper;
+float2 pos=float2(1.38+10.54*UV.x,1.-UV.y);
+float age=0.;
+float rub=0.;
+float reach=0.;
+float grit=saturate((Orm.g-.316)*4.73+.124);
+if (upper>.5)
+{
+    // The stair opens to starboard. The latch is accessible from the root
+    // work step. A single outboard service panel was replaced on the port wing.
+    float2 reachCentre=lerp(float2(3.187,.446),float2(5.797,.394),port);
+    float2 q=pos-reachCentre;
+    q.x+=.358*q.y;
+    reach=1.-smoothstep(.236,1.,length(q*float2(1.41,5.19)));
+    float wiped=1.-smoothstep(.25,1.,length((q-float2(.07,.009))*float2(2.886,9.421)));
+    rub=wiped*.166;
+    float2 panel=abs(pos-float2(5.791,.443))*float2(1.,2.68)-float2(.182,.184);
+    float d=length(max(panel,0.))+min(max(panel.x,panel.y),0.)-.056;
+    age=(1.-smoothstep(-.009,.009,d))*(.117*port-.014);
+}
+else
+{
+    float2 c=pos-float2(7.253+lerp(-.037,.041,port),.315);
+    reach=1.-smoothstep(.2,1.,length(c*float2(1.39,2.31)));
+}
+float broad=sin(pos.x*2.87+port*1.716+pos.y*5.435)+.68*sin(pos.x*6.43-pos.y*17.39+port*4.);
+float dust=saturate((reach*.258+.126*(1.-Orm.r))*(grit+.212*broad)*(1.-Orm.b));
+float3 colour=Pigment*(1.-age-.013*broad);
+colour=lerp(colour,float3(.142,.097,.076),dust);
+float roughness=clamp(Orm.g+dust*.289-rub+.019*broad-age*.56,.17,.885);
+return float4(colour,roughness);

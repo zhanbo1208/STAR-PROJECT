@@ -28,7 +28,7 @@ SWATCHES={
     "M_Deck_Graphite":("Graphite",(.040,.038,.032),.32,.59),
     "M_Deck_Burnished":("Graphite",(.157,.089,.041),.64,.47),
     "M_Deck_Key":("Graphite",(.135,.107,.080),.14,.55),
-    "M_Cabin_Enamel":("Cabin",(.48,.37,.253),.18,.59),
+    "M_Cabin_Enamel":("Enamel",(.394,.393,.351),0.,.444),
     "M_Optic_Coating":("Alloy",(.031,.062,.078),.68,.12),
 }
 def asset(name,kind,factory):
@@ -260,5 +260,7 @@ def make():
         for key,suf in (("Grain","Grain"),("Relief","Normal")):
             E.set_material_instance_texture_parameter_value(mi,key,ue.load_asset(DEST+"/T_"+tile+suf))
         E.update_material_instance(mi);assert L.save_loaded_asset(mi,False);result[name]=mi
+    import runpy
+    runpy.run_path(str(ROOT/"Tools"/"Art"/"InstallCabinDressing.py"))["install"]()
     return result
 

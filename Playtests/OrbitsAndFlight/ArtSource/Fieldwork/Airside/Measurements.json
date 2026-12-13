@@ -1,0 +1,235 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "AirsideGravel.fbx": {
+   "collision": [],
+   "max_m": [
+    -44.53807830810547,
+    3.696920156478882,
+    0.11391299962997437
+   ],
+   "min_m": [
+    -47.89388656616211,
+    -3.340040683746338,
+    -0.19760383665561676
+   ],
+   "sha256": "d6b6cc18e16165a107989140e0da88f7049a90df97dadbd48cb279fcce308d53",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "Refractory",
+      "ApronGrit"
+     ],
+     "max_m": [
+      -44.53807830810547,
+      3.696920156478882,
+      0.11391299962997437
+     ],
+     "median_uv_tiles_per_metre": 1.91473,
+     "min_m": [
+      -47.89388656616211,
+      -3.340040683746338,
+      -0.19760383665561676
+     ],
+     "name": "AirsideGravel",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00487,
+     "triangles": 3968,
+     "triangles_by_material": {
+      "ApronGrit": 1192,
+      "CastAggregate": 1480,
+      "Refractory": 1296
+     },
+     "triangles_with_uv_area": 3968,
+     "unbevelled_88_to_92_degree_edges": 29,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "ApronGrit": 1.92058,
+      "CastAggregate": 1.91253,
+      "Refractory": 1.91355
+     },
+     "vertices": 2164,
+     "welded_manifold_edges": 5952
+    }
+   ]
+  },
+  "PortShoulder.fbx": {
+   "collision": [],
+   "max_m": [
+    -42.969993591308594,
+    90.5,
+    0.1940000057220459
+   ],
+   "min_m": [
+    -53.14237976074219,
+    -90.50000762939453,
+    -0.3290642499923706
+   ],
+   "sha256": "97bff5a3017b2dbe83e7ad7394945fe75755403bba5a43c0af6f9fb6e48bd423",
+   "surfaces": [
+    {
+     "material_slots": [
+      "DustShoulder"
+     ],
+     "max_m": [
+      -42.969993591308594,
+      90.5,
+      0.1940000057220459
+     ],
+     "median_uv_tiles_per_metre": 2.07647,
+     "min_m": [
+      -53.14237976074219,
+      -90.50000762939453,
+      -0.3290642499923706
+     ],
+     "name": "PortShoulder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.11911,
+     "triangles": 1556,
+     "triangles_by_material": {
+      "DustShoulder": 1556
+     },
+     "triangles_with_uv_area": 1556,
+     "unbevelled_88_to_92_degree_edges": 278,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "DustShoulder": 2.07647
+     },
+     "vertices": 780,
+     "welded_manifold_edges": 2334
+    }
+   ]
+  },
+  "ServiceLane.fbx": {
+   "collision": [],
+   "max_m": [
+    26.593992233276367,
+    314.4200134277344,
+    1.4646923542022705
+   ],
+   "min_m": [
+    -164.00003051757812,
+    95.9800033569336,
+    -0.42143863439559937
+   ],
+   "sha256": "737f00aaa3f29ac78360765e46f76756d586e5acb5ff157f719f3a77aa4e6867",
+   "surfaces": [
+    {
+     "material_slots": [
+      "HaulLane"
+     ],
+     "max_m": [
+      26.593992233276367,
+      314.4200134277344,
+      1.4646923542022705
+     ],
+     "median_uv_tiles_per_metre": 2.08179,
+     "min_m": [
+      -164.00003051757812,
+      95.9800033569336,
+      -0.42143863439559937
+     ],
+     "name": "ServiceLane",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00765,
+     "triangles": 2964,
+     "triangles_by_material": {
+      "HaulLane": 2964
+     },
+     "triangles_with_uv_area": 2964,
+     "unbevelled_88_to_92_degree_edges": 34,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "HaulLane": 2.08179
+     },
+     "vertices": 1484,
+     "welded_manifold_edges": 4446
+    }
+   ]
+  },
+  "SignalVerge.fbx": {
+   "collision": [],
+   "max_m": [
+    0.2290000170469284,
+    0.27800002694129944,
+    1.1085000038146973
+   ],
+   "min_m": [
+    -0.2290000170469284,
+    -0.27800002694129944,
+    0.0
+   ],
+   "sha256": "24ff56e88723f6fcc44170021d9effd504f80422a562bc09e39dfb1e86c50c53",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "GalleryTeal",
+      "CraneOchre",
+      "BrushedNickel"
+     ],
+     "max_m": [
+      0.2290000170469284,
+      0.27800002694129944,
+      1.1085000038146973
+     ],
+     "median_uv_tiles_per_metre": 2.00692,
+     "min_m": [
+      -0.2290000170469284,
+      -0.27800002694129944,
+      0.0
+     ],
+     "name": "SignalVerge",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 1128,
+     "triangles_by_material": {
+      "BrushedNickel": 188,
+      "CastAggregate": 188,
+      "CraneOchre": 376,
+      "GalleryTeal": 188,
+      "MillSteel": 188
+     },
+     "triangles_with_uv_area": 1128,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.00694,
+      "CastAggregate": 2.00692,
+      "CraneOchre": 2.00693,
+      "GalleryTeal": 2.00692,
+      "MillSteel": 2.00692
+     },
+     "vertices": 576,
+     "welded_manifold_edges": 1692
+    }
+   ]
+  }
+ }
+}

@@ -316,6 +316,7 @@ ASurveyStar::ASurveyStar()
     Planetshine->SetupAttachment(RootComponent);
     Planetshine->SetMobility(EComponentMobility::Movable);
     Planetshine->SetAtmosphereSunLight(false);
+    Planetshine->SetCastShadows(false);
     Planetshine->SetIntensity(0.f);
     Planetshine->DynamicShadowDistanceMovableLight=30000.f;
     Planetshine->DynamicShadowCascades=1;
@@ -409,7 +410,18 @@ void ASurveyStar::UpdateSkyLighting(const FVector& Eye,const FVector& Up,double 
     if(SurfaceLight<=0.) { NextSkySample=0.; return; }
     const FVector Sun=(VisiblePosition()-Eye).GetSafeNormal();
     const bool NewRegion=FVector::DistSquared(SkySample,Eye)>FMath::Square(65000.);
-    if(NextSkySample>0. && (Now<NextSkySample || (!NewRegion && FMath::Abs(Daylight-PreviousDay)<.08 && Sun.Dot(SampleSun)>.998))) return;
+    // Keep the usual eight-second cadence during flight and rail travel.
+    // A discontinuous change of site (load, arrival or skipped rail trip)
+    // needs the destination hemisphere on arrival.
+    const bool Arrival=NewRegion && FVector::DistSquared(PreviousSurfaceEye,Eye)>FMath::Square(130000.);
+    PreviousSurfaceEye=Eye;
+    if(NextSkySample>0. && !Arrival &&
+       (Now<NextSkySample || (!NewRegion && FMath::Abs(Daylight-PreviousDay)<.08 && Sun.Dot(SampleSun)>.998)))return;
+#if WITH_DEV_AUTOMATION_TESTS
+    static const bool LogCapture=FParse::Param(FCommandLine::Get(),TEXT("TimingDetail"));
+    if(LogCapture)UE_LOG(LogTemp,Display,TEXT("Fieldwork hemisphere at %.3f distance %.1f m, arrival %d, frame %llu"),
+        Now,FVector::Distance(SkySample,Eye)*.01,int32(Arrival),static_cast<unsigned long long>(GFrameCounter));
+#endif
     // Capture the incident radiance above the landed player, including sunlit paving and rock.
     // Neither hemisphere is clipped: local up depends on latitude and the active planet.
     SkySample=Eye;

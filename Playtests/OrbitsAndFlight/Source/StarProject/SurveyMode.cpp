@@ -110,6 +110,10 @@ void ASurveyMode::StartPlay()
         GetWorld()->SpawnActor<ASurveyOrbitalStation>(Start.GetLocation()*100.,Start.Rotator());
     }
     Super::StartPlay();
+#if WITH_DEV_AUTOMATION_TESTS
+    extern void FieldworkShadowProbe(UWorld* World);
+    FieldworkShadowProbe(GetWorld());
+#endif
 }
 
 ASurveyPawn::ASurveyPawn()

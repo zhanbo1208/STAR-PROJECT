@@ -6,6 +6,7 @@
 #include "../SurveyMode.h"
 #include "../SurveyOrbitalStation.h"
 #include "../SurveyPort.h"
+#include "../SurveyShip.h"
 #include "../SurveySettlement.h"
 #include "../SurveyTerrain.h"
 #include "Camera/CameraActor.h"
@@ -113,7 +114,12 @@ bool FCivilArchitectureReview::RunTest(const FString&)
     if(HUD) HUD->bShowHUD=false;
     const bool Checkpoints=P->bCheckpointEnabled,Hidden=P->IsHidden();P->bCheckpointEnabled=false;
     P->SetActorHiddenInGame(true);
-    const FTransform Start=P->GetActorTransform();
+    const FTransform Start=P->GetActorTransform(),Launch=P->Ship->GetActorTransform();
+    const auto Reference=P->BodyFrame;
+    const auto Flight=P->SystemFlight;
+    const auto Visit=P->Station;
+    const bool Flying=P->bFlying;
+    AActor* const FormerTarget=PC->GetViewTarget();
     struct FViewTimes
     {
         FString Scene;
@@ -210,8 +216,12 @@ bool FCivilArchitectureReview::RunTest(const FString&)
         FString Data=TEXT("scene,frame_ms\n");
         for(const auto& Frame:Times->Frames) Data+=FString::Printf(TEXT("%s,%.4f\n"),*Frame.Key,Frame.Value);
         FFileHelper::SaveStringToFile(Data,*(Dir/TEXT("frame-ms.csv")));
-        P->Station=FStationVisit{};P->bFlying=false;P->ApplyReference(ESurveyBody::Meridian);
-        P->SetActorTransform(Start);P->bCheckpointEnabled=Checkpoints;P->SetActorHiddenInGame(Hidden);PC->SetViewTarget(P);Camera->Destroy();
+        P->Station=Visit;P->bFlying=Flying;P->ApplyReference(Reference);
+        P->SystemFlight=Flight;
+        P->SetActorTransform(Start);P->Ship->SetActorTransform(Launch,false,nullptr,ETeleportType::TeleportPhysics);
+        P->StationActor->PositionFor(Visit,Start.GetLocation()*.01);
+        P->bCheckpointEnabled=Checkpoints;P->SetActorHiddenInGame(Hidden);
+        PC->SetViewTarget(IsValid(FormerTarget)?FormerTarget:P);Camera->Destroy();
         if(HUD) HUD->bShowHUD=HadHUD;
     });
     return true;

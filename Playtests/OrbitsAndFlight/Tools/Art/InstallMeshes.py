@@ -27,7 +27,7 @@ def install(name,dest,finishes,centre,extent):
     assert E.get_simple_collision_count(mesh)==0
     assert L.save_loaded_asset(mesh,False)
 
-install('PressureCollar','Ship/Mechanisms','CrewCabin/Finishes',(87.6,119.8,64.65),(63.3,3.4,116.75))
+install('PressureCollar','Ship/Mechanisms','CrewCabin/Finishes',(87.6,119.8,71.874),(63.3,3.4,109.526))
 
 def measured(name,dest,finishes):
     bounds=json.loads((root/'ArtSource/FieldService'/(name+'.json')).read_text())

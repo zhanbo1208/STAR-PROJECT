@@ -28,10 +28,6 @@ def build(k,parts,deck):
         add(k.tube(label,a,b,r,mat,sides=sides))
     def pipe(label,points,r,mat,sides=12):
         for a,b in zip(points,points[1:]):tube(label,a,b,r,mat,sides)
-    def buckle(x,y,z,w,h,mat=METAL):
-        path=[(x-w/2,y,z-h/2),(x+w/2,y,z-h/2),(x+w/2,y,z+h/2),(x-w/2,y,z+h/2),(x-w/2,y,z-h/2)]
-        pipe("Buckle frame",path,.005,mat,10)
-        tube("Buckle roller",path[2],path[3],.008,mat)
     def fixture(x,y,z):
         tube("Flush captive fastener",(x,y,z),(x,y-.004,z),.010,BRONZE,12)
         box("Fastener slot",(x,y-.006,z),(.012,.002,.0019),DARK,.0004)
@@ -56,64 +52,8 @@ def build(k,parts,deck):
         for z in (.25,1.08):
             tube("Service cover dog pivot",(-.752,y,z),(-.724,y,z),.020,BRONZE)
             box("Cast service cover dog",(-.716,y,z-.025),(.024,.017,.068),METAL,.006)
-    # Soft bags bulge between real boundaries; the closure flap and webbing follow that bulge.
-    for index,cx in enumerate((-.126,.688,1.502)):
-        w=(.336,.321,.342)[index]
-        fullness=(.068,.039,.084)[index]
-        fall=(.005,.083,.026)[index]
-        skew=(-.022,.031,-.013)[index]
-        cxstrap=cx+(.012,-.038,.043)[index]
-        def settle(x,y,z):
-            u=(x-cx)/w
-            t=min(1.,max(0.,(z-.611)/.67))
-            return x+skew*t*t,y,z-t*(fall+u*skew*.57+.018*t*(1.-u*u))
-        def front(x,z):
-            u=(x-cx)/w;v=(z-.61)/.66
-            bulge=max(0.,1.-u*u)*max(0.,math.sin(math.pi*v))
-            fold=.013*math.sin(11.*u+5.*v+index)*math.exp(-((v-.18-.11*u)/.21)**2)
-            indent=.012*math.exp(-((x-cxstrap)/.063)**2)
-            return .821-fullness*bulge+.006*math.sin(u*9.+v*15.+index)+fold+indent
-        def row(z,ww,inflate):
-            profile=[(-1.,.12),(-.96,.51),(-.82,.86),(-.51,1.0),(0.,1.0),(.52,1.),(.82,.86),(.96,.51),(1.,.12),
-                     (.98,-.78),(.83,-1.),(-.85,-1.),(-.98,-.75)]
-            return [settle(cx+u*ww,.92+(.92-front(cx+u*ww,z))*-v*inflate,z) for u,v in profile]
-        bag=[row(z,ww,bulge) for z,ww,bulge in ((.603,w*.84,.69),(.628,w*.98,.91),(.70,w,1.),
-                   (.794,w,1.),(.866,w*.987,1.),(.96,w,1.),(1.075,w*.995,1.),
-                   (1.19,w*.97,1.),(1.26,w*.91,.94),(1.286,w*.78,.79))]
-        add(k.loft("Soft specimen carrier",bag,[CLOTH],smooth=56))
-        # Folded front and narrow stitched edge, with straps through a separate metal roller.
-        flap=[]
-        for z,ww in ((1.29,w*.79),(1.258,w*.94),(1.205,w*.97),(1.085,w*.91),(1.066,w*.84)):
-            flap.append([settle(cx+u*ww,front(cx+u*ww,z)-.014,z+.011*u*u) for u in (-1.,-.66,-.33,0.,.33,.66,1.)])
-        verts=[v for line in flap for v in line]
-        faces=[(j*7+i,(j+1)*7+i,(j+1)*7+i+1,j*7+i+1) for j in range(4) for i in range(6)]
-        add(k.mesh("Canvas turnback closure flap",verts,faces,[CLOTH],smooth=55))
-        pipe("Bound flap hem",flap[-1],.005,QUILT)
-        for sgn in (-1.,1.):
-            # Both welts follow the actual loft through the rolled corners.
-            side_seam=[r[2 if sgn<0 else 6] for r in bag]
-            pipe("Raised side welt",side_seam,.0042,CLOTH,8)
-            for i in range(8):
-                z=.665+i*.048
-                x=cx+sgn*w*.745
-                tube("Carrier seam bar tack",settle(x,front(x,z)+.010,z),settle(x,front(x,z+.015)+.010,z+.015),.0017,QUILT,6)
-        # A return under the top flap makes the carry handle lie against the bag at both ends.
-        pipe("Canvas carry loop",[settle(cx+x,y,z) for x,y,z in (
-            (-.095,.889,1.271),(-.075,.902,1.313),(-.035,.915,1.325),
-            (.043,.915,1.322),(.078,.904,1.310),(.092,.891,1.273))],.009,WEB,12)
-        box("Carrier cradle base",(cx,.968,.595),(.759,.323,.040),METAL,.013)
-        for side in (-1.,1.):
-            box("Folded cradle ear",(cx+side*.365,.871,.685),(.025,.173,.182),METAL,.010)
-        rows=[]
-        for z in (.610,.69,.76,.823,.89,.96,1.03,1.10,1.19,1.265,1.287):
-            a,b=[Vector(settle(x,front(x,z)-.029,z)) for x in (cxstrap-.027,cxstrap+.027)]
-            thickness=Vector((0.,.004,0.))
-            rows.append([a,b,b+thickness,a+thickness])
-        add(k.loft("Carrier restraining web",rows,[WEB],smooth=45))
-        bx,by,bz=settle(cxstrap,front(cxstrap,1.034)-.037,1.034)
-        buckle(bx,by,bz,.072,.055)
-        tube("Cam spindle",(bx-.036,by-.002,bz),(bx+.036,by-.002,bz),.005,BRONZE)
-        box("Cam release tang",(bx,by-.007,bz+.001),(.030,.008,.027),BRONZE,.003)
+    import FieldStores
+    FieldStores.build(k,parts)
     for x in (-.78,.22,1.40,2.30,3.05):
         for side in (-1,1):
             if side<0 and .30<x<1.40:continue
@@ -197,9 +137,13 @@ def build(k,parts,deck):
     box("Aft crown closer",(-.88,0.,1.771),(.10,2.36,.058),CAST,.002)
     for side in (-1.,1.):
         box("Aft wall corner closer",(-.896,side*1.16,(base+1.80)/2),(.068,.06,1.80-base),CAST,.002)
-    for i in range(11):
-        x=-.67+i*.385
-        for y in (-.81,-.34,.34,.81):
+    # Each bolt pair follows the edge of its actual floor plate. Keep
+    # the circular access cover independent of the adjacent fasteners.
+    for i in range(8):
+        for dx,y in ((-.221,-.966),(.221,-.966),(-.221,-.365),(.221,-.365),
+                     (-.221,.365),(.221,.365),(-.221,.963),(.221,.963)):
+            x=-.548+i*.523+dx
+            if (x-.94)**2+(y-.446)**2<.277**2:continue
             tube("Recessed deck fastener",(x,y,deck+.002),(x,y,deck+.0047),.012,BRONZE)
             box("Captive deck screw slot",(x,y,deck+.00475),(.014,.0028,.00035),DARK,.00015)
     # Flush access cover on the equipment side of the aisle. The handle folds into its dish.
@@ -279,4 +223,36 @@ def build(k,parts,deck):
         add(k.ring("Seat harness D ring",(rear_x-.028,side*.142,1.14),(1,0,0),.028,.0046,BRONZE,24))
     for z in (.727,.794):
         box("Backrest mounting channel",(rear_x,0,z),(.038,.481,.030),BRONZE,.006)
+
+
+def register(k,objects):
+    """UV zero in cabin metres on level deck plating. Alpha reserves the
+    deck-only wear and the three grades of padded and webbing fabric."""
+    import bpy
+    bpy.context.view_layer.update()
+    for ob in objects:
+        mesh=ob.data
+        if ob.type!='MESH' or len(mesh.materials)!=1:continue
+        slot=mesh.materials[0].name
+        name=ob.name.split('.')[0]
+        if slot not in (TREAD,DECK_SKIN,'M_Seat_Fabric',QUILT):continue
+        k._attributes(mesh,.13)
+        uv=mesh.uv_layers['UVDetail'].uv
+        colour=mesh.color_attributes['SurfaceFinish'].data
+        if slot in (TREAD,DECK_SKIN):
+            if name not in ('Removable floor plate','Recessed aisle tread runner','Recessed service access cover'):continue
+            for f in mesh.polygons:
+                if (ob.matrix_world.to_3x3()@f.normal).normalized().z<.67:continue
+                for i in f.loop_indices:
+                    pt=ob.matrix_world@mesh.vertices[mesh.loops[i].vertex_index].co
+                    uv[i].vector=(pt.x,1+pt.y)
+                    colour[i].color=(*colour[i].color[:3],.125 if slot==TREAD else .375)
+            continue
+        if slot=='M_Seat_Fabric':
+            strap=any(k in name.lower() for k in ('harness','ribbon','selvedge','strap','restraining','web'))
+            cut=.20 if strap else .612 if name in ('Seat side bolster','Head support','Lumbar bolster','Headrest cover') else .415
+        else:
+            cut=.157 if any(s in name.lower() for s in ('seam','piping','bound','roll','welt','hem','edge','flap')) else .595
+        for i,c in enumerate(colour):
+            c.color=(*c.color[:3],cut)
 

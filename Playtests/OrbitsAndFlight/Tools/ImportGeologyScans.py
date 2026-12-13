@@ -179,6 +179,9 @@ def terrain(stone):
     inputs["ProvinceMap"]=tex_parameter(m,"ProvinceMap","T_GeologicalProvinces",-2570)
     inputs["DepthMap"]=tex_parameter(m,"DepthMap","T_DepositDepth",-2390)
     src=(SHADERS/"GeologicalProvince.ush").read_text()+(SHADERS/"ScannedTerrain.ush").read_text()
+    if not stone:
+        inputs["ValleyMap"]=tex_parameter(m,"ValleyMap","T_MeridianFan",-2740)
+        src=src.replace("// Regional bedding", (SHADERS/"MeridianFan.ush").read_text())
     finish(m,shader(m,src,inputs,physical_outputs("WorldNormal")),"WorldNormal")
     return m
 
@@ -329,7 +332,17 @@ def refresh_provinces():
 
 
 if __name__=="__main__":
-    if "-ApproachPigmentsOnly" in ue.SystemLibrary.get_command_line():
+    if "-MeridianFanOnly" in ue.SystemLibrary.get_command_line():
+        for name in ('T_SandyGravelColor','T_SandyGravelNormal','T_SandyGravelFieldARM',
+                     'T_BasaltFaceColor','T_BasaltFaceNormal','T_BasaltFaceARM','T_GeologicalProvinces','T_DepositDepth'):
+            TEX[name]=L.load_asset(DEST+'/'+name)
+            assert isinstance(TEX[name],ue.Texture2D),name
+        terrain(False)
+        valley=TEX['T_MeridianFan']
+        assert not valley.get_editor_property('srgb')
+        assert valley.get_editor_property('compression_settings')==ue.TextureCompressionSettings.TC_MASKS
+        ue.log('Fieldwork surface M_PlanetDeposits uses '+valley.get_path_name())
+    elif "-ApproachPigmentsOnly" in ue.SystemLibrary.get_command_line():
         refresh_provinces()
     else:
         main()

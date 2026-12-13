@@ -1,0 +1,556 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "FirstArcade.fbx": {
+   "collision": [],
+   "max_m": [
+    7.173500061035156,
+    5.840000629425049,
+    7.843325614929199
+   ],
+   "min_m": [
+    -7.173500061035156,
+    -7.00600004196167,
+    -0.8300000429153442
+   ],
+   "sha256": "21713085e56f22672a100666edb2ea106151b3434dd423b0ea9322b86fe991b0",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "EnamelCream",
+      "BrushedNickel",
+      "DoorBrass",
+      "GalleryTeal",
+      "WindowGasket",
+      "OxidePrimer",
+      "CraneOchre",
+      "CeramicLagging",
+      "TransitTeal",
+      "LampOpal",
+      "TransitGlazing",
+      "ServiceIvory"
+     ],
+     "max_m": [
+      7.173500061035156,
+      5.840000629425049,
+      7.843325614929199
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -7.173500061035156,
+      -7.00600004196167,
+      -0.8300000429153442
+     ],
+     "name": "FirstArcade",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.04875,
+     "triangles": 28460,
+     "triangles_by_material": {
+      "BrushedNickel": 1436,
+      "CastAggregate": 2444,
+      "CeramicLagging": 808,
+      "CraneOchre": 1592,
+      "DoorBrass": 760,
+      "EnamelCream": 1880,
+      "GalleryTeal": 8176,
+      "LampOpal": 120,
+      "MillSteel": 7160,
+      "OxidePrimer": 376,
+      "ServiceIvory": 752,
+      "TransitGlazing": 2212,
+      "TransitTeal": 120,
+      "WindowGasket": 624
+     },
+     "triangles_with_uv_area": 28460,
+     "unbevelled_88_to_92_degree_edges": 2081,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.00692,
+      "CeramicLagging": 1.99874,
+      "CraneOchre": 1.94257,
+      "DoorBrass": 2.00691,
+      "EnamelCream": 2.00692,
+      "GalleryTeal": 2.00691,
+      "LampOpal": 2.08333,
+      "MillSteel": 2.00695,
+      "OxidePrimer": 2.00692,
+      "ServiceIvory": 2.00692,
+      "TransitGlazing": 2.00696,
+      "TransitTeal": 2.08333,
+      "WindowGasket": 2.00694
+     },
+     "vertices": 14784,
+     "welded_manifold_edges": 42690
+    }
+   ]
+  },
+  "LoadingCurb.fbx": {
+   "collision": [],
+   "max_m": [
+    0.5000006556510925,
+    9.750999450683594,
+    0.11800000071525574
+   ],
+   "min_m": [
+    -0.5000008344650269,
+    -7.739999771118164,
+    -0.2639999985694885
+   ],
+   "sha256": "e78651f8082e94ed3746b075a8d2d4877568896a473a7bc58309021bfef16c98",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "EnamelCream",
+      "MillSteel"
+     ],
+     "max_m": [
+      0.5000006556510925,
+      9.750999450683594,
+      0.11800000071525574
+     ],
+     "median_uv_tiles_per_metre": 2.08333,
+     "min_m": [
+      -0.5000008344650269,
+      -7.739999771118164,
+      -0.2639999985694885
+     ],
+     "name": "LoadingCurb",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.66667,
+     "triangles": 60,
+     "triangles_by_material": {
+      "CastAggregate": 12,
+      "EnamelCream": 24,
+      "MillSteel": 24
+     },
+     "triangles_with_uv_area": 60,
+     "unbevelled_88_to_92_degree_edges": 60,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "CastAggregate": 2.08333,
+      "EnamelCream": 2.08333,
+      "MillSteel": 2.08333
+     },
+     "vertices": 40,
+     "welded_manifold_edges": 90
+    }
+   ]
+  },
+  "PublicCanopy.fbx": {
+   "collision": [],
+   "max_m": [
+    8.11859130859375,
+    13.647653579711914,
+    5.1671247482299805
+   ],
+   "min_m": [
+    -12.36500072479248,
+    3.150402069091797,
+    -0.07999999821186066
+   ],
+   "sha256": "519d4f53ddbfe531135ab579dc126c9fd564d46905940d57be2f7e1c8fdfc17c",
+   "surfaces": [
+    {
+     "material_slots": [
+      "GalleryTeal",
+      "CastAggregate",
+      "MillSteel",
+      "BrushedNickel",
+      "DoorBrass",
+      "EnamelCream",
+      "TransitGlazing",
+      "OxidePrimer",
+      "TransitTeal",
+      "LampOpal"
+     ],
+     "max_m": [
+      8.11859130859375,
+      13.647653579711914,
+      5.1671247482299805
+     ],
+     "median_uv_tiles_per_metre": 2.00704,
+     "min_m": [
+      -12.36500072479248,
+      3.150402069091797,
+      -0.07999999821186066
+     ],
+     "name": "PublicCanopy",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.08236,
+     "triangles": 10128,
+     "triangles_by_material": {
+      "BrushedNickel": 1072,
+      "CastAggregate": 60,
+      "DoorBrass": 724,
+      "EnamelCream": 1128,
+      "GalleryTeal": 2680,
+      "LampOpal": 240,
+      "MillSteel": 2480,
+      "OxidePrimer": 376,
+      "TransitGlazing": 752,
+      "TransitTeal": 616
+     },
+     "triangles_with_uv_area": 10128,
+     "unbevelled_88_to_92_degree_edges": 1243,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.00521,
+      "CastAggregate": 2.08332,
+      "DoorBrass": 2.08225,
+      "EnamelCream": 2.00034,
+      "GalleryTeal": 2.00685,
+      "LampOpal": 2.08332,
+      "MillSteel": 2.00388,
+      "OxidePrimer": 2.00153,
+      "TransitGlazing": 2.00034,
+      "TransitTeal": 2.03693
+     },
+     "vertices": 5272,
+     "welded_manifold_edges": 15092
+    }
+   ]
+  },
+  "RelayCabinet.fbx": {
+   "collision": [],
+   "max_m": [
+    0.8144999742507935,
+    0.4775000512599945,
+    1.8910000324249268
+   ],
+   "min_m": [
+    -0.8144999742507935,
+    -0.561500072479248,
+    -0.05000000074505806
+   ],
+   "sha256": "878a5dab5615427ebd76667dbc9f805c1b53b58d6c07dfc400abed860bcf7e37",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "CastAggregate",
+      "GalleryTeal",
+      "BrushedNickel",
+      "EnamelCream",
+      "WindowGasket",
+      "DoorBrass",
+      "LampOpal"
+     ],
+     "max_m": [
+      0.8144999742507935,
+      0.4775000512599945,
+      1.8910000324249268
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -0.8144999742507935,
+      -0.561500072479248,
+      -0.05000000074505806
+     ],
+     "name": "RelayCabinet",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03974,
+     "triangles": 7448,
+     "triangles_by_material": {
+      "BrushedNickel": 2180,
+      "CastAggregate": 60,
+      "DoorBrass": 1368,
+      "EnamelCream": 436,
+      "GalleryTeal": 1752,
+      "LampOpal": 88,
+      "MillSteel": 1188,
+      "WindowGasket": 376
+     },
+     "triangles_with_uv_area": 7448,
+     "unbevelled_88_to_92_degree_edges": 444,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.00694,
+      "CastAggregate": 2.08333,
+      "DoorBrass": 2.00692,
+      "EnamelCream": 2.0148,
+      "GalleryTeal": 2.00693,
+      "LampOpal": 2.08332,
+      "MillSteel": 2.00692,
+      "WindowGasket": 2.00693
+     },
+     "vertices": 3840,
+     "welded_manifold_edges": 11172
+    }
+   ]
+  },
+  "RoadSlot.fbx": {
+   "collision": [],
+   "max_m": [
+    0.5354999899864197,
+    0.26350003480911255,
+    0.04800000041723251
+   ],
+   "min_m": [
+    -0.5354999899864197,
+    -0.26350003480911255,
+    -0.02500000037252903
+   ],
+   "sha256": "86bcfd5f782f460adc2e167f8b42267db8c08af54c8b612758b920383b880c50",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "WindowGasket",
+      "MillSteel",
+      "BrushedNickel"
+     ],
+     "max_m": [
+      0.5354999899864197,
+      0.26350003480911255,
+      0.04800000041723251
+     ],
+     "median_uv_tiles_per_metre": 2.08333,
+     "min_m": [
+      -0.5354999899864197,
+      -0.26350003480911255,
+      -0.02500000037252903
+     ],
+     "name": "RoadSlot",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.54222,
+     "triangles": 300,
+     "triangles_by_material": {
+      "BrushedNickel": 12,
+      "CastAggregate": 60,
+      "MillSteel": 168,
+      "WindowGasket": 60
+     },
+     "triangles_with_uv_area": 300,
+     "unbevelled_88_to_92_degree_edges": 244,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.08333,
+      "MillSteel": 2.08333,
+      "WindowGasket": 2.08333
+     },
+     "vertices": 184,
+     "welded_manifold_edges": 450
+    }
+   ]
+  },
+  "SpoolMart.fbx": {
+   "collision": [],
+   "max_m": [
+    5.633499622344971,
+    6.2400007247924805,
+    9.300999641418457
+   ],
+   "min_m": [
+    -5.633500576019287,
+    -7.406000137329102,
+    -0.8300000429153442
+   ],
+   "sha256": "06a91baf56b167629caef2ae0036a88fb4881e5e119b840caca17c68c46e2552",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "EnamelCream",
+      "BrushedNickel",
+      "DoorBrass",
+      "GalleryTeal",
+      "WindowGasket",
+      "OxidePrimer",
+      "CraneOchre",
+      "CeramicLagging",
+      "TransitTeal",
+      "LampOpal",
+      "TransitGlazing",
+      "ServiceIvory"
+     ],
+     "max_m": [
+      5.633499622344971,
+      6.2400007247924805,
+      9.300999641418457
+     ],
+     "median_uv_tiles_per_metre": 2.00694,
+     "min_m": [
+      -5.633500576019287,
+      -7.406000137329102,
+      -0.8300000429153442
+     ],
+     "name": "SpoolMart",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.06317,
+     "triangles": 23156,
+     "triangles_by_material": {
+      "BrushedNickel": 2336,
+      "CastAggregate": 1692,
+      "CeramicLagging": 564,
+      "CraneOchre": 464,
+      "DoorBrass": 6756,
+      "EnamelCream": 1536,
+      "GalleryTeal": 3272,
+      "LampOpal": 120,
+      "MillSteel": 2736,
+      "OxidePrimer": 1400,
+      "ServiceIvory": 376,
+      "TransitGlazing": 1128,
+      "TransitTeal": 120,
+      "WindowGasket": 656
+     },
+     "triangles_with_uv_area": 23156,
+     "unbevelled_88_to_92_degree_edges": 2194,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.04763,
+      "CastAggregate": 2.00692,
+      "CeramicLagging": 2.00692,
+      "CraneOchre": 2.00692,
+      "DoorBrass": 2.00691,
+      "EnamelCream": 2.00693,
+      "GalleryTeal": 2.00693,
+      "LampOpal": 2.08333,
+      "MillSteel": 2.00693,
+      "OxidePrimer": 2.0148,
+      "ServiceIvory": 2.00693,
+      "TransitGlazing": 2.00692,
+      "TransitTeal": 2.08333,
+      "WindowGasket": 2.00693
+     },
+     "vertices": 12040,
+     "welded_manifold_edges": 34734
+    }
+   ]
+  },
+  "WashArcade.fbx": {
+   "collision": [],
+   "max_m": [
+    8.126999855041504,
+    6.440000534057617,
+    7.611999988555908
+   ],
+   "min_m": [
+    -8.126999855041504,
+    -7.605999946594238,
+    -0.8300000429153442
+   ],
+   "sha256": "27835fd49023720401781d522e7a03fcfe9ea861b332bf25d2fa9ede0bb6292e",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "EnamelCream",
+      "BrushedNickel",
+      "DoorBrass",
+      "GalleryTeal",
+      "WindowGasket",
+      "OxidePrimer",
+      "CraneOchre",
+      "CeramicLagging",
+      "TransitTeal",
+      "LampOpal",
+      "TransitGlazing",
+      "ServiceIvory"
+     ],
+     "max_m": [
+      8.126999855041504,
+      6.440000534057617,
+      7.611999988555908
+     ],
+     "median_uv_tiles_per_metre": 2.00694,
+     "min_m": [
+      -8.126999855041504,
+      -7.605999946594238,
+      -0.8300000429153442
+     ],
+     "name": "WashArcade",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.05512,
+     "triangles": 25048,
+     "triangles_by_material": {
+      "BrushedNickel": 940,
+      "CastAggregate": 2820,
+      "CeramicLagging": 444,
+      "CraneOchre": 464,
+      "DoorBrass": 3868,
+      "EnamelCream": 2904,
+      "GalleryTeal": 4024,
+      "LampOpal": 240,
+      "MillSteel": 2668,
+      "OxidePrimer": 3052,
+      "ServiceIvory": 1692,
+      "TransitGlazing": 1128,
+      "TransitTeal": 240,
+      "WindowGasket": 564
+     },
+     "triangles_with_uv_area": 25048,
+     "unbevelled_88_to_92_degree_edges": 2070,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.00693,
+      "CeramicLagging": 2.01479,
+      "CraneOchre": 2.00692,
+      "DoorBrass": 2.00692,
+      "EnamelCream": 2.01479,
+      "GalleryTeal": 2.00691,
+      "LampOpal": 2.08333,
+      "MillSteel": 2.01479,
+      "OxidePrimer": 1.98751,
+      "ServiceIvory": 2.00692,
+      "TransitGlazing": 2.00694,
+      "TransitTeal": 2.08333,
+      "WindowGasket": 2.00692
+     },
+     "vertices": 13012,
+     "welded_manifold_edges": 37552
+    }
+   ]
+  }
+ }
+}

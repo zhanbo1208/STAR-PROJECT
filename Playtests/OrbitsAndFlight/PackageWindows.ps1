@@ -1,8 +1,12 @@
 param([string]$EngineRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'UNREAL ENGINE/UE_5.8'),
       [string]$ArchiveDirectory = (Join-Path $PSScriptRoot 'Build/Native'),
       [ValidateSet('Development','Shipping')][string]$Configuration='Development',
-      [string]$StagingProject = (Join-Path $PSScriptRoot 'Build/CookProject/StarProject'))
+      [string]$StagingProject = (Join-Path $PSScriptRoot 'Build/CookProject/StarProject'),
+      [switch]$IncrementalArtReview)
 $ErrorActionPreference = 'Stop'
+if ($IncrementalArtReview -and $Configuration -ne 'Development') {
+    throw 'Incremental art review requires a Development target.'
+}
 $gameInputs = @('StarProject.uproject','Source','Config','Content','Plugins')
 function Get-ChangedGameInputs([string]$revision) {
     git -C $PSScriptRoot diff --name-only $revision -- @gameInputs
@@ -30,7 +34,22 @@ Copy-Item (Join-Path $PSScriptRoot 'StarProject.uproject') $project -Force
 $archive = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ArchiveDirectory)
 $prerequisites = @()
 if ($Configuration -eq 'Shipping') { $prerequisites = @('-prereqs') }
-& (Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat') -WaitForUATMutex BuildCookRun "-project=$project" '-ubtargs=-WaitMutex -NoHotReloadFromIDE -UBAHost=127.0.0.1' '-AdditionalCookerOptions=-NoTraceServer -TraceAutoStart=0' -noP4 -platform=Win64 "-clientconfig=$Configuration" -build -cook -stage -pak -archive "-archivedirectory=$archive" @prerequisites -unattended -utf8output
+$outputArgs = @('-archive', "-archivedirectory=$archive")
+$buildArgs = @('-build')
+$cookOptions = '-NoTraceServer -TraceAutoStart=0'
+if ($IncrementalArtReview) {
+    # The art loop compiles both targets separately. Stage the executable
+    # and the changed packages in their single playable location.
+    if (!(Test-Path -LiteralPath (Join-Path $stagingProject 'Binaries/Win64/StarProject.exe'))) {
+        throw 'Build the Windows Development game for the staging project first.'
+    }
+    $buildArgs = @('-skipbuild')
+    $outputArgs = @('-legacyiterative', "-stagingdirectory=$archive", '-nodebuginfo')
+    $cookOptions += ' -legacyiterative -NoShaderWorkerTrace -NoAssetRegistryCache -CoreLimit=6'
+    if (${env:UE-LocalDataCachePath}) { $cookOptions += " -LocalDataCachePath=${env:UE-LocalDataCachePath}" }
+    if (${env:UE-ZenLocalDataCacheReadOnly} -eq 'true') { $cookOptions += ' -ZenLocalDataCacheReadOnly=true' }
+}
+& (Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat') -WaitForUATMutex BuildCookRun "-project=$project" '-ubtargs=-WaitMutex -NoHotReloadFromIDE -UBAHost=127.0.0.1' "-AdditionalCookerOptions=$cookOptions" -noP4 -platform=Win64 "-clientconfig=$Configuration" @buildArgs -cook -stage -pak @outputArgs @prerequisites -unattended -utf8output
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($sourceRevision) {
     $windows = Join-Path $archive 'Windows'

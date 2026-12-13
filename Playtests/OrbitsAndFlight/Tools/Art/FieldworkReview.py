@@ -104,7 +104,7 @@ def metrics(path):
     emit(path/'times.csv',fields,result)
     print(result[-1])
 
-def film(path):
+def film(path,destination=None):
     frames=defaultdict(list)
     for row in rows(path/'poses.csv'):
         frames[row['view']].append(row)
@@ -118,7 +118,7 @@ def film(path):
         assert f"{info['width']}x{info['height']}"==settings(path)['size']
         assert float(poses[len(poses)//2]['t'])==.5
         items.append([key,len(poses),info['duration'],movie.stat().st_size,sha(movie),sha(movie.with_suffix('.jpg'))])
-    emit(path/'videos.csv',('view','frames','seconds','bytes','sha256_movie','sha256_still'),items)
+    emit((destination or path)/'videos.csv',('view','frames','seconds','bytes','sha256_movie','sha256_still'),items)
     print(len(items),'clips',sum(len(p) for p in frames.values()),'frames')
 
 def compare(source,target):

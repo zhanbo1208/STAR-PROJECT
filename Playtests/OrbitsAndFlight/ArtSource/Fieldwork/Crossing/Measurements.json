@@ -1,0 +1,490 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "ConcourseSteps.fbx": {
+   "collision": [],
+   "max_m": [
+    1.2310004234313965,
+    -1.5514538288116455,
+    2.931288957595825
+   ],
+   "min_m": [
+    -1.2309997081756592,
+    -5.55150032043457,
+    0.24186426401138306
+   ],
+   "sha256": "5025dcdc6d31b59eb71947df24b8e0284f40dea640ac9fcfc02e01098ec184df",
+   "surfaces": [
+    {
+     "material_slots": [
+      "TractionIron",
+      "CraneOchre",
+      "WindowGasket",
+      "AxlePolish",
+      "ServiceDiffuser",
+      "DoorBrass"
+     ],
+     "max_m": [
+      1.2310004234313965,
+      -1.5514538288116455,
+      2.931288957595825
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -1.2309997081756592,
+      -5.55150032043457,
+      0.24186426401138306
+     ],
+     "name": "ConcourseSteps",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0116,
+     "triangles": 30812,
+     "triangles_by_material": {
+      "AxlePolish": 8536,
+      "CraneOchre": 2444,
+      "DoorBrass": 800,
+      "ServiceDiffuser": 1128,
+      "TractionIron": 8128,
+      "WindowGasket": 9776
+     },
+     "triangles_with_uv_area": 30812,
+     "unbevelled_88_to_92_degree_edges": 536,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00693,
+      "CraneOchre": 2.00693,
+      "DoorBrass": 1.99243,
+      "ServiceDiffuser": 2.00696,
+      "TractionIron": 2.00693,
+      "WindowGasket": 2.00692
+     },
+     "vertices": 15776,
+     "welded_manifold_edges": 46218
+    }
+   ]
+  },
+  "ExpressBaggage.fbx": {
+   "collision": [],
+   "max_m": [
+    0.25699999928474426,
+    0.1600000113248825,
+    0.25761669874191284
+   ],
+   "min_m": [
+    -0.25699999928474426,
+    -0.1600000113248825,
+    0.0015000011771917343
+   ],
+   "sha256": "c86f59375789cbdd1d12b0e491fdd11e894b43ab6d1f5387f318f98ef810bd05",
+   "surfaces": [
+    {
+     "material_slots": [
+      "SaddleWeave",
+      "WindowGasket",
+      "TractionIron",
+      "OxidePrimer",
+      "AxlePolish",
+      "DoorBrass",
+      "EnamelCream",
+      "CraneOchre"
+     ],
+     "max_m": [
+      0.25699999928474426,
+      0.1600000113248825,
+      0.25761669874191284
+     ],
+     "median_uv_tiles_per_metre": 2.00692,
+     "min_m": [
+      -0.25699999928474426,
+      -0.1600000113248825,
+      0.0015000011771917343
+     ],
+     "name": "ExpressBaggage",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02127,
+     "triangles": 2696,
+     "triangles_by_material": {
+      "AxlePolish": 752,
+      "CraneOchre": 188,
+      "DoorBrass": 112,
+      "EnamelCream": 188,
+      "OxidePrimer": 376,
+      "SaddleWeave": 188,
+      "TractionIron": 564,
+      "WindowGasket": 328
+     },
+     "triangles_with_uv_area": 2696,
+     "unbevelled_88_to_92_degree_edges": 86,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00692,
+      "CraneOchre": 2.00692,
+      "DoorBrass": 2.00247,
+      "EnamelCream": 2.00692,
+      "OxidePrimer": 2.00692,
+      "SaddleWeave": 2.00692,
+      "TractionIron": 2.00692,
+      "WindowGasket": 1.97658
+     },
+     "vertices": 1384,
+     "welded_manifold_edges": 4044
+    }
+   ]
+  },
+  "PlatformEdge.fbx": {
+   "collision": [],
+   "max_m": [
+    2.999000310897827,
+    -2.607499837875366,
+    0.2939999997615814
+   ],
+   "min_m": [
+    -2.998999834060669,
+    -11.274999618530273,
+    0.23999999463558197
+   ],
+   "sha256": "870ea4094bf879ca55bfb5d2ce27d2886463d9772cf92546b5b05973587eeb08",
+   "surfaces": [
+    {
+     "material_slots": [
+      "TractionIron",
+      "CraneOchre",
+      "OxidePrimer",
+      "AxlePolish",
+      "WindowGasket"
+     ],
+     "max_m": [
+      2.999000310897827,
+      -2.607499837875366,
+      0.2939999997615814
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -2.998999834060669,
+      -11.274999618530273,
+      0.23999999463558197
+     ],
+     "name": "PlatformEdge",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0011,
+     "triangles": 21844,
+     "triangles_by_material": {
+      "AxlePolish": 1316,
+      "CraneOchre": 1128,
+      "OxidePrimer": 2256,
+      "TractionIron": 2068,
+      "WindowGasket": 15076
+     },
+     "triangles_with_uv_area": 21844,
+     "unbevelled_88_to_92_degree_edges": 36,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00696,
+      "CraneOchre": 2.00696,
+      "OxidePrimer": 2.00697,
+      "TractionIron": 2.00697,
+      "WindowGasket": 2.00696
+     },
+     "vertices": 11160,
+     "welded_manifold_edges": 32766
+    }
+   ]
+  },
+  "SaloonLeaf.fbx": {
+   "collision": [],
+   "max_m": [
+    0.5224999785423279,
+    0.07550003379583359,
+    3.736821174621582
+   ],
+   "min_m": [
+    -0.5224999785423279,
+    -0.04300003871321678,
+    1.4355000257492065
+   ],
+   "sha256": "dc705eaafa9a5a98bd5bd805ec73cba906df2f37bcfd9d489593fed7ee2c396e",
+   "surfaces": [
+    {
+     "material_slots": [
+      "EnamelCream",
+      "TractionIron",
+      "WindowGasket",
+      "DoorBrass",
+      "AxlePolish",
+      "TransitTeal",
+      "TransitGlazing",
+      "LowMarker"
+     ],
+     "max_m": [
+      0.5224999785423279,
+      0.07550003379583359,
+      3.736821174621582
+     ],
+     "median_uv_tiles_per_metre": 2.00697,
+     "min_m": [
+      -0.5224999785423279,
+      -0.04300003871321678,
+      1.4355000257492065
+     ],
+     "name": "SaloonLeaf",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.05651,
+     "triangles": 5800,
+     "triangles_by_material": {
+      "AxlePolish": 1264,
+      "DoorBrass": 376,
+      "EnamelCream": 864,
+      "LowMarker": 376,
+      "TractionIron": 1160,
+      "TransitGlazing": 108,
+      "TransitTeal": 752,
+      "WindowGasket": 900
+     },
+     "triangles_with_uv_area": 5800,
+     "unbevelled_88_to_92_degree_edges": 460,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00694,
+      "DoorBrass": 2.00692,
+      "EnamelCream": 2.00694,
+      "LowMarker": 2.00692,
+      "TractionIron": 2.01479,
+      "TransitGlazing": 2.08333,
+      "TransitTeal": 2.00692,
+      "WindowGasket": 2.01477
+     },
+     "vertices": 3080,
+     "welded_manifold_edges": 8140
+    }
+   ]
+  },
+  "SaloonTrack.fbx": {
+   "collision": [],
+   "max_m": [
+    2.250500202178955,
+    -1.6464999914169312,
+    3.8454999923706055
+   ],
+   "min_m": [
+    -2.250499725341797,
+    -1.9824999570846558,
+    1.3850001096725464
+   ],
+   "sha256": "2f34c766de45ad889f311e2d34a028d4f9fbca8f89515afaed42f2ea59ae83ee",
+   "surfaces": [
+    {
+     "material_slots": [
+      "EnamelCream",
+      "TractionIron",
+      "WindowGasket",
+      "AxlePolish",
+      "TransitTeal",
+      "ServiceDiffuser"
+     ],
+     "max_m": [
+      2.250500202178955,
+      -1.6464999914169312,
+      3.8454999923706055
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -2.250499725341797,
+      -1.9824999570846558,
+      1.3850001096725464
+     ],
+     "name": "SaloonTrack",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00832,
+     "triangles": 3848,
+     "triangles_by_material": {
+      "AxlePolish": 940,
+      "EnamelCream": 188,
+      "ServiceDiffuser": 188,
+      "TractionIron": 1692,
+      "TransitTeal": 188,
+      "WindowGasket": 652
+     },
+     "triangles_with_uv_area": 3848,
+     "unbevelled_88_to_92_degree_edges": 48,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00693,
+      "EnamelCream": 2.00693,
+      "ServiceDiffuser": 2.00692,
+      "TractionIron": 2.00693,
+      "TransitTeal": 2.00693,
+      "WindowGasket": 2.00694
+     },
+     "vertices": 1968,
+     "welded_manifold_edges": 5772
+    }
+   ]
+  },
+  "StepLanding.fbx": {
+   "collision": [],
+   "max_m": [
+    2.7320001125335693,
+    -3.244999885559082,
+    0.29749998450279236
+   ],
+   "min_m": [
+    -2.731999635696411,
+    -10.8100004196167,
+    0.24800001084804535
+   ],
+   "sha256": "1169d8af3c0975998e54a508c54f94763ca6494ee43372b6d0cb72775e014b10",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CabinLinoleum",
+      "CastAggregate",
+      "WindowGasket",
+      "TractionIron",
+      "CraneOchre",
+      "AxlePolish"
+     ],
+     "max_m": [
+      2.7320001125335693,
+      -3.244999885559082,
+      0.29749998450279236
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -2.731999635696411,
+      -10.8100004196167,
+      0.24800001084804535
+     ],
+     "name": "StepLanding",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 6768,
+     "triangles_by_material": {
+      "AxlePolish": 2632,
+      "CabinLinoleum": 376,
+      "CastAggregate": 2632,
+      "CraneOchre": 376,
+      "TractionIron": 376,
+      "WindowGasket": 376
+     },
+     "triangles_with_uv_area": 6768,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00697,
+      "CabinLinoleum": 2.00691,
+      "CastAggregate": 2.00671,
+      "CraneOchre": 2.00696,
+      "TractionIron": 2.00696,
+      "WindowGasket": 2.00696
+     },
+     "vertices": 3456,
+     "welded_manifold_edges": 10152
+    }
+   ]
+  },
+  "VestibuleCeiling.fbx": {
+   "collision": [],
+   "max_m": [
+    7.671500205993652,
+    1.4495006799697876,
+    3.8244998455047607
+   ],
+   "min_m": [
+    -7.671500205993652,
+    -1.5115001201629639,
+    2.1670000553131104
+   ],
+   "sha256": "fc67d8d0ba5175b409612103a0dc335f7b34a4ef2ae3a1c1e356a09a9d83d4d2",
+   "surfaces": [
+    {
+     "material_slots": [
+      "EnamelCream",
+      "TractionIron",
+      "AxlePolish",
+      "WindowGasket",
+      "ServiceDiffuser",
+      "DoorBrass"
+     ],
+     "max_m": [
+      7.671500205993652,
+      1.4495006799697876,
+      3.8244998455047607
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -7.671500205993652,
+      -1.5115001201629639,
+      2.1670000553131104
+     ],
+     "name": "VestibuleCeiling",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01198,
+     "triangles": 23156,
+     "triangles_by_material": {
+      "AxlePolish": 9024,
+      "DoorBrass": 1120,
+      "EnamelCream": 3948,
+      "ServiceDiffuser": 1880,
+      "TractionIron": 5264,
+      "WindowGasket": 1920
+     },
+     "triangles_with_uv_area": 23156,
+     "unbevelled_88_to_92_degree_edges": 416,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 2.00694,
+      "DoorBrass": 1.95131,
+      "EnamelCream": 2.00692,
+      "ServiceDiffuser": 2.00691,
+      "TractionIron": 2.00693,
+      "WindowGasket": 2.01479
+     },
+     "vertices": 11840,
+     "welded_manifold_edges": 34734
+    }
+   ]
+  }
+ }
+}
