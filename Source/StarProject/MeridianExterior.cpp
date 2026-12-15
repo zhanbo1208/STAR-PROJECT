@@ -397,4 +397,3 @@ void FKit::Avenue(TFunctionRef<double(double,double)> Ground)
     }
 }
 }
-

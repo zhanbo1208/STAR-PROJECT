@@ -41,6 +41,9 @@ bool FSurveyFieldMapTest::RunTest(const FString&)
         TestTrue(TEXT("Pad is ahead of pilot"), Map.Project(Map.Local(Pad)).Y < -.01);
         TestEqual(TEXT("East in the port frame"), Map.Bearing(), 90);
         TestTrue(TEXT("Adjacent hangars included"), Map.Blocks.Num() >= 4);
+        if (I < 2)
+            TestEqual(TEXT("Both ships are marked from the west stands"), Map.Pins.FilterByPredicate(
+                [](const FSurveyFieldMap::FPin& Pin) { return Pin.Kind == FSurveyFieldMap::ESymbol::Vessel; }).Num(), 2);
     }
     const FVector Exit = Port->StationExit(false);
     Pilot->TeleportDeveloper(Exit, Port->GetActorRightVector());

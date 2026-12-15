@@ -346,4 +346,3 @@ void UStationResidence::AdvanceMachines(double Dt,int Zone,FVector Eye)
         if(!A->IsPlaying() && A->Sound)A->Play(FMath::Fmod(V.U*Job.Duration,4.f));
     }
 }
-

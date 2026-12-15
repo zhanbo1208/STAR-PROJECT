@@ -61,4 +61,3 @@ subprocess.run(common+["-threads","3","-i",str(dest),"-map","0:v:0","-map","0:a:
     "-enc_time_base:v","demux","-f","null","-"],check=True)
 (run/"recording.json").write_text(json.dumps(dict(frames=len(frames),duration=duration,rate=rate,events=events,
     full_decode="passed"),ensure_ascii=False,indent=2),encoding="utf-8")
-

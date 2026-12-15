@@ -547,4 +547,3 @@ def wayside(m):
     b(14.917,0,.012,.073,58.501,.02,"brass")
     for y in (-14.35,2.981,14.927):gantry(m,y)
     return m
-

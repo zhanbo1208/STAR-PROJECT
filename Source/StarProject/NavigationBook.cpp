@@ -39,8 +39,9 @@ public:
         auto Button=[](const TCHAR* Label,TFunction<FReply()> Fn){return SNew(SButton).Text(FText::FromString(Label)).OnClicked_Lambda(MoveTemp(Fn));};
         if (Pilot->CanChangeVessel())
         {
-            const TCHAR* Change = Pilot->IsSurveyLaunch() ? TEXT("Hangar   /   Return to original ship") : TEXT("Hangar   /   Switch to Survey Launch");
-            Form->InsertSlot(1).AutoHeight().Padding(0,4)[Button(Change,[this]{
+            const FString Change=FString::Printf(TEXT("Hangar %02d   /   %s"),Pilot->ParkedHangarNumber(),
+                Pilot->IsSurveyLaunch()?TEXT("Return to original ship"):TEXT("Switch to Survey Launch"));
+            Form->InsertSlot(1).AutoHeight().Padding(0,4)[Button(*Change,[this]{
                 if (Pilot->ChangeVessel()) Pilot->CloseNavigation();
                 else Status->SetText(FText::FromString(TEXT("Stand beside your parked ship in the hangar.")));
                 return FReply::Handled();

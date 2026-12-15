@@ -30,4 +30,3 @@ struct FGinkgoLine
     void Advance(double Seconds,bool Occupied);
     FString State() const;
 };
-

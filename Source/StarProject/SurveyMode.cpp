@@ -26,6 +26,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -115,7 +116,7 @@ FSkidContact SampleSkids(UWorld* World,const FVector& Center,const FQuat& Frame,
     return Contact;
 }
 
-FVector SweepRock(UWorld* World,const FVector& Start,const FVector& End,bool Flying, ECollisionChannel Channel=ECC_GameTraceChannel1,FVector BodyUp=FVector::ZeroVector)
+FVector SweepRock(UWorld* World,const FVector& Start,const FVector& End,bool Flying, ECollisionChannel Channel=ECC_GameTraceChannel1,FVector BodyUp=FVector::ZeroVector,const AActor* Ignore=nullptr)
 {
     const FVector Up=BodyUp.IsNearlyZero()?Start.GetSafeNormal():BodyUp;
     // Keep shoe-height chips traversable. The upper part of the capsule blocks boulders.
@@ -124,20 +125,22 @@ FVector SweepRock(UWorld* World,const FVector& Start,const FVector& End,bool Fly
     FHitResult Hit;
     const FVector Delta=End-Start;
     const FQuat Rotation=FQuat::FindBetweenNormals(FVector::ZAxisVector,Up);
-    if (Delta.IsNearlyZero() || !World->SweepSingleByChannel(Hit,Start+Offset,End+Offset,Rotation,Channel,Shape))
+    FCollisionQueryParams Params;
+    if(Ignore)Params.AddIgnoredActor(Ignore);
+    if (Delta.IsNearlyZero() || !World->SweepSingleByChannel(Hit,Start+Offset,End+Offset,Rotation,Channel,Shape,Params))
         return End;
     if (Hit.bStartPenetrating && Hit.PenetrationDepth > 0.)
     {
         const FVector Resolved = Start + Hit.Normal * (Hit.PenetrationDepth + 1.);
         FHitResult Retry;
-        if (!World->SweepSingleByChannel(Retry,Resolved+Offset,Resolved+Offset+Delta,Rotation,Channel,Shape))
+        if (!World->SweepSingleByChannel(Retry,Resolved+Offset,Resolved+Offset+Delta,Rotation,Channel,Shape,Params))
             return Resolved + Delta;
         return Resolved;
     }
     const FVector Contact=Start+Delta*FMath::Max(0.,double(Hit.Time)-.002);
     const FVector Remaining=End-Contact;
     const FVector Slide=Remaining-FMath::Min(0.,FVector::DotProduct(Remaining,Hit.Normal))*Hit.Normal;
-    if (!Slide.IsNearlyZero() && !World->SweepSingleByChannel(Hit,Contact+Offset,Contact+Offset+Slide,Rotation,Channel,Shape))
+    if (!Slide.IsNearlyZero() && !World->SweepSingleByChannel(Hit,Contact+Offset,Contact+Offset+Slide,Rotation,Channel,Shape,Params))
         return Contact+Slide;
     return Contact;
 }
@@ -256,53 +259,113 @@ void ASurveyPawn::BeginPlay()
         }
     }
     RefreshSkidContact();
+    ParkOtherVessel(1);
 }
 
 void ASurveyPawn::AssembleVessel(bool UseLaunch)
 {
-    const FTransform Previous=Ship?Ship->GetActorTransform():FTransform::Identity;
-    if(Ship)
+    // The original ship owns the procedural gear arrays for its entire lifetime.
+    // Only one hull drives the pilot camera and the cockpit displays at a time.
+    if(!Ship)
+    {
+        Ship=MakeBody(GetWorld());
+        SurveyVessel::Build(*Ship,LadderStages,HatchDoor,HatchArmour,Wings,LandingSkids,ForwardSkidBraces);
+        auto* Second=GetWorld()->SpawnActor<ASurveyLaunch>();
+        if(Second)
+        {
+            Second->Assemble();
+            ParkedShip=Second;
+        }
+    }
+    if(UseLaunch!=IsSurveyLaunch() && ParkedShip)
     {
         Camera->AttachToComponent(GetRootComponent(),FAttachmentTransformRules::KeepWorldTransform);
-        LadderStages.Reset(); Wings.Reset(); LandingSkids.Reset(); ForwardSkidBraces.Reset();
-        HatchDoor=nullptr; HatchArmour=nullptr; LandingLabel.Reset();
-        Ship->Destroy();
+        bHatchOpen=bWingsExtended=false;
+        AccessPose=WingDeployment=0.f;
+        UpdateVesselMechanisms(0.f);
+        PositionLandingGear(0.);
+        for(auto* Screen:TInlineComponentArray<UWidgetComponent*>(Ship))
+        {
+            Screen->SetVisibility(false);
+            Screen->SetComponentTickEnabled(false);
+        }
+        Swap(Ship,ParkedShip);
+        Launch=Cast<ASurveyLaunch>(Ship.Get());
     }
     GearStow=-1.; DeckStatus=EDeckStatus::Offline;
     bHatchOpen=bWingsExtended=false;
     AccessPose=WingDeployment=0.f;
-    Launch=UseLaunch?GetWorld()->SpawnActor<ASurveyLaunch>():nullptr;
-    Ship=Launch?static_cast<AActor*>(Launch.Get()):MakeBody(GetWorld());
-    Ship->SetActorTransform(Previous);
-    if(Launch) Launch->Assemble();
-    else SurveyVessel::Build(*Ship,LadderStages,HatchDoor,HatchArmour,Wings,LandingSkids,ForwardSkidBraces);
-    InstallCockpitProjection();
+    TInlineComponentArray<UWidgetComponent*> Screens(Ship);
+    if(Screens.IsEmpty())InstallCockpitProjection();
+    for(auto* Screen:Screens)
+    {
+        Screen->SetVisibility(true);
+        Screen->SetComponentTickEnabled(true);
+    }
     UpdateVesselMechanisms(0.f);
+}
+
+int32 ASurveyPawn::CurrentHangar() const
+{
+    if(!Port || !Ship)return INDEX_NONE;
+    for(int I=0; I<ASurveyPort::HangarCount; ++I)
+        if(FVector::DistSquared(ShipPosition(),Port->PadPosition(I))<FMath::Square(1800.))return I;
+    return INDEX_NONE;
+}
+
+void ASurveyPawn::ParkOtherVessel(int32 Index)
+{
+    if(!ParkedShip)return;
+    ParkedShip->SetActorHiddenInGame(!Port);
+    ParkedShip->SetActorEnableCollision(Port!=nullptr);
+    if(!Port)return;
+    // Old saves can have either ship on either stand. Never materialize a
+    // second hull through the saved ship, including an off-centre landing.
+    if(Index<0 || Index>=ASurveyPort::HangarCount)Index=IsSurveyLaunch()?0:1;
+    if(FVector::DistSquared(ShipPosition(),Port->PadPosition(Index))<FMath::Square(3200.))
+        Index=Index==0?1:0;
+    ParkedHangar=Index;
+    const FVector Pad=Port->PadPosition(Index), Up=Port->GetActorUpVector();
+    const FQuat Frame=FRotationMatrix::MakeFromZX(Up,Port->GetActorForwardVector()).ToQuat();
+    FVector Center=Pad+Up*ShipHeight;
+    const auto Contact=SampleSkids(GetWorld(),Center,Frame,!IsSurveyLaunch());
+    if(Contact.Aligned && FMath::Abs(Contact.MinGap)<8.)Center-=Up*Contact.MinGap;
+    ParkedShip->SetActorLocationAndRotation(Center,Frame);
+}
+
+bool ASurveyPawn::AtParkedDoor() const
+{
+    if(!ParkedShip || ParkedHangar==INDEX_NONE)return false;
+    const auto& Other=IsSurveyLaunch()?SurveyVessel::Original:SurveyVessel::Launch;
+    return Other.NearExteriorDoor(ParkedShip->GetActorTransform().InverseTransformPosition(GetActorLocation()));
 }
 
 bool ASurveyPawn::CanChangeVessel() const
 {
-    if(!Port || !Ship || bFlying || bInCabin || bRiding || bDrivingRover || !IsShipLanded() ||
-        ClampedPort!=INDEX_NONE || TravelTarget!=INDEX_NONE || LiftBank!=INDEX_NONE ||
-        FVector::DistSquared(GetActorLocation(),ShipPosition())>FMath::Square(2200.))return false;
-    for(int I=0; I<ASurveyPort::HangarCount; ++I)
-        if(FVector::DistSquared(ShipPosition(),Port->PadPosition(I))<FMath::Square(1800.))return true;
-    return false;
+    if(!Port || !Ship || !ParkedShip || bFlying || bInCabin || bRiding || bDrivingRover || !IsShipLanded() ||
+        ClampedPort!=INDEX_NONE || TravelTarget!=INDEX_NONE || LiftBank!=INDEX_NONE)return false;
+    const FVector Eye=GetActorLocation();
+    return (FVector::DistSquared(Eye,ShipPosition())<=FMath::Square(2200.) ||
+        FVector::DistSquared(Eye,ParkedShip->GetActorLocation())<=FMath::Square(2200.)) && CurrentHangar()!=INDEX_NONE;
 }
 
 bool ASurveyPawn::ChangeVessel()
 {
     if(!CanChangeVessel())return false;
+    const int32 PreviousStand=CurrentHangar();
+    const bool AtDoor=AtParkedDoor();
     AssembleVessel(!IsSurveyLaunch());
-    HullVelocity=PersonVelocity=FVector::ZeroVector;
+    ParkOtherVessel(PreviousStand);
+    HullVelocity=PersonVelocity=TurnRatesRadS=FVector::ZeroVector;
     RollRate=MouseBank=JumpSpeed=VerticalSpeed=Pitch=FlightSpeedMS=0.;
     RefreshSkidContact(true);
-    // Both hulls occupy the same pad. Give the pilot a clear view of the
-    // new boarding side, clear of the swept area of either ship.
     const FTransform Hull=Ship->GetActorTransform();
-    const FVector E=Hull.TransformPosition({Cabin().DoorX,Cabin().Side*1650.,EyeHeight-ShipHeight});
-    Heading=Hull.GetUnitAxis(EAxis::Y)*-Cabin().Side;
-    SetActorLocationAndRotation(E,FRotationMatrix::MakeFromZX(Hull.GetUnitAxis(EAxis::Z),Heading).ToQuat());
+    if(!AtDoor)
+    {
+        const FVector E=Hull.TransformPosition({Cabin().DoorX,Cabin().Side*1650.,EyeHeight-ShipHeight});
+        Heading=Hull.GetUnitAxis(EAxis::Y)*-Cabin().Side;
+        SetActorLocationAndRotation(E,FRotationMatrix::MakeFromZX(Hull.GetUnitAxis(EAxis::Z),Heading).ToQuat());
+    }
     UpdateViewMount();
     Report(IsSurveyLaunch()?TEXT("Survey Launch   /   Starboard hatch"):TEXT("Original ship   /   Port hatch"));
     return true;
@@ -351,6 +414,7 @@ void ASurveyPawn::EndPlay(const EEndPlayReason::Type Reason)
     if(Reason==EEndPlayReason::Quit || Reason==EEndPlayReason::EndPlayInEditor || Reason==EEndPlayReason::LevelTransition) WriteCheckpoint();
     CloseTitle();
     CloseNavigation();
+    if(IsValid(ParkedShip))ParkedShip->Destroy();
     Super::EndPlay(Reason);
 }
 void ASurveyPawn::Tick(float Dt)
@@ -525,6 +589,11 @@ void ASurveyPawn::Tick(float Dt)
         return;
     }
     const bool Use=PC->WasInputKeyJustPressed(EKeys::F);
+    if(Use && AtParkedDoor() && ChangeVessel())
+    {
+        bHatchOpen=true;
+        return;
+    }
     const bool UseShip=Use && (bFlying || (!bRiding && NearDoor));
     if (Use && !UseShip && !bFlying && !bRiding && !Away && IsValid(Rover) &&
         P.Size() - WalkingFloor(GetWorld(), P) <= EyeHeight + 12. && Rover->CanBoard(P, *this))
@@ -596,6 +665,9 @@ double ASurveyPawn::FlyVessel(FVector MoveStart,FQuat FlightFrame,const SurveyFl
     const FVector Delta=100.*Motion.TravelM;
     HullVelocity=100.*Motion.VelocityMS;
     FVector P=SweepRock(GetWorld(),MoveStart,MoveStart+Delta,true);
+    if(ParkedShip && FVector::DistSquared(ParkedShip->GetActorLocation(),
+        FMath::ClosestPointOnSegment(ParkedShip->GetActorLocation(),MoveStart,P))<FMath::Square(1800.))
+        P=SweepRock(GetWorld(),MoveStart,P,true,ECC_GameTraceChannel2,FVector::ZeroVector,Ship);
     // Probe from the previous foot height as well as the destination so a fast descent
     // cannot start the support trace inside a slab and skip its upper face.
     const double R=(P-Center).Size();
@@ -607,7 +679,7 @@ double ASurveyPawn::FlyVessel(FVector MoveStart,FQuat FlightFrame,const SurveyFl
     const FVector LocalUp=FlightFrame.UnrotateVector(Radial);
     double RequiredHeight=Launch?Launch->SupportHeight(LocalUp):950.*FMath::Abs(LocalUp.X)+292.*FMath::Abs(LocalUp.Y)
         +FMath::Max(ShipHeight*LocalUp.Z,-230.*LocalUp.Z);
-    if(R-Support<2200.)
+    if(!Launch && R-Support<2200.)
     {
         for(const auto& Foil:Wings)
         {
@@ -736,7 +808,7 @@ void ASurveyPawn::SetDeckStatus(EDeckStatus Status)
         Message=TEXT("FLIGHT");
         break;
     }
-    if(!LandingLabel)return;
+    if(Launch || !LandingLabel)return;
     LandingLabel->SetText(FText::FromString(Message));
     LandingLabel->SetColorAndOpacity(Ink);
 }
@@ -803,7 +875,7 @@ void ASurveyPawn::UpdateVesselMechanisms(float Dt)
     if(ClampedPort!=INDEX_NONE && OrbitalStation)
         OrbitalStation->SetBerthedVessel(bReleasing && AccessPose==0.f?INDEX_NONE:ClampedPort,!bReleasing && AccessPose>=FullTravel-.01f);
     const float Span=FMath::FInterpConstantTo(WingDeployment,bWingsExtended?1.f:0.f,Dt,.52f);
-    if(Span!=WingDeployment || Dt==0.f)
+    if(!Launch && (Span!=WingDeployment || Dt==0.f))
     {
         WingDeployment=Span;
         for(int I=0;I<Wings.Num();++I)
@@ -917,6 +989,8 @@ void ASurveyPawn::MovePerson(const FVector& Input,bool Jump,double Dt,const FTra
         }
         PersonVelocity+=Gravity*Time;
         FVector End=SweepRock(GetWorld(),P,P+Travel,false,ECC_GameTraceChannel1,Up);
+        if(ParkedShip && FVector::DistSquared(P,ParkedShip->GetActorLocation())<FMath::Square(1800.))
+            End=SweepRock(GetWorld(),P,End,false,ECC_GameTraceChannel2,Up,Ship);
         const FVector Blocked=Travel-(End-P);
         if(!Blocked.IsNearlyZero(.05)) {
             const FVector Normal=Blocked.GetSafeNormal();
@@ -1546,12 +1620,15 @@ void ASurveyHUD::DrawHUD()
         else if(Pilot->ClampedPort!=INDEX_NONE && !Pilot->OrbitalStation->BridgeWalkable(Pilot->ClampedPort))Action=TEXT("Wait for the station shutter");
         else Action=Pilot->IsSurveyLaunch()?TEXT("Walk through starboard hatch  /  F close"):TEXT("Walk through port hatch  /  F close");
     }
+    else if(Pilot->AtParkedDoor() && Pilot->CanChangeVessel())
+        Action=Pilot->IsSurveyLaunch()?TEXT("F  Open original ship"):TEXT("F  Open Survey Launch");
     else if(Pilot->DeliveryTerminalAtPilot()!=INDEX_NONE) Action=TEXT("F  Freight terminal   |   F5 Save   F9 Continue");
     else if(Pilot->GravityAt(P).Zone==ESurveyGravity::Space) Action=TEXT("WASD  Thrust   SPACE / CTRL  Up / down   Release to drift   F5 Save   F9 Continue");
     else if (Pilot->bInCabin) Action = TEXT("WASD  Walk to pilot seat or side hatch");
     else if (Details) Action = TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   V Atmosphere   F10 Developer");
     if(Pilot->CanChangeVessel())
-        Action+=Pilot->IsSurveyLaunch()?TEXT("    N  Change ship"):TEXT("    N  Survey Launch");
+        Action+=FString::Printf(TEXT("    N  %s / Hangar %02d"),
+            Pilot->IsSurveyLaunch()?TEXT("Original ship"):TEXT("Survey Launch"),Pilot->ParkedHangarNumber());
     DrawFieldPrompts(*Pilot, Hint, Action, Objective,
         LockZone == INDEX_NONE ? -1.f : float(Pilot->OrbitalStation->LockPressure() / MeridianBerth::CabinPa));
 }

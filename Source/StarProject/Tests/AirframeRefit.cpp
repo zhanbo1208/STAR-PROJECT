@@ -107,6 +107,26 @@ bool FAirframeRefit::RunTest(const FString&)
         if((Cover=FindObjectFast<UProceduralMeshComponent>(*It,TEXT("PortSlidingArmour")))) break;
     if(!TestNotNull(TEXT("Sliding port armour"),Cover))return false;
     AActor* Ship=Cover->GetOwner();
+    int32 CollisionFaces=0,RepeatedCorners=0;
+    for(auto* Mesh:TInlineComponentArray<UProceduralMeshComponent*>(Ship))
+    {
+        for(int32 I=0;I<Mesh->GetNumSections();++I)
+        {
+            const auto* Section=Mesh->GetProcMeshSection(I);
+            if(!Section || !Section->bEnableCollision)continue;
+            const auto& Faces=Section->ProcIndexBuffer;
+            const auto& Verts=Section->ProcVertexBuffer;
+            for(int32 J=0;J+2<Faces.Num();J+=3)
+            {
+                const FVector3f A(Verts[Faces[J]].Position),B(Verts[Faces[J+1]].Position),C(Verts[Faces[J+2]].Position);
+                ++CollisionFaces;
+                if(A==B || A==C || B==C)++RepeatedCorners;
+            }
+        }
+    }
+    AddInfo(FString::Printf(TEXT("Inspected %d original ship collision triangles"),CollisionFaces));
+    TestTrue(TEXT("Original ship has collision triangles"),CollisionFaces>0);
+    TestEqual(TEXT("Collision triangles with repeated corners"),RepeatedCorners,0);
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("ReliefEvidence")))
     {

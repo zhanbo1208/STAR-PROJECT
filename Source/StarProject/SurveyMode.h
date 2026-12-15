@@ -109,6 +109,7 @@ public:
     const SurveyVessel::FCabin& Cabin() const { return IsSurveyLaunch()?SurveyVessel::Launch:SurveyVessel::Original; }
     bool CanChangeVessel() const;
     bool ChangeVessel();
+    int32 ParkedHangarNumber() const { return ParkedHangar+1; }
     bool InCabin() const { return bInCabin; }
     bool IsShipLanded() const { return DeckStatus==EDeckStatus::Landed; }
     bool IsFlying() const { return bFlying; }
@@ -128,6 +129,7 @@ private:
     friend struct FSurveyFlightFixture;
     friend class ASurveyLaunch;
     friend class FSurveyLaunchTest;
+    friend class FParkedLaunchTest;
     friend class FDispatchRouteLegs;
     friend class FPersonalGravityTest;
     friend class FHabitatStabilityTest;
@@ -201,6 +203,11 @@ private:
 
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     void AssembleVessel(bool UseLaunch);
+    int32 CurrentHangar() const;
+    bool AtParkedDoor() const;
+    void ParkOtherVessel(int32 Index);
+    UPROPERTY() TObjectPtr<AActor> ParkedShip;
+    int32 ParkedHangar=INDEX_NONE;
     UPROPERTY() TObjectPtr<class ASurveyLaunch> Launch;
     UPROPERTY() TObjectPtr<AActor> Ship;
     UPROPERTY() TObjectPtr<ASurveyRover> Rover;

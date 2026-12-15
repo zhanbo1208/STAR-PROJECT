@@ -73,4 +73,3 @@ python Tools/StationCity/ProcessFilm.py Build/Foundry/Review/ProcessFilm Build/F
 ~~~
 
 录制程序将角色放到各个机位，通过游戏输入发出操作，镜头在操作面板和设备全景之间切换。步行通路另由 StationWorksWalk 连续检查。
-

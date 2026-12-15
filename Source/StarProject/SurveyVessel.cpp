@@ -35,7 +35,14 @@ struct FBuilder
         const int I=S.Positions.Num();
         S.Positions.Append({A,B,C,D});
         S.Normals.Append({N,N,N,N});
-        S.Indices.Append({I,I+2,I+1,I,I+3,I+2});
+        // Plate caps and cover fans repeat a corner to keep the four UV slots.
+        // Only submit real triangles, using the same precision as the collision mesh.
+        const FVector3f P0(A),P1(B),P2(C),P3(D);
+        if(P0!=P2)
+        {
+            if(P1!=P0 && P1!=P2)S.Indices.Append({I,I+2,I+1});
+            if(P3!=P0 && P3!=P2)S.Indices.Append({I,I+3,I+2});
+        }
         if(M==Avionics)
         {
             // Frontal atlas tile on the outer walls of the instrument housings.

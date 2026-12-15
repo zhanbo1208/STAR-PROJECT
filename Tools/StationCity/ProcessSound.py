@@ -46,4 +46,3 @@ for start,pitch in ((0.,659.25),(.17,987.75)):
     u=np.maximum(t-start,0)
     chime+=(1-np.exp(-230*u))*np.exp(-6*u)*(.27*tone(pitch)+.056*tone(2*pitch))
 write("Release",chime[:int(hz*1.33)])
-

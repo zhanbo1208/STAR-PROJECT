@@ -315,4 +315,3 @@ void StationLife::FLayout::InstallStreet()
         }
     }
 }
-

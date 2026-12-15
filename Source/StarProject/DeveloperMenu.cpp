@@ -170,8 +170,9 @@ void ASurveyPawn::TeleportDeveloper(FVector Eye,FVector Facing)
     if(!Port || !IsValid(Ship) || Eye.ContainsNaN())return;
     if(bFlying || bInCabin){
         ClearBerth();
-        const FVector Pad=Port->PadPosition(0),Up=Pad.GetSafeNormal();
+        const FVector Pad=Port->PadPosition(IsSurveyLaunch()?1:0),Up=Pad.GetSafeNormal();
         Ship->SetActorLocationAndRotation(Pad+Up*220.,FRotationMatrix::MakeFromZX(Up,Port->GetActorForwardVector()).Rotator());
+        ParkOtherVessel(ParkedHangar);
         MouseBank=0.;
     }
     StopQuantum();
@@ -196,14 +197,15 @@ void ASurveyPawn::ResetDeveloperPosition()
 {
     if(!Port || !IsValid(Ship))return;
     ClearBerth();
-    const FVector Pad=Port->PadPosition(0),Up=Pad.GetSafeNormal();
+    const FVector Pad=Port->PadPosition(IsSurveyLaunch()?1:0),Up=Pad.GetSafeNormal();
     TeleportDeveloper(Pad+Up*175.-Port->GetActorForwardVector()*600.);
     MouseBank=0.;
     Ship->SetActorLocationAndRotation(Pad+Up*220.,GetActorRotation());
+    ParkOtherVessel(IsSurveyLaunch()?0:1);
     SetActorLocation(Pad+Up*175.+Ship->GetActorForwardVector()*Cabin().DoorX+Ship->GetActorRightVector()*(IsSurveyLaunch()?500.:-460.));
     bHatchOpen=bWingsExtended=false;
     AccessPose=WingDeployment=0.f;
     UpdateVesselMechanisms(0.f);
     RefreshSkidContact();
-    Report(TEXT("Pilot and ship returned to Hangar 01"));
+    Report(IsSurveyLaunch()?TEXT("Pilot and ship returned to Hangar 02"):TEXT("Pilot and ship returned to Hangar 01"));
 }

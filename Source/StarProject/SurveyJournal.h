@@ -46,6 +46,7 @@ public:
     UPROPERTY() FRotator VesselTilt=FRotator::ZeroRotator;
     UPROPERTY() bool Flying=false;
     UPROPERTY() bool SurveyLaunch=false;
+    UPROPERTY() int32 ParkedHangar=INDEX_NONE;
     UPROPERTY() bool InCabin=false;
     UPROPERTY() bool ExteriorSuit=false;
     UPROPERTY() FVector HullVelocity=FVector::ZeroVector;

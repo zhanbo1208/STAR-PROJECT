@@ -244,4 +244,3 @@ void ASurveyLaunch::DrawDeck(UCanvas* Canvas,int32 Width,int32 Height)
         if(I!=1)P.Text(C,V+33,Units[I],Ink,.43f,true);
     }
 }
-

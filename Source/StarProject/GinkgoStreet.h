@@ -43,4 +43,3 @@ namespace GinkgoStreet
         return *FString::Printf(TEXT("GINKGO/%d%02d/%s"),Floor+1,Bay<0?Bay+4:Bay+3,Item);
     }
 }
-

@@ -341,8 +341,12 @@ void ASurveyHUD::DrawFieldMap(const ASurveyPawn& Pilot, const FVector* Target)
     if (!North.IsNearlyZero()) Draw.Text(TEXT("N"), Centre + North * 99., 9., Mint, true, 18., .5);
     for (const auto& Pin : Map.Pins)
     {
-        const V P = Point(Pin.Point);
-        if (Pin.Kind == FSurveyFieldMap::ESymbol::Number && P.Size() > 17. && P.Size() < Rim - 10.)
+        if (Pin.Kind != FSurveyFieldMap::ESymbol::Number) continue;
+        V P = Point(Pin.Point);
+        // Leave the ship symbol at its actual position and label the bay beside it.
+        if (Occupied.ContainsByPredicate([P](V Other) { return (P - Other).SizeSquared() < 144.; }))
+            P.Y += P.Y > 0. ? -13. : 13.;
+        if (P.Size() > 17. && P.Size() < Rim - 10.)
             Draw.Text(FString::Printf(TEXT("%02d"), Pin.Number), Centre + P, 9., Mist, true, 26., .5);
     }
     Draw.Text(FString::Printf(TEXT("%.0f m"), Step), ScaleBar + V(Width + 9, -3), 11.5, Mist, false, 54.);

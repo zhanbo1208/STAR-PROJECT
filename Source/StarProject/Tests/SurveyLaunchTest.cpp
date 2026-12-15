@@ -1,5 +1,6 @@
 #include "../SurveyLaunch.h"
 #include "../SurveyMode.h"
+#include "../SurveyPort.h"
 #include "../MeridianBerth.h"
 #include "../SurveyOrbitalStation.h"
 #include "Camera/CameraActor.h"
@@ -8,11 +9,91 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "UnrealClient.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FParkedLaunchTest,"StarProject.Flight.ParkedLaunch",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FParkedLaunchTest::RunTest(const FString&)
+{
+    auto* World=GEngine->GameViewport?GEngine->GameViewport->GetWorld():nullptr;
+    auto* PC=World?World->GetFirstPlayerController():nullptr;
+    auto* P=PC?Cast<ASurveyPawn>(PC->GetPawn()):nullptr;
+    if(!TestTrue(TEXT("Both ships present at Meridian"),P && P->Port && P->Ship && P->ParkedShip))return false;
+    P->ResetDeveloperPosition();
+    if(P->IsSurveyLaunch())P->ChangeVessel();
+    auto* Original=P->Ship.Get();
+    auto* Launch=Cast<ASurveyLaunch>(P->ParkedShip.Get());
+    if(!TestNotNull(TEXT("Independent Survey Launch"),Launch))return false;
+    const FTransform Hull=Launch->GetActorTransform();
+    const FVector First=P->Port->PadPosition(0),Second=P->Port->PadPosition(1);
+    TestTrue(TEXT("Original remains on stand 01"),P->CurrentHangar()==0 && P->IsShipLanded());
+    TestTrue(TEXT("Launch on stand 02, clear of original"),P->ParkedHangarNumber()==2 &&
+        FVector::Dist(Hull.GetLocation(),Second)<235. && FVector::Dist(Original->GetActorLocation(),Hull.GetLocation())>11000.);
+    const FVector Up=Hull.GetUnitAxis(EAxis::Z);
+    for(int I=0;I<4;++I)
+    {
+        const FVector Foot=Hull.TransformPosition(ASurveyLaunch::Foot(I));
+        FHitResult Ground;
+        TestTrue(*FString::Printf(TEXT("Foot %d within two centimetres of platform"),I),
+            World->LineTraceSingleByChannel(Ground,Foot+Up*40.,Foot-Up*40.,ECC_GameTraceChannel1) &&
+            FVector::Dist(Foot,Ground.ImpactPoint)<2.);
+    }
+    FHitResult Wall;
+    TestTrue(TEXT("Standby hull blocks the walking channel"),
+        World->LineTraceSingleByChannel(Wall,Hull.TransformPosition({0.,600.,0.}),
+            Hull.TransformPosition({0.,-600.,0.}),ECC_GameTraceChannel2) && Wall.GetActor()==Launch);
+    auto After=[](float Sec,TFunction<void()> Callback){
+        FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDelayedFunctionLatentCommand>(MoveTemp(Callback),Sec));
+    };
+    FString Folder;
+    if(FParse::Value(FCommandLine::Get(),TEXT("ParkedViews="),Folder))
+    {
+        IFileManager::Get().MakeDirectory(*Folder,true);
+        auto* View=World->SpawnActor<ACameraActor>();
+        auto* HUD=PC->GetHUD();
+        const bool ShowHUD=HUD && HUD->bShowHUD;
+        if(HUD)HUD->bShowHUD=false;
+        View->GetCameraComponent()->SetFieldOfView(67.f);
+        auto Photograph=[=](const TCHAR* Name,FVector Eye,FVector At){
+            After(.1f,[=]{
+                const FQuat Look=FRotationMatrix::MakeFromXZ(At-Eye,Hull.GetUnitAxis(EAxis::Z)).ToQuat();
+                View->SetActorLocationAndRotation(Eye,Look);
+                PC->SetViewTarget(View);
+            });
+            After(1.f,[=]{FScreenshotRequest::RequestScreenshot(Folder/Name,false,false);});
+        };
+        const FVector Mid=(First+Second)*.5+Hull.GetUnitAxis(EAxis::X)*750.;
+        Photograph(TEXT("West-01-02.png"),Mid+Up*17900.+Hull.GetUnitAxis(EAxis::Y)*3000.,Mid);
+        Photograph(TEXT("West-02.png"),Hull.TransformPosition({1900.,1950.,620.}),Hull.TransformPosition({-90.,0.,-30.}));
+        After(.3f,[=]{if(HUD)HUD->bShowHUD=ShowHUD;PC->SetViewTarget(P);View->Destroy();});
+    }
+    const FVector Door=Hull.TransformPosition({SurveyVessel::Launch.DoorX,490.,-45.});
+    After(.1f,[=,this]{
+        P->TeleportDeveloper(Door,-Hull.GetUnitAxis(EAxis::Y));
+        TestTrue(TEXT("On foot by the starboard hatch"),P->AtParkedDoor() && P->CanChangeVessel());
+        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F,IE_Pressed,1.));
+    });
+    After(.15f,[=,this]{
+        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F,IE_Released,0.));
+        TestTrue(TEXT("F opens the same parked ship without relocating the pilot"),
+            P->Ship==Launch && P->bHatchOpen && P->IsShipLanded() && FVector::Dist(P->GetActorLocation(),Door)<10.);
+        TestTrue(TEXT("Original remains independent"),P->ParkedShip==Original && P->ParkedHangarNumber()==1);
+        if(P->bCheckpointEnabled)TestTrue(TEXT("Save both hangars"),P->WriteCheckpoint());
+        TestTrue(TEXT("Switch back to original without duplicating launch"),P->ChangeVessel() &&
+            P->Ship==Original && P->ParkedShip==Launch && P->CurrentHangar()==0);
+        if(P->bCheckpointEnabled)TestTrue(TEXT("Restore selected ship and standby bay"),P->ContinueCheckpoint() &&
+            P->Ship==Launch && P->ParkedShip==Original && P->ParkedHangarNumber()==1 && P->CurrentHangar()==1);
+        if(P->IsSurveyLaunch())P->ChangeVessel();
+        P->ResetDeveloperPosition();
+    });
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurveyLaunchTest,"StarProject.Flight.SurveyLaunch",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
