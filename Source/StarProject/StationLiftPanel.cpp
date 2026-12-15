@@ -17,29 +17,30 @@ namespace Habitat = MeridianHabitat;
 void ASurveyPawn::BoardStationFrame(int Region)
 {
     bBootPlanted=false;
-    auto Pose=[&](int Zone) {
-        return Zone==MeridianCity::PassengerRegion?OrbitalStation->City->TrainFrame():
-            Zone==0?OrbitalStation->CarFrame():OrbitalStation->WheelFrame();
-    };
-    // Open cars and their landings share the same carrier velocity at a door crossing.
-    auto Carrier=[&](int Zone) {
-        return Zone==0 && Habitat::FixedStop(OrbitalStation->LiftStop())?FVector::ZeroVector:
-            OrbitalStation->WheelVelocityAt(GetActorLocation());
-    };
-    const FVector WorldVelocity=WheelRegion==INDEX_NONE?PersonVelocity:
-        Pose(WheelRegion).TransformVectorNoScale(PersonVelocity)+Carrier(WheelRegion);
+    FSurveyFlightState Motion{GetActorLocation(),PersonVelocity};
+    if(WheelRegion!=INDEX_NONE)
+        Motion=OrbitalStation->PassengerFrame(WheelRegion,WestCoach!=INDEX_NONE).ToSystem(
+            {WestCoach==INDEX_NONE?WheelEye:CoachEye,PersonVelocity});
     const bool Crossing=WheelRegion!=INDEX_NONE &&
         (WheelRegion==MeridianCity::PassengerRegion || Region==MeridianCity::PassengerRegion);
     WheelRegion=Region;WestCoach=INDEX_NONE;
-    const FTransform Frame=Pose(Region);
-    WheelEye=Frame.InverseTransformPosition(GetActorLocation());
-    WheelHeading=Frame.InverseTransformVectorNoScale(GetActorForwardVector());
-    PersonVelocity=Frame.InverseTransformVectorNoScale(WorldVelocity-Carrier(Region));
+    const auto Frame=OrbitalStation->PassengerFrame(Region);
+    const auto Local=Frame.ToLocal(Motion);
+    WheelEye=Local.PositionCm;
+    WheelHeading=Frame.LocalToSystemRotation.UnrotateVector(GetActorForwardVector());
+    PersonVelocity=Local.VelocityCmPerSecond;
     const FVector Up=Region==Habitat::HabitatA || Region==Habitat::HabitatB?
         -FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal():FVector::ZAxisVector;
     // A floor tangent changes slightly between a rotating deck and a rigid
     // cabin. Don't turn transverse walking speed into a jump on handoff.
     if(Crossing)PersonVelocity=FVector::VectorPlaneProject(PersonVelocity,Up)+Up*JumpSpeed;
+#if WITH_DEV_AUTOMATION_TESTS
+    if(FParse::Param(FCommandLine::Get(),TEXT("PhysicsTrace"))) {
+        const FVector Delta=PersonVelocity-Local.VelocityCmPerSecond;
+        UE_LOG(LogTemp,Display,TEXT("Frame transfer region %d eye_cm %s local_cm_s %s constraint_cm_s %s"),
+            Region,*WheelEye.ToString(),*Local.VelocityCmPerSecond.ToString(),*Delta.ToString());
+    }
+#endif
     JumpSpeed=PersonVelocity.Dot(Up);
     PublishStationEye();
 }

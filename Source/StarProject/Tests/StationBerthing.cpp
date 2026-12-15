@@ -105,7 +105,8 @@ bool FStationBerthingTest::RunTest(const FString&)
         const auto Eye=Fixed.InverseTransformPosition(P->GetActorLocation())*.01;
         const auto Hull=P->Ship->GetActorTransform();
         const auto ShipEye=Hull.InverseTransformPosition(P->GetActorLocation())*.01;
-        const auto A=Measure(Step<19?0:1,Fixed,Hull,P->HullVelocity);
+        const int Port=(Step<19 || Step>=34)?0:1;
+        const auto A=Measure(Port,Fixed,Hull,P->HullVelocity);
         TSet<FKey> Keys;
         auto Next=[&]{AddInfo(FString::Printf(TEXT("Stage %d complete at %.2fs"),Step,Age));++Step;Age=0.;};
         auto Select=[&](int Stop) {
@@ -215,6 +216,41 @@ bool FStationBerthingTest::RunTest(const FString&)
             TestEqual(TEXT("Reboarded the tender through its extended bridge"),P->ClampedPort,1);
             TestTrue(TEXT("Axial hall remains on the original datum throughout both trips"),Fixed.Equals(S->GetActorTransform(),.001));
             Next();}break;
+        // Return to the seat through the tender hatch. Exercise the other
+        // capture method at each port, and release every physical latch.
+        case 27:
+            if(ShipEye.Y<-.15)Keys.Add(EKeys::D);
+            else if(ShipEye.X<4.16)Keys.Add(EKeys::W);
+            else {Keys.Add(EKeys::F);Next();}
+            break;
+        case 28: case 32: case 37:
+            if(Age>.35 && P->IsFlying()){Keys.Add(EKeys::N);if(P->bReleasing)Next();}
+            break;
+        case 29: case 33: case 38:
+            if(P->ClampedPort==INDEX_NONE) {
+                TestTrue(TEXT("Release clears the folded bridge"),S->CollarStowed(Port) && A.Error.Y>9.5);
+                UE_LOG(LogTemp,Display,TEXT("Axial release step %d port %d clear %.3f m stowed %d"),
+                    Step,Port,A.Error.Y,int(S->CollarStowed(Port)));
+                Next();
+            }
+            break;
+        case 30: Start(1,{0.,3.2,0.},FRotator::ZeroRotator);Next();break;
+        case 31:
+            if(P->ClampedPort==INDEX_NONE){Keys.Add(EKeys::LeftAlt);Keys.Add(EKeys::A);}
+            else if(S->BridgeWalkable(1)){
+                TestTrue(TEXT("Manual tender capture"),P->ClampedPort==1 && P->AutoPort==INDEX_NONE && S->CollarStowed(0));
+                Next();
+            }
+            break;
+        case 34: Start(0,{9.,49.,3.4},FRotator(6.,17.,-8.));Next();break;
+        case 35: Keys.Add(EKeys::N);if(P->AutoPort==0)Next();break;
+        case 36:
+            if(P->ClampedPort==0 && S->BridgeWalkable(0)){
+                TestTrue(TEXT("Automatic first-port capture"),A.Error.Size()<.001 &&
+                    Hull.GetRotation().AngularDistance(Fixed.GetRotation())<.0001 && S->CollarStowed(1));
+                Next();
+            }
+            break;
         default: if(Age>.25){P->ResetDeveloperPosition();return true;}
         }
         for(auto K:{EKeys::N,EKeys::W,EKeys::S,EKeys::D,EKeys::A,EKeys::LeftAlt,EKeys::LeftControl,EKeys::SpaceBar,EKeys::X,EKeys::F})

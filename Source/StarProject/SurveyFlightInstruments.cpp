@@ -43,15 +43,12 @@ void ASurveyHUD::DrawAtmosphereInstruments(const ASurveyPawn& Pilot)
 
     const FVector Position = Pilot.GetActorLocation();
     const auto* Orbit = Pilot.OrbitSystem.Get();
-    const FAtlasOrbit* Body = Orbit ? &Orbit->Orbits()[Orbit->NearestPlanet(Position)] : nullptr;
-    const int Profile = Body ? Body->Profile : 0;
-    const FVector Centre = Pilot.PlanetCenterAt(Position);
-    const FVector Offset = Position - Centre;
-    const double Radius = Body ? Body->RadiusKm * 1.e5 : SurveyTerrain::MeanRadius;
-    const double HeightM = (Offset.Size() - Radius) * .01;
-    const FVector Sun = Orbit ? Orbit->StarPosition(Orbit->Seconds()) - Centre : ASurveyStar::InitialPosition();
-    const FString Solar = LocalSolarTime(Offset.GetSafeNormal(), Sun.GetSafeNormal());
-    const auto Air=Pilot.ExteriorSample(Position);
+    const auto Environment = Pilot.EnvironmentAt(Position);
+    const int Profile = Environment.ProfileIndex;
+    const double HeightM = Environment.DatumM;
+    const FVector Sun = Orbit ? Orbit->StarPosition(Environment.Seconds) - Environment.Frame.OriginCm : ASurveyStar::InitialPosition();
+    const FString Solar = LocalSolarTime(Environment.Up, Sun.GetSafeNormal());
+    const auto& Air = Environment.Air;
     const double G=Pilot.IsFlying()?Air.GravityMS2:Pilot.GravityAt(Position).Acceleration*.01;
     const TCHAR* GravityLabel=Pilot.IsFlying()?TEXT("Planet g"):TEXT("Personal g");
     const FLinearColor Ink(.9f, .95f, 1.f), Accent(.38f, .91f, .97f);

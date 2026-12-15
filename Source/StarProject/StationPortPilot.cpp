@@ -20,7 +20,7 @@ int ASurveyPawn::ApproachPort() const
 void ASurveyPawn::PositionDockPilot(const FTransform& Pose,FVector Velocity)
 {
     HullVelocity=Velocity;FlightSpeedMS=Velocity.Size()*.01;VerticalSpeed=Velocity.Dot(Pose.GetUnitAxis(EAxis::Z))*.01;
-    RollRate=MouseBank=0.;Ship->SetActorTransform(Pose);
+    RollRate=MouseBank=0.;TurnRatesRadS=FVector::ZeroVector;Ship->SetActorTransform(Pose);
     if(bFlying)SetActorLocationAndRotation(Pose.GetLocation(),Pose.GetRotation());
 }
 void ASurveyPawn::ClearBerth()

@@ -53,7 +53,7 @@ bool ReadOrbit(const FJsonObject& Row,FAtlasOrbit& B)
     return true;
 }
 }
-FVector FAtlasOrbit::RelativeKm(double Seconds) const
+double FAtlasOrbit::EccentricAnomaly(double Seconds) const
 {
     const double M=FMath::UnwindRadians(EpochAnomaly+FMath::Fmod(Seconds*Rate,2.*UE_DOUBLE_PI));
     double E=Eccentricity<.8?M:FMath::CopySign(UE_DOUBLE_PI,M);
@@ -61,6 +61,18 @@ FVector FAtlasOrbit::RelativeKm(double Seconds) const
         const double D=(E-Eccentricity*FMath::Sin(E)-M)/(1.-Eccentricity*FMath::Cos(E));
         E-=D;if(FMath::Abs(D)<1.e-13)break;
     }
+    return E;
+}
+FVector FAtlasOrbit::VelocityKmS(double Seconds) const
+{
+    const double E = EccentricAnomaly(Seconds);
+    const double Edot = Rate / (1. - Eccentricity * FMath::Cos(E));
+    return Frame.RotateVector(FVector(-FMath::Sin(E),
+        FMath::Sqrt(1. - Eccentricity * Eccentricity) * FMath::Cos(E), 0.) * (AxisKm * Edot));
+}
+FVector FAtlasOrbit::RelativeKm(double Seconds) const
+{
+    const double E = EccentricAnomaly(Seconds);
     return Frame.RotateVector(FVector(AxisKm*(FMath::Cos(E)-Eccentricity),
         AxisKm*FMath::Sqrt(1.-Eccentricity*Eccentricity)*FMath::Sin(E),0.));
 }
@@ -129,18 +141,36 @@ FVector ASurveyOrbitSystem::PrimaryFix(int Index,double Time) const
     const double Radius=Index==Home?SurveyTerrain::GroundRadius(Out):Bodies[Index].RadiusKm*1.e5;
     return Center+Out*(Radius+ArrivalKm*1.e5);
 }
-int ASurveyOrbitSystem::NearestPlanet(FVector Point) const
+FSurveyBodyFrame ASurveyOrbitSystem::PlanetFrame(int Index, double Time) const
 {
-    double Distance=DBL_MAX;int Index=Home;
-    for(int I=0;I<Bodies.Num();++I)if(Bodies[I].Kind==EAtlasBody::Planet){
-        const double R=FVector::DistSquared(Point,Position(I,Elapsed));
-        if(R<Distance){Distance=R;Index=I;}
+    FSurveyBodyFrame Frame;
+    if (!Bodies.IsValidIndex(Index) || !Bodies.IsValidIndex(Home) || Index == Home ||
+        Bodies[Index].Kind != EAtlasBody::Planet || !FMath::IsFinite(Time)) return Frame;
+    Frame.OriginCm = Position(Index, Time);
+    Frame.OriginVelocityCmPerSecond = SystemFrame.RotateVector(
+        Bodies[Index].VelocityKmS(Time) - Bodies[Home].VelocityKmS(Time)) * 1.e5;
+    return Frame;
+}
+int ASurveyOrbitSystem::NearestPlanetAt(FVector Point, double Time) const
+{
+    if (Point.ContainsNaN() || !FMath::IsFinite(Time) || !Bodies.IsValidIndex(Home)) return INDEX_NONE;
+    double Distance = DBL_MAX;
+    int Index = INDEX_NONE;
+    for (int I = 0; I < Bodies.Num(); ++I) if (Bodies[I].Kind == EAtlasBody::Planet)
+    {
+        const double R = FVector::DistSquared(Point, Position(I, Time));
+        if (R < Distance || (R == Distance && Index != INDEX_NONE && Bodies[I].Id < Bodies[Index].Id))
+        {
+            Distance = R;
+            Index = I;
+        }
     }
     return Index;
 }
 double ASurveyOrbitSystem::LocalLimitCm(int Planet) const{return MarkLimits.IsValidIndex(Planet)?MarkLimits[Planet]*1.05:0.;}
 double ASurveyOrbitSystem::HeightCm(FVector Point,int Planet) const
 {
+    if (!Bodies.IsValidIndex(Planet) || Bodies[Planet].Kind != EAtlasBody::Planet) return 0.;
     const FVector Offset=Point-Position(Planet,Elapsed);
     return Offset.Size()-(Planet==Home?SurveyTerrain::GroundRadius(Offset):Bodies[Planet].RadiusKm*1.e5);
 }

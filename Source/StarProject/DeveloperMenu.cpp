@@ -175,7 +175,7 @@ void ASurveyPawn::TeleportDeveloper(FVector Eye,FVector Facing)
         MouseBank=0.;
     }
     StopQuantum();
-    HullVelocity=PersonVelocity=FVector::ZeroVector; RollRate=0.;
+    HullVelocity=PersonVelocity=TurnRatesRadS=FVector::ZeroVector; RollRate=0.;
     CancelTransit();
     RefreshSkidContact();
     bFlying=false;bInCabin=false;JumpSpeed=0.;VerticalSpeed=0.;Pitch=0.;

@@ -10,6 +10,7 @@
 #include "SurveyFlightDynamics.h"
 #include "SurveyGravity.h"
 #include "SurveyVessel.h"
+#include "SurveyEnvironment.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
@@ -51,7 +52,10 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     static constexpr int CityBeacon=15, StationBeacon=16, CommsBeacon=17;
     static bool IsOrbitalBeacon(int Id) { return Id==StationBeacon || Id==CommsBeacon; }
+    // Meridian datum calibration for route planning and legacy instrument tests.
     static double CruiseLimitMS(double AltitudeM);
+    FSurveyEnvironment EnvironmentAt(FVector PointCm, bool QueryTerrain = false) const;
+    double ShipMassKg() const { return ShipModel.Mass(Delivery.LoadedKg()); }
     FVector BeaconPosition(int Beacon) const;
     bool BeaconVisible(int Id) const;
     bool MeridianSignals() const;
@@ -254,10 +258,13 @@ private:
     int DriveLocalPlanet=INDEX_NONE;
     FVector DriveLocalOrigin=FVector::ZeroVector;
     double DriveTime=0., HoldB=0., FlightSpeedMS=0.;
+    SurveyFlight::FShipModel ShipModel;
+    FVector TurnRatesRadS = FVector::ZeroVector;
     FVector HullVelocity=FVector::ZeroVector;
     FVector PersonVelocity=FVector::ZeroVector; // cm/s in the exterior world or the occupied deck's local frame.
     double RollRate=0.;
     double CoastVessel(double Dt);
+    double FlyVessel(FVector Start, FQuat Attitude, const SurveyFlight::FCommand& Command, double Dt);
     FSurveyGravity GravityAt(FVector Eye,const FTransform& Hull) const;
     void MovePerson(const FVector& Input,bool Jump,double Dt,const FTransform& PreviousHull);
     FVector2D MouseCue=FVector2D::ZeroVector;

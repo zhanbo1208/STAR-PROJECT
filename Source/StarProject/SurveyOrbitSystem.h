@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SurveyCoordinates.h"
 #include "SurveyOrbitSystem.generated.h"
 
 class UProceduralMeshComponent;
@@ -18,7 +19,9 @@ struct FAtlasOrbit
     int Number=0, Profile=0, Primary=INDEX_NONE;
     double RadiusKm=0., AxisKm=0., Eccentricity=0., EpochAnomaly=0., Rate=0.;
     FQuat Frame=FQuat::Identity;
+    double EccentricAnomaly(double Seconds) const;
     FVector RelativeKm(double Seconds) const;
+    FVector VelocityKmS(double Seconds) const;
 };
 
 UCLASS()
@@ -34,7 +37,9 @@ public:
     const TArray<FAtlasOrbit>& Orbits() const { return Bodies; }
     int Meridian() const { return Home; }
     int Find(const FString& Id) const;
-    int NearestPlanet(FVector Point) const;
+    int NearestPlanet(FVector Point) const { return NearestPlanetAt(Point, Elapsed); }
+    int NearestPlanetAt(FVector Point, double Time) const;
+    FSurveyBodyFrame PlanetFrame(int Index, double Time) const;
     FVector Position(int Index,double Time) const;
     FVector PrimaryFix(int Index,double Time) const;
     FVector StarPosition(double Time) const;

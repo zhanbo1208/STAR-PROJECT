@@ -272,19 +272,49 @@ void ASurveyOrbitalStation::AdvanceLift(double Dt)
     PlaceLift();
 }
 
+FTransform ASurveyOrbitalStation::LiftPose(double OffsetSeconds) const
+{
+    const FTransform Wheel(FQuat(FVector::XAxisVector,WheelAngle-Habitat::Rate()*OffsetSeconds));
+    auto Landing=[&](int Stop) {
+        return Habitat::FixedStop(Stop)?Habitat::Landing(Stop):Habitat::Landing(Stop)*Wheel;
+    };
+    FTransform Pose=Landing(CurrentStop);
+    if(Phase==EStationLiftPhase::Travelling) {
+        const double Duration=!Habitat::FixedStop(CurrentStop) && !Habitat::FixedStop(TargetStop)?23.:17.;
+        const double Progress=FMath::Clamp(TravelFraction+OffsetSeconds/Duration,0.,1.);
+        const FTransform Coupling(FVector(82.,0,0)*100.);
+        if(Progress<.5) Pose.Blend(Landing(CurrentStop),Coupling,FMath::SmoothStep(0.,.5,Progress));
+        else Pose.Blend(Coupling,Landing(TargetStop),FMath::SmoothStep(.5,1.,Progress));
+    }
+    return Pose;
+}
+
+FSurveyBodyFrame ASurveyOrbitalStation::PassengerFrame(int Region,bool West) const
+{
+    const auto Fixed=FSurveyBodyFrame::FromPose(GetActorTransform());
+    if(Region==INDEX_NONE)return Fixed;
+    if(Region==0) {
+        // Differentiate the actual blended path through the rotating coupling at one clock instant.
+        constexpr double H=.0005;
+        auto Local=FSurveyBodyFrame::Moving(LiftPose(-H),LiftPose(H),2.*H);
+        Local.OriginCm=LiftPose(0.).GetLocation();
+        Local.LocalToSystemRotation=LiftPose(0.).GetRotation();
+        return Fixed.Child(Local);
+    }
+    const auto Wheel=WheelFrame();
+    const auto RotorFrame=FSurveyBodyFrame::FromPose(Wheel,{},-Habitat::Rate()*Wheel.GetUnitAxis(EAxis::X));
+    if(!West && Region!=MeridianCity::PassengerRegion)return RotorFrame;
+    const auto& Line=City->WestLine;
+    const FTransform Pose=West?Line.Pose():MeridianCity::RailFrame(City->Fraction);
+    const double Rate=West ? (Line.To>Line.At?1.:-1.)*Line.Speed/GinkgoStreet::TrackRadius
+                           : (City->At==1?1.:-1.)*City->CrosslineSpeed()/Habitat::FloorRadius;
+    const FVector Omega=FVector::XAxisVector*Rate;
+    return RotorFrame.Child(FSurveyBodyFrame::FromPose(Pose,Omega^Pose.GetLocation(),Omega));
+}
+
 void ASurveyOrbitalStation::PlaceLift()
 {
-    auto DockingPose=[this](int Stop) {
-        return Habitat::FixedStop(Stop)?Habitat::Landing(Stop):Habitat::Landing(Stop)*Rotor->GetRelativeTransform();
-    };
-    FTransform Pose=DockingPose(CurrentStop);
-    if(Phase==EStationLiftPhase::Travelling) {
-        // Transfer through the axial rotary coupling. The outer leg is always
-        // sampled in the current wheel frame, even while the doors are sealed.
-        const FTransform Coupling(FVector(82.,0,0)*100.);
-        if(TravelFraction<.5) Pose.Blend(DockingPose(CurrentStop),Coupling,FMath::SmoothStep(0.,.5,TravelFraction));
-        else Pose.Blend(Coupling,DockingPose(TargetStop),FMath::SmoothStep(.5,1.,TravelFraction));
-    }
+    const FTransform Pose=LiftPose(0.);
     LiftCar->SetRelativeTransform(Pose);
     for(int I=0;I<LiftLeaves.Num();++I) {
         const int Bank=I/2;

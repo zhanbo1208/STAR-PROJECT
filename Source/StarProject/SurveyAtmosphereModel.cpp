@@ -1,6 +1,7 @@
 #include "SurveyAtmosphereModel.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace SurveyAtmosphere
@@ -28,6 +29,17 @@ namespace SurveyAtmosphere
     const FPlanet& GetPlanet(int32 Index)
     {
         return Planets[Index >= 0 && Index < PlanetCount ? Index : 0];
+    }
+
+    double VisibleTopM(int32 Profile)
+    {
+        static const auto Heights = [] {
+            std::array<double, PlanetCount> Result{};
+            for (int32 I = 0; I < PlanetCount; ++I)
+                Result[I] = 1000. * SampleOptics(GetPlanet(I), 0., 0.).TopKm();
+            return Result;
+        }();
+        return Profile >= 0 && Profile < PlanetCount ? Heights[Profile] : 0.;
     }
 
     double GravityAtAltitude(const FPlanet& Planet, double AltitudeM)

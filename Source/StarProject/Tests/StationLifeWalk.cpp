@@ -22,7 +22,7 @@ namespace
 {
 using namespace StationLife;
 enum class EUpperVisit { None, Tea, Sky };
-enum class EWalk { Sign, Go, Aisle, Fitting, Stand, Eat, LookOut, Lift, Finish, Train, YardWalk, Sight, Atlas, WaitJob, Inventory, StreetStep, StreetCheck, LocalWalk, LocalRide, LocalWait, LocalCall, LocalSave, Ramp, Wing, Garden, ExchangeEnd };
+enum class EWalk { Sign, Go, Aisle, Fitting, Stand, Eat, LookOut, Lift, Finish, Train, YardWalk, Sight, Atlas, WaitJob, Inventory, StreetStep, StreetCheck, LocalWalk, LocalRide, LocalWait, LocalCall, LocalSave, Ramp, Wing, Garden, ExchangeEnd, Hop };
 struct FStop { EWalk Op; FString Label; FVector At; bool Approach; };
 class FStationLifeWalk final : public IAutomationLatentCommand
 {
@@ -132,10 +132,12 @@ class FStationLifeWalk final : public IAutomationLatentCommand
         }
         return true;
     }
-    void PlanExchange() {
+    bool FreightTrip=false;
+    double JumpStart=0.,PeakHeight=0.;
+    void PlanExchange(bool FromGarden=false) {
         using namespace GinkgoStreet;
         namespace Link=GinkgoExchange;
-        Zone=1;
+        if(!FromGarden)Zone=1;
         auto Street=[&](double X,double Y){Append(EWalk::StreetStep,{},FVector(X,Y,1.75));};
         auto Walk=[&](double X,double Y,int Stop=0){Append(EWalk::LocalWalk,FString::FromInt(Stop),FVector(X,Y,1.75));};
         auto Ramp=[&](double Y,FString Label={}) {
@@ -166,6 +168,15 @@ class FStationLifeWalk final : public IAutomationLatentCommand
             Append(EWalk::LocalRide,TEXT("0"));Append(EWalk::LocalWait,TEXT("0"));
             Walk(13.23,Back);
         };
+        if(FromGarden) {
+            Ramp(0.);Ramp(-4.5,TEXT("Ramp-down"));Ramp(Link::Bend().Y);
+            Passage(false);Walk(12.44,CrossingY);Walk(12.44,CommonsY);
+            Append(EWalk::LocalCall,TEXT("0"));
+            LocalReturn(true);
+            Walk(12.44,CrossingY);Walk(22.36,CrossingY);Passage(true);
+            Ramp(-22.,TEXT("Ramp-up"));Ramp(-5.);Ramp(0.,TEXT("Platform-A"));
+            return;
+        }
         Street(11.97,-21.);Street(11.97,-25.2);Street(14.2,-25.2);
         Walk(22.36,-25.2);Walk(22.36,CrossingY);Walk(12.44,CrossingY);Walk(12.44,CommonsY);
         Sign(TEXT("GINKGO COMMONS"));
@@ -440,13 +451,17 @@ class FStationLifeWalk final : public IAutomationLatentCommand
         Go(432.05,44.2);Go(438,44.2);Go(439.20,50.2);Append(EWalk::Atlas);Go(438,44.2);
         Sign(TEXT("CENTRAL STATION\nA"));Look(TEXT("central"),{445,50.2,93.1});
         Go(422,44.2);Go(410,44.2);Go(410,51.5);Ride(1);
-        Go(92,0);Go(92,-4.6);Go(84.65,-4.6);Sign(TEXT("LANTERN COURT\n22 EAST"));Go(75.,-4.6);
+        Go(92,0);Go(92,-4.6);
+        if(FreightTrip)Append(EWalk::Hop,TEXT("Lantern-jump"));
+        Go(84.65,-4.6);Sign(TEXT("LANTERN COURT\n22 EAST"));Go(75.,-4.6);
         Sign(TEXT("LANTERN COURT\nLIFT 01"));
         Go(92,-4.6);Go(92,9.6);Visit(TEXT("A22E/CURTAIN01"));
         // Exit through the room's front opening before following the
         // longitudinal promenade. The privacy return closes the diagonal.
         Go(92,9.6);Go(92,33);Go(98,33);Visit(TEXT("A22E/GARDEN01"));Append(EWalk::LookOut);Append(EWalk::Stand);
-        Go(101,59.5);Rail(2);
+        Go(101,59.5);
+        if(FreightTrip) {Append(EWalk::Hop,TEXT("Garden-jump")); PlanExchange(true);}
+        Rail(2);
         Go(98,59.5);Go(94,59.5);Go(94,69.5);Sign(TEXT("KILN MARKET\nFREIGHT"));
         Go(94,92.);Visit(TEXT("B22E/BASALT01"));Go(94,92.);Go(94,120);Go(94,138);
         Go(101.45,136.5);Go(101.45,142.8);
@@ -467,7 +482,7 @@ class FStationLifeWalk final : public IAutomationLatentCommand
         const FTransform Platform=MeridianCity::RailFrame(Zone-1)*S.WheelFrame(),Car=Line.TrainFrame();
         auto PlatformPoint=[&](double X,double Y,double Z=1.75){return Platform.TransformPosition(FVector(X,Y,Z)*100.);};
         switch(Phase) {
-        case 0:if((Exchange && Zone==1) || Steer(PlatformPoint(-12.9,0),true))++Phase;break;
+        case 0:if(((Exchange || FreightTrip) && Zone==1) || Steer(PlatformPoint(-12.9,0),true))++Phase;break;
         case 1:if(Steer(PlatformPoint(-6.6,0),true))++Phase;break;
         case 2:if(Steer(PlatformPoint(-6.6,1.79,1.36),false)){F=true;++Phase;}break;
         case 3:if(Line.OpenAt(Zone)) {
@@ -640,6 +655,7 @@ public:
          Film(FParse::Param(FCommandLine::Get(),TEXT("StationLifeFilm"))),HUD(PC.GetHUD()->bShowHUD),Fixed(S.GetActorTransform()) {
         FParse::Value(FCommandLine::Get(),TEXT("HabitatOutput="),Dir);
         CityRoute=IsCity;Exchange=Transfer;
+        FreightTrip=FParse::Param(FCommandLine::Get(),TEXT("FreightVoyage"));
         if(IsCity){if(VisitMode!=EUpperVisit::None)PlanGarden(VisitMode==EUpperVisit::Tea);else if(Exchange)PlanExchange();else if(WestLine)PlanWest();else if(Street)PlanStreet();else if(Works)PlanWorks();else PlanCity(Apron);Marks=TEXT("frame,seconds,zone,action,wall_clock\n");}else BuildRoute();
         IFileManager::Get().MakeDirectory(*(Dir/TEXT("frames")),true);
         Hook=UGameViewportClient::OnScreenshotCaptured().AddRaw(this,&FStationLifeWalk::Record);
@@ -655,6 +671,7 @@ public:
     }
     bool Update() override {
         Dt=Pawn.GetWorld()->GetDeltaSeconds();Age+=Dt;Time+=Dt;Walking=F=E=false;
+        if(FreightTrip && Test.HasAnyErrors())return true;
         if(Initial){Initial=false;if(HUD && !FParse::Param(FCommandLine::Get(),TEXT("WestHUD")))Key(EKeys::F8,true);return false;}
         Key(EKeys::F8,false);
         if(Leg>=Route.Num()) {
@@ -682,6 +699,21 @@ public:
         }
         Key(EKeys::G,false);
         switch(Step.Op) {
+        case EWalk::Hop:{
+            const FVector Eye=S.WheelFrame().InverseTransformPosition(Pawn.GetActorLocation());
+            const double Radius=FVector2D(Eye.Y,Eye.Z).Size();
+            if(!Phase) {
+                JumpStart=Radius;PeakHeight=0.;Phase=1;Key(EKeys::SpaceBar,true);
+            } else {
+                Key(EKeys::SpaceBar,false);
+                PeakHeight=FMath::Max(PeakHeight,JumpStart-Radius);
+                if(Age>1.25) {
+                    Test.TestTrue(TEXT("Jump and return to rotating floor"),PeakHeight>70. &&
+                        FMath::Abs(Radius-JumpStart)<3. && Pawn.StationRegion()==1);
+                    Still=Step.Label;Done=true;
+                }
+            }
+            break;}
         case EWalk::Garden:Done=WalkGarden(Step);break;
         case EWalk::Wing:{
             const int Stop=FCString::Atoi(*Step.Label);

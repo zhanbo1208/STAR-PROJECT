@@ -31,4 +31,8 @@ $p=[Diagnostics.Process]::Start($start)
 $p.WaitForExit()
 $log=Join-Path $out 'run.log'
 Select-String -LiteralPath $log -Pattern 'Test Completed|LogAutomationController: Error|Fatal error' | Select-Object -Last 10 -ExpandProperty Line
-if(!(Select-String -LiteralPath $log -SimpleMatch "Result={Success} Name={$Case}" -Quiet)){exit 1}
+if($p.ExitCode -ne 0 -or
+   !(Select-String -LiteralPath $log -SimpleMatch "Result={Success} Name={$Case}" -Quiet) -or
+   (Select-String -LiteralPath $log -Pattern 'LogAutomationController: Error|Fatal error' -Quiet)){exit 1}
+# The caller runs multiple cases in one PowerShell process and reads $LASTEXITCODE.
+exit 0

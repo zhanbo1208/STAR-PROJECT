@@ -53,6 +53,7 @@ public:
     UPROPERTY() FVector PersonalUp=FVector::ZeroVector; // Absent in older checkpoints.
     UPROPERTY() double InteriorVerticalSpeed=0.;
     UPROPERTY() double RollRate=0.;
+    UPROPERTY() FVector TurnRatesRadS=FVector::ZeroVector;
     UPROPERTY() bool PortHatchOpen=false;
     UPROPERTY() bool StarboardHatchOpen=false;
     UPROPERTY() float HatchTravel=-1.f;

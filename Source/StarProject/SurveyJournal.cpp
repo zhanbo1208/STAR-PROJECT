@@ -28,7 +28,7 @@ bool USurveyJournal::Valid() const
         Forward.ContainsNaN() || ShipForward.ContainsNaN() || (!FMath::IsFinite(MouseBank) || VesselTilt.ContainsNaN()) || !FMath::IsFinite(Pitch) ||
         !FMath::IsFinite(CommsOrbitSeconds) || CommsOrbitSeconds<0. || !FMath::IsFinite(SystemSeconds) || SystemSeconds< -1. ||
         (Version==2 && Destination>ASurveyPawn::CommsBeacon && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
-    if(HullVelocity.ContainsNaN() || SuitDrift.ContainsNaN() || PersonalUp.ContainsNaN() ||
+    if(TurnRatesRadS.ContainsNaN() || HullVelocity.ContainsNaN() || SuitDrift.ContainsNaN() || PersonalUp.ContainsNaN() ||
         !FMath::IsFinite(InteriorVerticalSpeed) || !FMath::IsFinite(RollRate) ||
         (ExteriorSuit && (InCabin || Flying || !FMath::IsFinite(CabinYaw)))) return false;
     if(WestStop<0 || WestStop>=GinkgoStreet::Stops || (WestDirection!=1 && WestDirection!=-1))return false;

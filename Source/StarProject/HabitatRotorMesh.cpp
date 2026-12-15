@@ -4,9 +4,8 @@
 #include "RenderTransform.h"
 #include "RenderUtils.h"
 
-FMatrix UHabitatRotorMesh::GetRenderMatrix() const
+static FMatrix AnchorHabitatMatrix(FMatrix Matrix,const FVector& LocalViewAnchor)
 {
-    FMatrix Matrix = Super::GetRenderMatrix();
     if (!LocalViewAnchor.IsZero() && UseGPUScene(GMaxRHIShaderPlatform) &&
         FInstanceSceneShaderData::SupportsCompressedTransforms())
     {
@@ -27,4 +26,14 @@ FMatrix UHabitatRotorMesh::GetRenderMatrix() const
         Matrix.SetOrigin(Matrix.GetOrigin() + Offset);
     }
     return Matrix;
+}
+
+FMatrix UHabitatRotorMesh::GetRenderMatrix() const
+{
+    return AnchorHabitatMatrix(Super::GetRenderMatrix(),LocalViewAnchor);
+}
+
+FMatrix UHabitatLandmarkMesh::GetRenderMatrix() const
+{
+    return AnchorHabitatMatrix(Super::GetRenderMatrix(),LocalViewAnchor);
 }

@@ -17,7 +17,10 @@ void ASurveyPawn::SyncLocalPassenger()
         WestCoach=FGinkgoLine::Coach(P*.01);
         if(WestCoach==INDEX_NONE)return;
         CoachEye=P;CoachFacing=Pose.InverseTransformVectorNoScale(WheelHeading);
-        PersonVelocity=FVector::ZeroVector;JumpSpeed=0.;bBootPlanted=false;
+        const auto Motion=OrbitalStation->PassengerFrame(WheelRegion).ToSystem({WheelEye,PersonVelocity});
+        PersonVelocity=OrbitalStation->PassengerFrame(WheelRegion,true).ToLocal(Motion).VelocityCmPerSecond;
+        PersonVelocity.Z=JumpSpeed;
+        bBootPlanted=false;
     }
     // Both passenger and mesh are derived from this tick's pose. No velocity
     // integration in world space, no dependence on the previous camera sample.
@@ -48,29 +51,35 @@ void ASurveyPawn::WalkLocalCoach(APlayerController& PC,FVector Move,double Dt,bo
         CoachFacing=Pose.InverseTransformVectorNoScale(WheelHeading);
         return;
     }
-    if(Seated)return;
+    if(Seated){PersonVelocity=FVector::ZeroVector;JumpSpeed=0.;return;}
     // The floor and seat banks are rigid in car coordinates. Constrain the
     // standing capsule there, including at low frame rates and during braking.
     const FVector Along=Pose.InverseTransformVectorNoScale(Move);
     const double Y0=100.*(WestCoach?SecondCarY:FirstCarY);
     constexpr double X=100.*LocalRailX;
+    constexpr double Floor=175.+LocalFloor*100.+.4;
+    const double Accel=100.*OrbitalStation->City->LongitudinalAcceleration(true);
     const int Steps=FMath::Max(1,FMath::CeilToInt(30.*Dt));
     for(int I=0;I<Steps;++I) {
         const double Step=Dt/Steps;
+        const FVector Start=CoachEye;
+        if(CoachEye.Z<=Floor+.01 && JumpSpeed<=0.)PersonVelocity=Along*320.;
+        else PersonVelocity.Y-=Accel*Step;
         const bool Open=Line.Open(Line.At);
-        const double Y=FMath::Clamp(CoachEye.Y+Along.Y*320.*Step,Y0-738.,Y0+738.);
+        const double Y=FMath::Clamp(CoachEye.Y+PersonVelocity.Y*Step,Y0-738.,Y0+738.);
         // The vestibule is usable even with the doors shut. Retain the last
         // valid lateral position when brushing a jamb, never snap to the aisle.
         if(CoachEye.X>=X-47. || Line.Door(.01*Y,.32))CoachEye.Y=Y;
         const bool Door=Line.Door(.01*CoachEye.Y,.32);
         const double Limit=Door?(Open?X-196.:X-79.):X-47.;
-        CoachEye.X=FMath::Clamp(CoachEye.X+Along.X*320.*Step,FMath::Min(CoachEye.X,Limit),X+47.);
-        FSurveyGravity::MoveOnDeck(CoachEye.Z,JumpSpeed,175.+LocalFloor*100.+.4,Door?214.:233.,
+        CoachEye.X=FMath::Clamp(CoachEye.X+PersonVelocity.X*Step,FMath::Min(CoachEye.X,Limit),X+47.);
+        FSurveyGravity::MoveOnDeck(CoachEye.Z,JumpSpeed,Floor,Door?214.:233.,
             Controls && I==0 && PC.WasInputKeyJustPressed(EKeys::SpaceBar),Step);
+        if(Step>0.)PersonVelocity=(CoachEye-Start)/Step;
+        PersonVelocity.Z=JumpSpeed;
     }
     CoachFacing=Pose.InverseTransformVectorNoScale(WheelHeading);
     WheelEye=Pose.TransformPosition(CoachEye);
-    PersonVelocity=Move*320.+Up*JumpSpeed;
     if(Line.Open(Line.At) && CoachEye.X<SillEnd*100.) {
         // Match the same inclined support as the platform walker on the
         // frame we leave the car, instead of spending a frame in free fall.
@@ -79,6 +88,8 @@ void ASurveyPawn::WalkLocalCoach(APlayerController& PC,FVector Move,double Dt,bo
             CoachEye.Z=175.+100.*SillHeight*T;
             WheelEye=Pose.TransformPosition(CoachEye);
         }
+        const auto Motion=OrbitalStation->PassengerFrame(WheelRegion,true).ToSystem({CoachEye,PersonVelocity});
+        PersonVelocity=OrbitalStation->PassengerFrame(WheelRegion).ToLocal(Motion).VelocityCmPerSecond;
         WestCoach=INDEX_NONE;bBootPlanted=false;
         OrbitalStation->Residence->HandLabel(1,nullptr,WheelEye,{});
     }

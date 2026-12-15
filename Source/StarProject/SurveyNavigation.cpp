@@ -359,6 +359,7 @@ bool ASurveyPawn::WriteCheckpoint()
     S->VesselTilt=(Level.Inverse()*Ship->GetActorQuat()).Rotator();
     S->MouseBank=MouseBank;
     S->HullVelocity=QuantumHasControl()?FVector::ZeroVector:HullVelocity; S->RollRate=RollRate;
+    S->TurnRatesRadS=TurnRatesRadS;
     S->ExteriorSuit=!bFlying && !bInCabin && WheelRegion==INDEX_NONE && GravityAt(P).Zone==ESurveyGravity::Space;
     S->SuitDrift=PersonVelocity;
     S->PersonalUp=GetActorUpVector();
@@ -523,6 +524,8 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     }
     if(bFlying) SetActorRotation(Ship->GetActorQuat());
     HullVelocity=Best->HullVelocity; RollRate=Best->RollRate;
+    TurnRatesRadS=Best->TurnRatesRadS;
+    TurnRatesRadS.X=-FMath::DegreesToRadians(RollRate);
     PersonVelocity=Best->SuitDrift;
     if(!bFlying && Best->PersonalUp.IsNormalized()) {
         SetActorRotation(FRotationMatrix::MakeFromZX(Best->PersonalUp,PilotForward).ToQuat());
@@ -557,7 +560,7 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         PublishStationEye();
     }
     JumpSpeed=Best->InteriorVerticalSpeed;
-    if(bInCabin)PersonVelocity=Best->SuitDrift;
+    if(bInCabin || WestCoach!=INDEX_NONE)PersonVelocity=Best->SuitDrift;
     RefreshSkidContact(Best->VesselLanded);
     bHatchOpen=Best->PortHatchOpen || Best->StarboardHatchOpen;
     AccessPose=Best->HatchTravel<0.f ? (bHatchOpen?FullTravel:0.f) : FMath::Clamp(Best->HatchTravel,0.f,FullTravel);

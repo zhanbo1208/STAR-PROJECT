@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "SurveyGravity.h"
+#include "SurveyCoordinates.h"
 #include "SurveyOrbitalStation.generated.h"
 
 class ASurveyPort;
@@ -53,6 +54,7 @@ public:
     bool CollarStowed(int Port) const {return Port>=0 && Port<2 && BridgeOut[Port]==0. && PortOpen[Port]==0.;}
     FSurveyGravity GravityAt(FVector WorldEye) const;
     FVector WheelVelocityAt(FVector WorldEye) const;
+    FSurveyBodyFrame PassengerFrame(int Region, bool West = false) const;
     double SpinRadians() const { return WheelAngle; }
     int LiftStop() const { return CurrentStop; }
     int LiftDestination() const { return TargetStop; }
@@ -92,6 +94,7 @@ private:
     TArray<float> HullCollapse,RotorCollapse;
     void UpdateViewDetail(double Delta);
     void AdvanceLift(double Dt);
+    FTransform LiftPose(double OffsetSeconds) const;
     void PlaceLift();
     void InstallHabitatSystems();
     void UpdatePromenadeLights(FVector WorldEye);

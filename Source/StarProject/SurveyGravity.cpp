@@ -9,21 +9,9 @@
 #include "MeridianStationMesh.h"
 #include "MeridianBerth.h"
 #include "StationCity.h"
-#include <array>
 
 namespace
 {
-double AtmosphereTopKm(int Profile)
-{
-    static const auto Heights=[] {
-        std::array<double,SurveyAtmosphere::PlanetCount> Result{};
-        for(int I=0;I<SurveyAtmosphere::PlanetCount;++I)
-            Result[I]=SurveyAtmosphere::SampleOptics(SurveyAtmosphere::GetPlanet(I),0.,0.).TopKm();
-        return Result;
-    }();
-    return Heights[Profile];
-}
-
 bool InRoom(FVector Point,FVector Min,FVector Max)
 {
     return FBox(Min,Max).IsInsideOrOn(Point);
@@ -48,8 +36,8 @@ void FSurveyGravity::MoveOnDeck(double& EyeZ,double& Speed,double FloorEyeZ,doub
 
 FVector ASurveyOrbitalStation::WheelVelocityAt(FVector WorldEye) const
 {
-    const auto Wheel=WheelFrame();
-    return (-MeridianHabitat::Rate()*Wheel.GetUnitAxis(EAxis::X))^(WorldEye-Wheel.GetLocation());
+    const auto Frame=PassengerFrame(MeridianHabitat::HabitatA);
+    return Frame.AngularVelocityRadPerSecond^(WorldEye-Frame.OriginCm);
 }
 
 FSurveyGravity ASurveyOrbitalStation::GravityAt(FVector WorldEye) const
@@ -130,11 +118,7 @@ FSurveyGravity ASurveyPawn::GravityAt(FVector Eye,const FTransform& Hull) const
         const auto Field=OrbitalStation->GravityAt(Eye);
         if(Field.Zone!=ESurveyGravity::Space)return Field;
     }
-    const int I=OrbitSystem?OrbitSystem->NearestPlanet(Eye):INDEX_NONE;
-    const int PlanetProfile=OrbitSystem?OrbitSystem->Orbits()[I].Profile:0;
-    const auto& Planet=SurveyAtmosphere::GetPlanet(PlanetProfile);
-    const FVector Offset=Eye-(OrbitSystem?OrbitSystem->Position(I,OrbitSystem->Seconds()):FVector::ZeroVector);
-    const double HeightKm=Offset.Size()*1.e-5-(OrbitSystem?OrbitSystem->Orbits()[I].RadiusKm:Planet.RadiusKm);
-    if(HeightKm>=AtmosphereTopKm(PlanetProfile))return {};
-    return {ESurveyGravity::Planet,Offset.GetSafeNormal(),100.*SurveyAtmosphere::GravityAtAltitude(Planet,HeightKm*1000.)};
+    const auto Environment=EnvironmentAt(Eye);
+    if(!Environment.PersonalGravity())return {};
+    return {ESurveyGravity::Planet,Environment.Up,100.*Environment.GravityMS2.Size()};
 }

@@ -119,8 +119,16 @@ bool FQuantumTrip::RunTest(const FString&)
     TestEqual(TEXT("Sea level cruise m/s"),Pilot->CruiseLimitMS(0.),290.,.001);
     TestEqual(TEXT("Vacuum cruise m/s"),Pilot->CruiseLimitMS(3.e6),1000.,.001);
     TestTrue(TEXT("Intermediate cruise falls on descent"),Pilot->CruiseLimitMS(100000)>Pilot->CruiseLimitMS(10000) && Pilot->CruiseLimitMS(10000)>290.);
-    auto After=[](float Dt,TFunction<void()> F){
-        FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDelayedFunctionLatentCommand>(MoveTemp(F),Dt));
+    // Holds, calibration and the distance samples all use the game clock.
+    // Wall-clock delays silently change the input sequence under -benchmark.
+    auto After=[World](float Dt,TFunction<void()> F){
+        FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+            [World,Dt,F=MoveTemp(F),Start=-1.]() mutable {
+                const double Now=World->GetTimeSeconds();
+                if(Start<0.)Start=Now;
+                if(Now-Start+1.e-5<Dt)return false;
+                F();return true;
+            }));
     };
     Pilot->ResetDeveloperPosition(); FSurveyFlightFixture::AtSeat(Pilot);Button(PC,EKeys::F,true);
     After(.2f,[=]{Button(PC,EKeys::F,false);});
@@ -204,6 +212,9 @@ bool FQuantumTrip::RunTest(const FString&)
         Aim(Pilot,ASurveyPawn::StationBeacon);Button(PC,EKeys::LeftMouseButton,true);
     });
     After(6.f,[=,this]{
+        AddInfo(FString::Printf(TEXT("Pre-held LMB, drive phase %d, calibration %.4f, key %d, datum %.2f"),
+            int(Pilot->QuantumPhase()),Pilot->CalibrationFraction(),PC->IsInputKeyDown(EKeys::LeftMouseButton),
+            Pilot->EnvironmentAt(Pilot->ShipPosition()).DatumM));
         TestTrue(TEXT("LMB held before READY cannot launch"),Pilot->QuantumPhase()==EQuantumPhase::Ready);
         FScreenshotRequest::RequestScreenshot(TEXT("HUDReady.png"),false,false);Button(PC,EKeys::LeftMouseButton,false);
     });

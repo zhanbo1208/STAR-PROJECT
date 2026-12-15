@@ -384,6 +384,50 @@ bool FHabitatStabilityTest::RunTest(const FString&)
         Pilot->BoardStationFrame(Stop);
         Pilot->WheelHeading=-FVector::XAxisVector;Pilot->Pitch=0.;Pilot->PublishStationEye();
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("PhysicsTenTurns"))) {
+        auto* PC=World->GetFirstPlayerController();
+        FString Output;
+        if(!FParse::Value(FCommandLine::Get(),TEXT("PhysicsOutput="),Output)) {
+            AddError(TEXT("Missing PhysicsOutput directory"));return false;
+        }
+        // Sample the real rotating deck, standing capsule and published camera
+        // throughout ten continuous turns, including the angle wrap each lap.
+        FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+            [this,Pilot,Station,PC,Place,Output,Time=-1.,Angle=0.,Last=0.,Laps=0,Frames=0,
+             Foot=FVector::ZeroVector,Camera=FVector::ZeroVector,Look=FQuat::Identity,
+             MaxFoot=0.,MaxCamera=0.,MaxAngle=0.,
+             Csv=FString(TEXT("turn,sim_s,angle_rad,frames,boot_drift_cm,camera_drift_cm,look_error_deg\n"))]() mutable {
+                if(Time<0.) {Place(MeridianHabitat::HabitatA);Time=0.;return false;}
+                const auto Wheel=Station->WheelFrame();
+                const auto Eye=Wheel.InverseTransformPosition(Pilot->GetActorLocation());
+                const auto View=Wheel.InverseTransformPosition(PC->PlayerCameraManager->GetCameraLocation());
+                const auto Heading=Wheel.InverseTransformRotation(PC->PlayerCameraManager->GetCameraRotation().Quaternion());
+                const double Now=Station->SpinRadians();
+                const double Dt=Station->GetWorld()->GetDeltaSeconds();
+                if(Time<1.) {Time+=Dt;return false;}
+                if(!Frames) {Foot=Eye;Camera=View;Look=Heading;Last=Now;}
+                else {Angle-=FMath::FindDeltaAngleRadians(Last,Now);Time+=Dt;Last=Now;}
+                ++Frames;
+                MaxFoot=FMath::Max(MaxFoot,FVector::Dist(Foot,Eye));
+                MaxCamera=FMath::Max(MaxCamera,FVector::Dist(Camera,View));
+                MaxAngle=FMath::Max(MaxAngle,FMath::RadiansToDegrees(Heading.AngularDistance(Look)));
+                if(Pilot->StationRegion()!=1 || Time>900.) {
+                    AddError(TEXT("Standing passenger lost deck support or ten revolutions timed out"));return true;
+                }
+                if(Angle<2.*UE_DOUBLE_PI*(Laps+1))return false;
+                ++Laps;
+                Csv+=FString::Printf(TEXT("%d,%.6f,%.9f,%d,%.10f,%.10f,%.9f\n"),
+                    Laps,Time-1.,Angle,Frames,MaxFoot,MaxCamera,MaxAngle);
+                UE_LOG(LogTemp,Display,TEXT("Passenger lap %d, max foot %.8f cm, camera %.8f cm, angle %.7f deg"),
+                    Laps,MaxFoot,MaxCamera,MaxAngle);
+                if(Laps<10)return false;
+                TestTrue(TEXT("Planted feet and cached view retain the original sub-centimetre limit"),
+                    MaxFoot<.35 && MaxCamera<.35 && MaxAngle<.01);
+                TestTrue(TEXT("Saved ten turns of passenger measurements"),FFileHelper::SaveStringToFile(
+                    Csv,*(Output/TEXT("ten-turns.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+                return true;
+            }));
+    }
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FHabitatStabilityRun>(*this,*Pilot,*Station,Place));
     auto AtSink=[Pilot,Station] {
         const auto* D=Station->Residence->Layout().Find(TEXT("A22E/BASIN01"));if(!D)return;

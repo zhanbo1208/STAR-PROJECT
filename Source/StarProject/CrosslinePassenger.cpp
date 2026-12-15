@@ -16,20 +16,23 @@ bool ASurveyPawn::TickCrossline(APlayerController& PC,float Dt)
     const bool Jump=PC.WasInputKeyJustPressed(EKeys::SpaceBar);
     const int Steps=FMath::Max(1,FMath::CeilToInt(30.*Dt));
     const double Step=Dt/Steps;
-    const FVector Start=WheelEye;
+    const double Accel=100.*City.LongitudinalAcceleration(false);
     for(int I=0;I<Steps;++I) {
         // Slide along a jamb/seat end instead of snapping sideways by the
         // entire depth of the doorway or the seat bank on diagonal input.
+        const FVector Start=WheelEye;
+        if(WheelEye.Z<=175.01 && JumpSpeed<=0.)PersonVelocity=Move*290.;
+        else PersonVelocity.Y-=Accel*Step;
         const double SideLimit=WheelEye.X< -177.?102.:WheelEye.X>57.?252.:631.;
-        WheelEye.Y=FMath::Clamp(WheelEye.Y+Move.Y*290.*Step,-SideLimit,SideLimit);
+        WheelEye.Y=FMath::Clamp(WheelEye.Y+PersonVelocity.Y*Step,-SideLimit,SideLimit);
         const bool Door=Open && FMath::Abs(WheelEye.Y)<=102.;
-        WheelEye.X=FMath::Clamp(WheelEye.X+Move.X*290.*Step,
+        WheelEye.X=FMath::Clamp(WheelEye.X+PersonVelocity.X*Step,
             Door?-264.:-177.,FMath::Abs(WheelEye.Y)>252.?57.:156.);
         FSurveyGravity::MoveOnDeck(WheelEye.Z,JumpSpeed,175.,WheelEye.X< -155.?260.:274.,Jump && I==0,Step);
+        if(Step>0.)PersonVelocity=(WheelEye-Start)/Step;
+        PersonVelocity.Z=JumpSpeed;
         if(Door && WheelEye.X<=-248.)break;
     }
-    PersonVelocity=(WheelEye-Start)/FMath::Max(double(Dt),.0001);
-    PersonVelocity.Z=JumpSpeed;
     PublishStationEye();
     if(Open && WheelEye.X<=-248.) {BoardStationFrame(City.At);return true;}
     if(Open && PC.WasInputKeyJustPressed(EKeys::F)) {

@@ -20,10 +20,8 @@ constexpr double ReleaseRadius=15.e5; // centimetres
 
 double ASurveyPawn::CruiseLimitMS(double AltitudeM)
 {
-    const auto& Planet=SurveyAtmosphere::GetPlanet(0);
-    static const double SeaPressure=SurveyAtmosphere::Sample(Planet,0.).PressurePa;
-    const double Pressure=SurveyAtmosphere::Sample(Planet,FMath::Max(0.,AltitudeM)).PressurePa;
-    return FMath::Lerp(1000.,290.,FMath::Clamp(Pressure/SeaPressure,0.,1.));
+    const auto& Meridian = SurveyAtmosphere::GetPlanet(SurveyAtmosphere::MeridianProfile);
+    return FSurveyEnvironment::SpeedLimitMS(SurveyAtmosphere::Sample(Meridian, AltitudeM).PressurePa);
 }
 
 void ASurveyPawn::BuildQuantumBeacons()
@@ -381,6 +379,7 @@ bool ASurveyPawn::TickQuantum(bool Held,bool HeldLaunch,int Cycle,float Dt)
         HullVelocity=FVector::ZeroVector;
         FlightSpeedMS=VerticalSpeed=0.;
         RollRate=0.;
+        TurnRatesRadS=FVector::ZeroVector;
         MouseBank=0.;
         PlotQuantumArrival();
     }

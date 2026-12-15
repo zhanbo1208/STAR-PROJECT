@@ -196,6 +196,7 @@ ASurveyPawn::ASurveyPawn()
 void ASurveyPawn::BeginPlay()
 {
     Super::BeginPlay();
+    ShipModel=SurveyFlight::FShipModel::Load();
     TActorIterator<ASurveyOrbitalStation> Stations(GetWorld());
     // Publish the wheel and the car before carrying the walker and evaluating the camera.
     if(Stations) { OrbitalStation=*Stations; AddTickPrerequisiteActor(OrbitalStation); }
@@ -321,16 +322,14 @@ double ASurveyPawn::GroundClearanceAt(FVector Point) const
 }
 SurveyAtmosphere::FSample ASurveyPawn::ExteriorSample(FVector Point) const
 {
-    const int I=OrbitSystem?OrbitSystem->NearestPlanet(Point):INDEX_NONE;
-    const FVector Offset=Point-PlanetCenterAt(Point);
-    const auto& Planet=SurveyAtmosphere::GetPlanet(OrbitSystem?OrbitSystem->Orbits()[I].Profile:0);
-    return SurveyAtmosphere::Sample(Planet,(Offset.Size()*.00001-Planet.RadiusKm)*1000.,FMath::Asin(Offset.GetSafeNormal().Z));
+    return EnvironmentAt(Point).Air;
 }
 void ASurveyPawn::CarryOrbitFrame(double Before,double Now)
 {
     if(!Ship || !OrbitSystem)return;
     auto Offset=[&](FVector Point) {
-        const int Planet=OrbitSystem->NearestPlanet(Point);
+        const int Planet=OrbitSystem->NearestPlanetAt(Point,Before);
+        if(Planet==INDEX_NONE)return FVector::ZeroVector;
         if(Planet==OrbitSystem->Meridian())return FVector::ZeroVector;
         const FVector Center=OrbitSystem->Position(Planet,Before);
         const double Range=(OrbitSystem->Orbits()[Planet].RadiusKm+60000.)*1.e5;
@@ -380,6 +379,7 @@ void ASurveyPawn::Tick(float Dt)
     // The flight model keeps a hard-docked ship off the landing gear.
     // For freight accounting a latched vessel is parked, even while the pilot walks away.
     const bool ParkedAtStart = IsShipLanded() || ClampedPort != INDEX_NONE;
+    const bool DockControlAtStart = AutoPort != INDEX_NONE || bReleasing;
     if (!Controls && (bFlying || bDrivingRover))
     {
         Delivery.Observe(Dt, RealSeconds, false, 0., false, false, false, ParkedAtStart);
@@ -401,7 +401,7 @@ void ASurveyPawn::Tick(float Dt)
             Delivery.Observe(SimulationSeconds, RealSeconds, Operating, ManualKm, QuantumMotion, Jump,
                 Jump && DriveRoute.IsTransfer(), Parked, DeckStatus == EDeckStatus::Landing,
                 DeckStatus == EDeckStatus::AlignGear || (!ParkedAtStart && IsShipLanded()));
-            if (!ParkedAtStart && !Parked && !QuantumMotion && SimulationSeconds >= .004f)
+            if (!ParkedAtStart && !Parked && !QuantumMotion && !DockControlAtStart && AutoPort==INDEX_NONE && SimulationSeconds > 0.f)
                 Delivery.ObserveCargoAcceleration(SimulationSeconds,
                     FVector::Dist(VelocityAtStart, HullVelocity) * .01 / SimulationSeconds);
         }
@@ -420,9 +420,9 @@ void ASurveyPawn::Tick(float Dt)
     if(Controls && PC->WasInputKeyJustPressed(EKeys::F10)){OpenDeveloperMenu();return;}
     if(bCheckpointEnabled && GetWorld()->GetTimeSeconds()>=NextSave){NextSave=GetWorld()->GetTimeSeconds()+30.;WriteCheckpoint();}
     FVector P=GetActorLocation();
-    const FVector Center=PlanetCenterAt(P);
-    const bool Away=!Center.IsZero();
-    const double BodyRadius=Away?(P-Center).Size()-GroundClearanceAt(P):SurveyTerrain::MeanRadius;
+    const auto LocalBody=EnvironmentAt(P);
+    const FVector Center=LocalBody.Frame.OriginCm;
+    const bool Away=LocalBody.Body!=ESurveyBodyId::Meridian && LocalBody.Body!=ESurveyBodyId::Unknown;
     FVector Up=(P-Center).GetSafeNormal();
     float Dx,Dy;
     PC->GetInputMouseDelta(Dx,Dy);
@@ -479,12 +479,16 @@ void ASurveyPawn::Tick(float Dt)
     if(bFlying)
     {
         const bool RollRight=PC->IsInputKeyDown(EKeys::E),RollLeft=PC->IsInputKeyDown(EKeys::Q);
-        double RollDelta=SurveyFlight::Roll(RollRate,int(RollRight)-int(RollLeft),Dt,RollRight && RollLeft);
+        const FVector Aim=AimLocked?FVector::ZeroVector:FVector(0.,-Dy,Dx)*FMath::DegreesToRadians(.45);
+        const FVector Turn=SurveyFlight::Turn(ShipModel,Delivery.LoadedKg(),TurnRatesRadS,Aim,
+            int(RollRight)-int(RollLeft),RollRight && RollLeft,Dt);
+        RollRate=-FMath::RadiansToDegrees(TurnRatesRadS.X);
+        double RollDelta=-FMath::RadiansToDegrees(Turn.X);
         if(!AimLocked && Dt>UE_SMALL_NUMBER)
         {
-            const FVector AimAxis(0.,-Dy,Dx);
+            const FVector AimAxis(0.,Turn.Y,Turn.Z);
             const FVector BeforeUp=FlightFrame.UnrotateVector(Up);
-            FlightFrame*=FQuat::MakeFromRotationVector(AimAxis*FMath::DegreesToRadians(.45));
+            FlightFrame*=FQuat::MakeFromRotationVector(AimAxis);
             // A diagonal turn can also twist the horizon. Cancel that twist
             // about the new nose, independently of the requested sightline.
             // The horizon is a line (modulo pi) and vanishes at vertical.
@@ -564,18 +568,34 @@ void ASurveyPawn::Tick(float Dt)
         if(Port && !bInCabin && WheelRegion==INDEX_NONE)TryWalkAboard();
         return;
     }
-    const FVector MoveStart=P;
     const FVector PreviousVelocity=HullVelocity;
     const int NearbyPort=ApproachPort();
     const bool Fine=PC->IsInputKeyDown(EKeys::LeftAlt);
     const bool TrimDock=Fine && NearbyPort!=INDEX_NONE &&
         FVector::DistSquared(ShipPosition(),OrbitalStation->GetActorTransform().TransformPosition(MeridianBerth::ShipCentre(NearbyPort,IsSurveyLaunch())))<FMath::Square(1800.);
-    FVector LocalVelocity=FlightFrame.UnrotateVector(HullVelocity);
-    const FVector Delta=FlightFrame.RotateVector(SurveyFlight::Thrust(LocalVelocity,Keys.Direction*(TrimDock?.20:1.),
-        CruiseLimitMS(((P-Center).Size()-BodyRadius)*.01),PC->IsInputKeyDown(EKeys::LeftShift),
-        Fine,Dt,Keys.Opposed));
-    HullVelocity=FlightFrame.RotateVector(LocalVelocity);
-    P=SweepRock(GetWorld(),MoveStart,P+Delta,true);
+    const SurveyFlight::FCommand Command{Keys.Direction*(TrimDock?.20:1.),Keys.Opposed,
+        PC->IsInputKeyDown(EKeys::LeftShift),Fine};
+    MouseBank=AppliedMouseBank;
+    ManualKm=FlyVessel(P,FlightFrame,Command,Dt);
+    CheckManualCapture(Hull,PreviousVelocity);
+}
+
+double ASurveyPawn::FlyVessel(FVector MoveStart,FQuat FlightFrame,const SurveyFlight::FCommand& Command,double Dt)
+{
+    if(Dt<=0.)return 0.;
+#if WITH_DEV_AUTOMATION_TESTS
+    static const bool TraceFlight=FParse::Param(FCommandLine::Get(),TEXT("PhysicsTrace"));
+    const double Begin=TraceFlight?FPlatformTime::Seconds():0.;
+#endif
+    const auto Environment=EnvironmentAt(MoveStart);
+    const FVector Center=Environment.Frame.OriginCm;
+    const bool Away=Environment.Body!=ESurveyBodyId::Meridian && Environment.Body!=ESurveyBodyId::Unknown;
+    const double BodyRadius=(MoveStart-Center).Size()-Environment.DatumM*100.;
+    const double CargoKg=Delivery.LoadedKg();
+    const auto Motion=SurveyFlight::Integrate(ShipModel,CargoKg,Environment,FlightFrame,HullVelocity*.01,Command,Dt);
+    const FVector Delta=100.*Motion.TravelM;
+    HullVelocity=100.*Motion.VelocityMS;
+    FVector P=SweepRock(GetWorld(),MoveStart,MoveStart+Delta,true);
     // Probe from the previous foot height as well as the destination so a fast descent
     // cannot start the support trace inside a slab and skip its upper face.
     const double R=(P-Center).Size();
@@ -598,6 +618,12 @@ void ASurveyPawn::Tick(float Dt)
             const double Bottom=LocalUp.Dot(Mount.TransformPosition(Box.GetCenter()))-N.GetAbs().Dot(Box.GetExtent());
             RequiredHeight=FMath::Max(RequiredHeight,-Bottom);
         }
+    }
+    if(Away && R-Support<1500. && LocalUp.Z>=FMath::Cos(FMath::DegreesToRadians(2.)))
+    {
+        Skids.Aligned=true;
+        Skids.MinGap=Skids.MaxGap=R-Support-ShipHeight;
+        RequiredHeight=ShipHeight;
     }
     if(!Away&&R-Support<1500.)
     {
@@ -623,14 +649,13 @@ void ASurveyPawn::Tick(float Dt)
             Local.Z=DeckZ*100.+ShipHeight;
             P=Deck.TransformPosition(Local);
             FlightFrame=FRotationMatrix::MakeFromZX(Deck.GetUnitAxis(EAxis::Z),FlightFrame.GetForwardVector()).ToQuat();
-            AppliedMouseBank=0.;
+            MouseBank=0.;
         }
     }
     FlightSpeedMS=FVector::Dist(P,MoveStart)/(100.*FMath::Max(Dt,.0001f));
-    if (bFlying) ManualKm = FVector::Dist(P,MoveStart) * 1.e-5;
-    VerticalSpeed=((P-Center).Size()-(MoveStart-Center).Size())/(100.*FMath::Max(Dt,.0001f));
+    if(bFlying)VerticalSpeed=((P-Center).Size()-(MoveStart-Center).Size())/(100.*Dt);
     // Publish the same integrated body frame to both the seat and hull.
-    SetActorLocationAndRotation(P,FlightFrame);
+    if(bFlying)SetActorLocationAndRotation(P,FlightFrame);
     const FVector Blocked=Delta-(P-MoveStart);
     if(!Blocked.IsNearlyZero(.05))
     {
@@ -638,7 +663,6 @@ void ASurveyPawn::Tick(float Dt)
         HullVelocity-=N*FMath::Max(0.,HullVelocity.Dot(N));
     }
     Ship->SetActorLocationAndRotation(P,FlightFrame);
-    MouseBank=AppliedMouseBank;
     const double Gap=(P-Center).Size()-Support-RequiredHeight;
     PositionLandingGear(Gap);
     const bool Approaching=Gap<3000. && (VerticalSpeed<-.01 || (DeckStatus==EDeckStatus::Landing && VerticalSpeed<=.01));
@@ -646,7 +670,20 @@ void ASurveyPawn::Tick(float Dt)
         SetDeckStatus(EDeckStatus::Landed);
     else if(Gap<=2.) SetDeckStatus(EDeckStatus::AlignGear);
     else SetDeckStatus(Approaching ? EDeckStatus::Landing : EDeckStatus::Flight);
-    CheckManualCapture(Hull,PreviousVelocity);
+#if WITH_DEV_AUTOMATION_TESTS
+    if(TraceFlight) {
+        const double Elapsed=1.e6*(FPlatformTime::Seconds()-Begin);
+        const auto* Job=Delivery.Find(TEXT("SP-0001"));
+        const double Condition=Job && !Job->Cargo.IsEmpty()?Job->Cargo[0].Condition:1.;
+        UE_LOG(LogTemp,Display,TEXT("PHYSICS_FRAME,%llu,%.8f,%.9f,%d,%d,%d,%d,%d,%.6f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.9f,%lld,%.4f"),
+            uint64(GFrameCounter),Environment.Seconds,Dt,int(Environment.Body),int(DeckStatus),int(bFlying),int(Command.Boost),int(Command.Precision),
+            Environment.DatumM,Command.Direction.X,Command.Direction.Y,Command.Direction.Z,Command.Opposed.X,Command.Opposed.Y,Command.Opposed.Z,
+            P.X,P.Y,P.Z,HullVelocity.X,HullVelocity.Y,HullVelocity.Z,Blocked.X,Blocked.Y,Blocked.Z,
+            Motion.ThrustN.X,Motion.ThrustN.Y,Motion.ThrustN.Z,Motion.GravityN.X,Motion.GravityN.Y,Motion.GravityN.Z,
+            Motion.DragN.X,Motion.DragN.Y,Motion.DragN.Z,ShipModel.Mass(CargoKg),Condition,Delivery.Get().Balance,Elapsed);
+    }
+#endif
+    return FVector::Dist(P,MoveStart)*1.e-5;
 }
 ASurveySettlement* ASurveyPawn::NearbyDesk() const
 {
@@ -795,29 +832,11 @@ void ASurveyPawn::UpdateViewMount()
 double ASurveyPawn::CoastVessel(double Dt)
 {
     if(ClampedPort!=INDEX_NONE)return 0.;
-    if(HullVelocity.IsNearlyZero() && FMath::IsNearlyZero(RollRate)) return 0.;
-    const FVector Start=ShipPosition();
-    const double Limit=CruiseLimitMS(GroundClearanceAt(Start)*.01);
-    const FVector Delta=SurveyFlight::Thrust(HullVelocity,FVector::ZeroVector,Limit,false,false,Dt);
-    FVector End=SweepRock(GetWorld(),Start,Start+Delta,true);
-    const FQuat Frame=(Ship->GetActorQuat()*FQuat(FVector::ForwardVector,
-        FMath::DegreesToRadians(-SurveyFlight::Roll(RollRate,0,Dt)))).GetNormalized();
-    const FVector Center=PlanetCenterAt(End),Up=(End-Center).GetSafeNormal(),LocalUp=Frame.UnrotateVector(Up);
-    const double Margin=Launch?Launch->SupportHeight(LocalUp):950.*FMath::Abs(LocalUp.X)+292.*FMath::Abs(LocalUp.Y)
-        +FMath::Max(ShipHeight*LocalUp.Z,-230.*LocalUp.Z);
-    const double R=(End-Center).Size(),Ground=Center.IsZero()?WalkingFloor(GetWorld(),End,ShipHeight):R-GroundClearanceAt(End);
-    End+=Up*FMath::Max(0.,Ground+Margin-R);
-    const FVector Blocked=Delta-(End-Start);
-    if(!Blocked.IsNearlyZero(.05))
-    {
-        const FVector N=Blocked.GetSafeNormal();
-        HullVelocity-=N*FMath::Max(0.,HullVelocity.Dot(N));
-    }
-    Ship->SetActorLocationAndRotation(End,Frame);
-    if((End-Center).Size()-Ground<2200.) RefreshSkidContact();
-    // Read the solved displacement during the movement step, inside the same
-    // reference frame used by the collision sweep.
-    return FVector::Dist(Start, End) * 1.e-5;
+    if(IsShipLanded() && HullVelocity.IsNearlyZero() && TurnRatesRadS.IsNearlyZero())return 0.;
+    const FVector Turn=SurveyFlight::Turn(ShipModel,Delivery.LoadedKg(),TurnRatesRadS,{},0,false,Dt);
+    RollRate=-FMath::RadiansToDegrees(TurnRatesRadS.X);
+    const FQuat Frame=(Ship->GetActorQuat()*FQuat::MakeFromRotationVector(Turn)).GetNormalized();
+    return FlyVessel(ShipPosition(),Frame,{},Dt);
 }
 
 void ASurveyPawn::MovePerson(const FVector& Input,bool Jump,double Dt,const FTransform& PreviousHull)
@@ -949,8 +968,8 @@ bool ASurveyPawn::TickStationWalk(APlayerController& PC,float Dt)
 {
     using namespace MeridianHabitat;
     auto LeaveWheel=[&] {
-        const FVector Eye=GetActorLocation();
-        PersonVelocity=OrbitalStation->WheelVelocityAt(Eye)+OrbitalStation->WheelFrame().TransformVectorNoScale(PersonVelocity);
+        PersonVelocity=OrbitalStation->PassengerFrame(WheelRegion,WestCoach!=INDEX_NONE).ToSystem(
+            {WestCoach==INDEX_NONE?WheelEye:CoachEye,PersonVelocity}).VelocityCmPerSecond;
         WheelRegion=INDEX_NONE;JumpSpeed=0.;
         SetShaftView(false);
     };
@@ -1031,7 +1050,10 @@ bool ASurveyPawn::TickStationWalk(APlayerController& PC,float Dt)
         PublishStationEye();
         if(Doorway && WheelEye.X>=234.) {
             const int Stop=OrbitalStation->LiftStop();
-            if(FixedStop(Stop)) {PersonVelocity=Frame.TransformVectorNoScale(PersonVelocity);WheelRegion=INDEX_NONE;JumpSpeed=0.;}
+            if(FixedStop(Stop)) {
+                PersonVelocity=OrbitalStation->PassengerFrame(0).ToSystem({WheelEye,PersonVelocity}).VelocityCmPerSecond;
+                WheelRegion=INDEX_NONE;JumpSpeed=0.;
+            }
             else BoardStationFrame(Stop);
         } else if(PC.WasInputKeyJustPressed(EKeys::F) && OrbitalStation->OpenAt(OrbitalStation->LiftStop()) &&
                   FVector::Dist(WheelEye,FVector(-162,0,152))<219.) OpenStationDirectory();
@@ -1096,10 +1118,16 @@ bool ASurveyPawn::TickStationWalk(APlayerController& PC,float Dt)
                 if(bBootPlanted && JumpSpeed==0. && Move.IsNearlyZero())break;
             }
         }
-        const double G=Supported && JumpSpeed==0.?0.:Field.Acceleration;
-        const FVector AlongDeck=FVector::VectorPlaneProject(PersonVelocity,BootUp);
-        FVector End=Start+Frame.TransformVectorNoScale(AlongDeck)*Time+Up*((JumpSpeed-.5*G*Time)*Time);
-        JumpSpeed-=G*Time;
+        const bool Free=!Supported || JumpSpeed!=0.;
+        FVector AlongDeck=FVector::VectorPlaneProject(PersonVelocity,BootUp);
+        FVector End=Start+Frame.TransformVectorNoScale(AlongDeck)*Time;
+        if(Free) {
+            const auto Motion=OrbitalStation->PassengerFrame(WheelRegion).Drift({WheelEye,AlongDeck+BootUp*JumpSpeed},Time);
+            End=Frame.TransformPosition(Motion.PositionCm);
+            const FVector NewUp=-FVector(0,Motion.PositionCm.Y,Motion.PositionCm.Z).GetSafeNormal();
+            JumpSpeed=Motion.VelocityCmPerSecond.Dot(NewUp);
+            AlongDeck=Motion.VelocityCmPerSecond-NewUp*JumpSpeed;
+        }
         End=SweepRock(GetWorld(),Start,End,false,ECC_GameTraceChannel1,Up);
         // An opening leaf can be wider than a capsule before the train is
         // boardable. Do not change frames through a still-moving pair of doors.
@@ -1139,7 +1167,8 @@ bool ASurveyPawn::TickStationWalk(APlayerController& PC,float Dt)
                     WheelEye+=GinkgoStreet::Frame(Stop).GetUnitAxis(EAxis::Z)*((Target-P.Z)*100.);
             }
         }
-        PersonVelocity=AlongDeck+BootUp*JumpSpeed;
+        const FVector RadialUp=-FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal();
+        PersonVelocity=AlongDeck+RadialUp*JumpSpeed;
     }
     PublishStationEye();
     const int EndRegion=OrbitalStation->GravityAt(GetActorLocation()).Region;
@@ -1168,12 +1197,14 @@ void ASurveyPawn::BoardCabin(FVector LocalEye,const FTransform& PreviousHull,dou
 {
     const FTransform Hull=Ship->GetActorTransform();
     const FRotator Look=Hull.InverseTransformRotation(GetActorQuat()*FRotator(Pitch,0,0).Quaternion()).Rotator();
-    const FVector Spin=(Hull.TransformVectorNoScale(LocalEye)-PreviousHull.TransformVectorNoScale(LocalEye))/FMath::Max(Dt,1.e-6);
+    auto Carrier=FSurveyBodyFrame::Moving(PreviousHull,Hull,Dt);
+    Carrier.OriginVelocityCmPerSecond=HullVelocity;
     FVector Velocity=PersonVelocity;
-    if((WheelRegion==MeridianHabitat::HabitatA || WheelRegion==MeridianHabitat::HabitatB) && OrbitalStation)
-        Velocity=OrbitalStation->WheelVelocityAt(GetActorLocation())+OrbitalStation->WheelFrame().TransformVectorNoScale(Velocity);
+    if(WheelRegion!=INDEX_NONE && OrbitalStation)
+        Velocity=OrbitalStation->PassengerFrame(WheelRegion,WestCoach!=INDEX_NONE).ToSystem(
+            {WestCoach==INDEX_NONE?WheelEye:CoachEye,PersonVelocity}).VelocityCmPerSecond;
     EnterCabin(LocalEye);
-    PersonVelocity=Hull.InverseTransformVectorNoScale(Velocity-HullVelocity-Spin);
+    PersonVelocity=Carrier.ToLocal({Hull.TransformPosition(LocalEye),Velocity}).VelocityCmPerSecond;
     JumpSpeed=PersonVelocity.Z;
     CabinYaw=Look.Yaw;Pitch=FMath::Clamp(Look.Pitch,-85.,85.);
     SetActorRotation(Hull.GetRotation()*FRotator(0,CabinYaw,0).Quaternion());
@@ -1199,6 +1230,14 @@ void ASurveyPawn::TickCabin(APlayerController& PC,float Dt,float Dx,const FTrans
     const double AisleHalfWidth=Layout.Width(Eye.X);
     const bool AtPortal=Cabin().AtPortal(Eye.X);
     const bool CanExit=AccessPose>=FullTravel-.01f && (ClampedPort==INDEX_NONE || OrbitalStation->BridgeWalkable(ClampedPort));
+    // The shoulder clearance narrows at the circular hatch. Slide along the
+    // inner trim before the capsule meets the inclined top step outside.
+    if(AtPortal && CanExit && Eye.Y< -90.) {
+        const double Gap=FMath::Lerp(36.,20.,FMath::SmoothStep(90.,-SurveyVessel::AirlockSillY,-Eye.Y));
+        const double X=FMath::Clamp(Eye.X,220.-Gap,220.+Gap);
+        if(X!=Eye.X)PersonVelocity.X=(X-Eye.X)/FMath::Max(double(Dt),.0001);
+        Eye.X=X;
+    }
     const double Limit=AtPortal ? (CanExit ? 155. : 96.) : AisleHalfWidth;
     const double Outward=Layout.Side*Eye.Y;
     if(Outward< -AisleHalfWidth || ((!CanExit || !AtPortal) && Outward>Limit))PersonVelocity.Y=0.;
@@ -1212,8 +1251,9 @@ void ASurveyPawn::TickCabin(APlayerController& PC,float Dt,float Dx,const FTrans
     if(AtPortal && CanExit && Layout.Side*Eye.Y>Layout.Sill+.01)
     {
         bInCabin=false;
-        const FVector Spin=(Frame.TransformVectorNoScale(Eye)-PreviousHull.TransformVectorNoScale(Eye))/FMath::Max(double(Dt),1.e-6);
-        PersonVelocity=HullVelocity+Spin+Frame.TransformVectorNoScale(PersonVelocity);
+        auto Carrier=FSurveyBodyFrame::Moving(PreviousHull,Frame,Dt);
+        Carrier.OriginVelocityCmPerSecond=HullVelocity;
+        PersonVelocity=Carrier.ToSystem({Eye,PersonVelocity}).VelocityCmPerSecond;
         JumpSpeed=0.;
         return;
     }

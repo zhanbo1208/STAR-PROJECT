@@ -35,6 +35,7 @@ public:
     void Depart();
     FString CrosslineInfo(int Stop=0) const;
     double CrosslineSpeed() const;
+    double LongitudinalAcceleration(bool West) const;
     int CrosslineSeconds() const;
     bool OpenAt(int Stop) const {return Phase==MeridianCity::ERailPhase::Open && At==Stop;}
     int Destination() const {return Phase==MeridianCity::ERailPhase::Running || Phase==MeridianCity::ERailPhase::Closing?3-At:At;}
@@ -64,6 +65,7 @@ private:
     bool ReturnRequested=false;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Doors;
     UPROPERTY() TArray<TObjectPtr<class UHabitatRotorMesh>> DeckMeshes;
+    UPROPERTY() TArray<TObjectPtr<class UHabitatLandmarkMesh>> Landmarks;
     UPROPERTY() TArray<TObjectPtr<class UTextRenderComponent>> PlatformStatus;
     UPROPERTY() TArray<TObjectPtr<class URectLightComponent>> ShopLights;
     UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Equipment;

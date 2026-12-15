@@ -2,6 +2,7 @@
 
 #include "Containers/StringView.h"
 #include "Math/Quat.h"
+#include "Math/Transform.h"
 #include "Math/Vector.h"
 
 // Permanent IDs, independent of atmosphere catalog order. Never renumber or reuse.
@@ -35,6 +36,10 @@ struct FSurveyBodyFrame
     FVector3d OriginVelocityCmPerSecond = FVector3d::ZeroVector;
     FVector3d AngularVelocityRadPerSecond = FVector3d::ZeroVector;
 
+    static FSurveyBodyFrame FromPose(const FTransform& Pose, FVector3d Velocity = {}, FVector3d Omega = {});
+    static FSurveyBodyFrame Moving(const FTransform& Before, const FTransform& Now, double Seconds);
+    FSurveyBodyFrame Child(const FSurveyBodyFrame& Relative) const;
+    FSurveyFlightState Drift(const FSurveyFlightState& Local, double Seconds) const;
     FSurveyFlightState ToSystem(const FSurveyFlightState& Local) const;
     FSurveyFlightState ToLocal(const FSurveyFlightState& System) const;
 };

@@ -5,6 +5,7 @@
 namespace SurveyAtmosphere
 {
     constexpr int32 PlanetCount = 4;
+    constexpr int32 MeridianProfile = 0;
 
     // Volume (mole) fractions for a well-mixed, dry ideal gas.
     struct FGasMix
@@ -51,6 +52,7 @@ namespace SurveyAtmosphere
         double GreenTransmission(double DistanceKm) const;
     };
     FOptics SampleOptics(const FPlanet& Planet, double AltitudeM, double DustOpticalDepth);
+    double VisibleTopM(int32 Profile);
     double PressureDifferencePa(double InteriorPressurePa, const FSample& Exterior);
 
     // Isothermal rigid sample locker with a linear flow regulator or exterior vent.

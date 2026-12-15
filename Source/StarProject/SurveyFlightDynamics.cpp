@@ -1,16 +1,19 @@
 #include "SurveyFlightDynamics.h"
 #include "Algo/BinarySearch.h"
+#include "SurveyEnvironment.h"
+#include "Misc/ConfigCacheIni.h"
 
 namespace SurveyFlight
 {
-FVector Thrust(FVector& Velocity,FVector Input,double LimitMS,bool Boost,bool Precision,double Dt,FVector OpposedKeys)
+static FVector CommandTravel(FVector& Velocity,FVector Input,double LimitMS,bool Boost,bool Precision,double Dt,
+                             FVector OpposedKeys,double Authority,double Reverse)
 {
     const double Thin=FMath::Clamp((LimitMS-290.)/710.,0.,1.);
-    const FVector Target=Input.GetClampedToMaxSize(1.)*(Precision?250.:Boost?100.*LimitMS:4200.);
+    const FVector Target=Input.GetClampedToMaxSize(1.)*(Precision?2.5:Boost?LimitMS:42.);
     const bool Accelerating=Boost && !Precision && Target.Dot(Velocity)>=0. && Target.SizeSquared()>Velocity.SizeSquared();
-    const bool Fast=Velocity.SizeSquared()>FMath::Square(4200.+.01);
-    const double Brake=Fast ? FMath::Lerp(19500.,6400.,Thin) : FMath::Lerp(42000.,21000.,Thin);
-    const double Rate=Accelerating ? FMath::Lerp(5500.,33000.,Thin) : Brake;
+    const bool Fast=Velocity.SizeSquared()>FMath::Square(42.+.0001);
+    const double Brake=Authority*(Fast ? FMath::Lerp(195.,64.,Thin) : FMath::Lerp(420.,210.,Thin));
+    const double Rate=Accelerating ? Authority*FMath::Lerp(55.,330.,Thin) : Brake;
     const FVector Share=(Target-Velocity).GetSafeNormal().GetAbs();
     FVector Travel=FVector::ZeroVector;
     for(int Axis=0;Axis<3;++Axis) {
@@ -19,13 +22,126 @@ FVector Thrust(FVector& Velocity,FVector Input,double LimitMS,bool Boost,bool Pr
         double Remaining=Dt;
         if(Speed*Input[Axis]<0. || OpposedKeys[Axis]>0.) {
             // Fire the opposing thruster until this component stops, then accelerate in the new direction.
-            const double CounterRate=2.*Brake*Share[Axis];
+            const double CounterRate=Reverse*Brake*Share[Axis];
             const double BrakingTime=FMath::Min(Remaining,FMath::Abs(Speed)/CounterRate);
             Travel[Axis]=Slew(Speed,0.,CounterRate,BrakingTime);
             Remaining-=BrakingTime;
         }
         Travel[Axis]+=Slew(Speed,Target[Axis],Share[Axis]*Rate,Remaining);
     }
+    return Travel;
+}
+
+FVector Thrust(FVector& Velocity,FVector Input,double LimitMS,bool Boost,bool Precision,double Dt,FVector OpposedKeys)
+{
+    FVector SI=Velocity*.01;
+    const FVector Travel=CommandTravel(SI, Input, LimitMS, Boost, Precision, Dt, OpposedKeys, 1., 2.);
+    Velocity=SI*100.;
+    return Travel*100.;
+}
+
+FShipModel FShipModel::Load()
+{
+    FShipModel Model;
+    constexpr auto Section = TEXT("SurveyFlight");
+    auto Number = [Section](const TCHAR* Key, double& Target, bool AllowZero=false) {
+        double Value;
+        if (GConfig->GetDouble(Section,Key,Value,GGameIni) && FMath::IsFinite(Value) &&
+            (AllowZero ? Value>=0. : Value>0.)) Target=Value;
+    };
+    auto Axes = [Section](const TCHAR* Key, FVector& Target) {
+        FString Text;
+        FVector Value;
+        if (GConfig->GetString(Section,Key,Text,GGameIni) && Value.InitFromString(Text) &&
+            !Value.ContainsNaN() && Value.GetMin()>0.) Target=Value;
+    };
+    Number(TEXT("DryMassKg"),Model.DryMassKg);
+    Axes(TEXT("MaxThrustN"),Model.MaxThrustN);
+    Number(TEXT("CounterThrustRatio"),Model.CounterThrustRatio);
+    Number(TEXT("ReferenceAreaM2"),Model.ReferenceAreaM2,true);
+    Number(TEXT("DragCoefficient"),Model.DragCoefficient,true);
+    Axes(TEXT("InertiaKgM2"),Model.InertiaKgM2);
+    Axes(TEXT("TorqueNm"),Model.TorqueNm);
+    GConfig->GetBool(Section,TEXT("FreeFlight"),Model.FreeFlight,GGameIni);
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("SurveyFreeFlight"))) Model.FreeFlight=true;
+#endif
+    return Model;
+}
+
+FVector FShipModel::Inertia(double CargoKg) const
+{
+    // Centred 4 x 2 x 2 m logical hold, diagonal moments of a uniform box.
+    return InertiaKgM2 + FVector(8.,20.,20.) * (FMath::Max(0.,CargoKg)/12.);
+}
+
+FStep Integrate(const FShipModel& Model, double CargoKg, const FSurveyEnvironment& Environment,
+                FQuat Attitude, FVector VelocityMS, const FCommand& Controls, double Seconds)
+{
+    FStep Out;
+    Out.VelocityMS=VelocityMS;
+    if (Seconds<=0.) return Out;
+    const double Mass=Model.Mass(CargoKg);
+    const int Steps=FMath::Max(1,FMath::CeilToInt(Seconds*120.-1.e-5));
+    const double Dt=Seconds/Steps;
+    const FVector Gravity=Mass*Environment.GravityMS2;
+    const double DragScale=.5*Environment.Air.DensityKgM3*Model.ReferenceAreaM2*Model.DragCoefficient;
+    const double Limit=Environment.CruiseLimitMS();
+    const FVector Input=Controls.Direction.GetClampedToMaxSize(1.);
+    for (int I=0; I<Steps; ++I)
+    {
+        const FVector V=Out.VelocityMS;
+        const FVector Relative=V-Environment.WindMS;
+        const FVector Drag=-Relative*FMath::Min(DragScale*Relative.Size(),Mass/Dt);
+        const FVector LocalV=Attitude.UnrotateVector(V);
+        FVector Demand, Scheduled=FVector::ZeroVector;
+        if (Model.FreeFlight)
+        {
+            const double Lever=Controls.Precision?.02:Controls.Boost?1.:.35;
+            Demand=Input*Model.MaxThrustN*Lever;
+        }
+        else
+        {
+            // The velocity controller specifies an empty-hull acceleration schedule. Changing
+            // payload changes the velocity ramp, never the installed Newton budget.
+            FVector Target=LocalV;
+            Scheduled=CommandTravel(Target,Input,Limit,Controls.Boost,Controls.Precision,Dt,
+                Controls.Opposed,Model.DryMassKg/Mass,Model.CounterThrustRatio);
+            Demand=(Target-LocalV)*(Mass/Dt)-Attitude.UnrotateVector(Gravity+Drag);
+        }
+        FVector Budget=Model.MaxThrustN;
+        for (int Axis=0; Axis<3; ++Axis)
+        {
+            if (LocalV[Axis]*Input[Axis]<0. || Controls.Opposed[Axis]>0.)
+            {
+                Budget[Axis]*=Model.CounterThrustRatio;
+                if (Model.FreeFlight && Input[Axis]!=0.) Demand[Axis]*=Model.CounterThrustRatio;
+            }
+        }
+        const double Usage=(Demand/Budget).Size();
+        const FVector Thrust=Attitude.RotateVector(Demand/FMath::Max(1.,Usage));
+        const FVector Acceleration=(Thrust+Drag+Gravity)/Mass;
+        Out.VelocityMS=V+Acceleration*Dt;
+        Out.TravelM+=!Model.FreeFlight && Usage<=1. ? Attitude.RotateVector(Scheduled)
+                                                   : .5*(V+Out.VelocityMS)*Dt;
+        Out.ThrustN+=Thrust/Steps;
+        Out.DragN+=Drag/Steps;
+    }
+    Out.GravityN=Gravity;
+    return Out;
+}
+
+FVector Turn(const FShipModel& Model,double CargoKg,FVector& RatesRadS,FVector AimRad,
+             int Bank,bool OpposedBank,double Seconds)
+{
+    if (Seconds<=0.) return FVector::ZeroVector;
+    const FVector Authority=Model.TorqueNm/Model.Inertia(CargoKg);
+    const FVector Wanted=AimRad/Seconds;
+    FVector Travel;
+    const double Damping=Bank || OpposedBank ? 1. : 185./405.;
+    Travel.X=Slew(RatesRadS.X,-Bank*UE_DOUBLE_HALF_PI,Authority.X*Damping,Seconds);
+    for (int I=1; I<3; ++I)
+        Travel[I]=Slew(RatesRadS[I],Wanted[I],Authority[I],Seconds);
     return Travel;
 }
 

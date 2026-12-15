@@ -8,6 +8,9 @@
 struct FSurveyFlightFixture
 {
     static void AtSeat(ASurveyPawn* Pilot) { Pilot->EnterCabin(SurveyVessel::AisleEye); }
+    static void CompareCoasting(ASurveyPawn& Pilot,FAutomationTestBase& Test);
+    static FQuat HullOrientation(const ASurveyPawn& Pilot) { return Pilot.Ship->GetActorQuat(); }
+    static bool HatchOpen(const ASurveyPawn& Pilot) { return Pilot.bHatchOpen; }
     static FVector Velocity(const ASurveyPawn& Pilot) { return Pilot.HullVelocity; }
     static FVector PersonVelocity(const ASurveyPawn& Pilot) { return Pilot.PersonVelocity; }
     static double RollRate(const ASurveyPawn& Pilot) { return Pilot.RollRate; }

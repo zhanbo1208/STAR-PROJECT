@@ -2,8 +2,47 @@
 
 #include "CoreMinimal.h"
 
+struct FSurveyEnvironment;
+
 namespace SurveyFlight
 {
+    struct FShipModel
+    {
+        double DryMassKg = 6000.;
+        FVector MaxThrustN = FVector(2640000.);
+        double CounterThrustRatio = 2.;
+        double ReferenceAreaM2 = 14.;
+        double DragCoefficient = .34;
+        FVector InertiaKgM2 = FVector(27000.,163000.,171000.);
+        FVector TorqueNm = FVector(190851.75,17069320.,17907077.);
+        bool FreeFlight = false;
+        static FShipModel Load();
+        double Mass(double CargoKg) const { return DryMassKg + FMath::Max(0., CargoKg); }
+        FVector Inertia(double CargoKg) const;
+    };
+
+    struct FCommand
+    {
+        FVector Direction = FVector::ZeroVector;
+        FVector Opposed = FVector::ZeroVector;
+        bool Boost = false;
+        bool Precision = false;
+    };
+
+    struct FStep
+    {
+        FVector TravelM = FVector::ZeroVector;
+        FVector VelocityMS = FVector::ZeroVector;
+        FVector ThrustN = FVector::ZeroVector;
+        FVector DragN = FVector::ZeroVector;
+        FVector GravityN = FVector::ZeroVector;
+    };
+
+    // Velocity, wind and force vectors use the planet-relative frame, in SI.
+    FStep Integrate(const FShipModel& Model, double CargoKg, const FSurveyEnvironment& Environment,
+                    FQuat Attitude, FVector VelocityMS, const FCommand& Controls, double Seconds);
+    FVector Turn(const FShipModel& Model, double CargoKg, FVector& RatesRadS, FVector AimRad,
+                 int Bank, bool OpposedBank, double Seconds);
     // Integrate the ramp and the part of the frame spent at the target speed separately.
     template<typename T>
     T Slew(T& Current,const T& Target,double Rate,double Dt)

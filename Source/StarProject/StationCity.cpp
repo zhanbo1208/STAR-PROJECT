@@ -163,6 +163,10 @@ UProceduralMeshComponent* UStationCity::Mount(EModule Type,USceneComponent* Pare
 void UStationCity::SetViewAnchor(FVector WorldEye)
 {
     if(Station){StreamBuildings();UpdateGinkgo(WorldEye);}
+    for(auto& Mesh:Landmarks) {
+        const FVector Eye=Mesh->GetComponentTransform().InverseTransformPosition(WorldEye);
+        Mesh->LocalViewAnchor=Eye.SizeSquared()<FMath::Square(33000.)?Eye:FVector::ZeroVector;
+    }
     for(auto& Mesh:DeckMeshes) {
         const FVector Eye=Mesh->GetComponentTransform().InverseTransformPosition(WorldEye);
         const bool NearbyGuide=Mesh.Get()==Guideway && FMath::Abs(Eye.X)<35000. &&
@@ -197,7 +201,8 @@ void UStationCity::BuildCity()
     // equipment and lamps. Keep it in a single local frame as the wheel turns.
     auto InstallLandmark=[&](USceneComponent* Parent,const TCHAR* Name,double X=0.,const TCHAR* Kit=TEXT("Blocks")) {
         const FString Path=FString::Printf(TEXT("/Game/Survey/OrbitalStation/City/%s/SM_%s"),Kit,Name);
-        auto* Interior=NewObject<UStaticMeshComponent>(Station);
+        auto* Interior=NewObject<UHabitatLandmarkMesh>(Station);
+        Landmarks.Add(Interior);
         Interior->SetupAttachment(Parent);Interior->SetMobility(EComponentMobility::Movable);
         Interior->SetRelativeLocation(FVector(X*100.,0,0));
         Interior->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
@@ -324,6 +329,23 @@ double UStationCity::CrosslineSpeed() const
     // Derivative of the fifth-order distance curve in metres per second.
     const double U=Ride*(1.-Ride);
     return MeridianHabitat::FloorRadius*UE_DOUBLE_PI*30.*U*U/RideSeconds;
+}
+
+// Signed acceleration along the coach +Y axis (m/s^2). Differentiate the
+// same station-to-station distance curves used by both train controllers.
+double UStationCity::LongitudinalAcceleration(bool West) const
+{
+    if(!West) {
+        if(Phase!=ERailPhase::Running)return 0.;
+        return (At==1?1.:-1.)*MeridianHabitat::FloorRadius*UE_DOUBLE_PI*
+            60.*Ride*(1.-Ride)*(1.-2.*Ride)/(RideSeconds*RideSeconds);
+    }
+    const auto& Line=WestLine;
+    if(Line.Phase!=ERailPhase::Running)return 0.;
+    const double T=Line.Duration(), RampSeconds=FGinkgoLine::Ramp;
+    const double U=FMath::Clamp(FMath::Min(Line.Elapsed,T-Line.Elapsed)/RampSeconds,0.,1.);
+    const double Speed=(Line.To-Line.At)*GinkgoStreet::TrackRadius*FMath::DegreesToRadians(GinkgoStreet::AngleStep)/(T-RampSeconds);
+    return Speed*6.*U*(1.-U)/RampSeconds*(Line.Elapsed<T*.5?1.:-1.);
 }
 
 int UStationCity::CrosslineSeconds() const

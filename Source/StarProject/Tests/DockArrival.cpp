@@ -9,6 +9,7 @@
 #include "SurveyFlightFixture.h"
 #include "HabitatTransit.h"
 #include "StationCityFilm.h"
+#include "FreightVoyage.h"
 void EnqueueStationCityVisit(FAutomationTestBase&,ASurveyPawn&,ASurveyOrbitalStation&,bool);
 #include "Camera/PlayerCameraManager.h"
 #include "Camera/CameraActor.h"
@@ -62,6 +63,8 @@ class FDockArrivalRun final : public IAutomationLatentCommand
     double Age=0.,Dt=0.,Previous=0.;
     FString Dir,Shot,Data=TEXT("step,wall_ms,gpu_ms,local_mib,ship_x,ship_y,ship_z,eye_x,eye_y,eye_z\n");
     bool Film=false,Measure=false,Offset=false,Recording=false,CloseRecorded=false,CityArrival=false;
+    EVoyagePart Part=EVoyagePart::Control;
+    int Departure=0;
     bool ClearedReceivingDoor=false;
     int Captures=0,Sample=0;
     double Memory=-1.;
@@ -207,9 +210,12 @@ class FDockArrivalRun final : public IAutomationLatentCommand
         return true;
     }
 public:
-    FDockArrivalRun(FAutomationTestBase& T,ASurveyPawn& P,APlayerController& C,AActor& Vessel,ASurveyOrbitalStation& S,bool ContinueToCity=false)
+    FDockArrivalRun(FAutomationTestBase& T,ASurveyPawn& P,APlayerController& C,AActor& Vessel,ASurveyOrbitalStation& S,bool ContinueToCity=false,EVoyagePart InPart=EVoyagePart::Control)
         :Test(T),Pawn(P),PC(C),Ship(Vessel),Station(S.GetActorTransform()),OrbitalStation(S),CityArrival(ContinueToCity)
     {
+        Part=InPart;
+        if(Part==EVoyagePart::ToDock)Step=EStep::Climb;
+        if(Part==EVoyagePart::LeaveDock)Step=EStep::Door;
         Film=FParse::Param(FCommandLine::Get(),TEXT("DockFilm")); Measure=FParse::Param(FCommandLine::Get(),TEXT("DockMeasure"));
         Offset=FParse::Param(FCommandLine::Get(),TEXT("DockOffset"));
         Dir=FPaths::ProjectSavedDir()/TEXT("DockArrival");FParse::Value(FCommandLine::Get(),TEXT("DockOutput="),Dir);
@@ -249,12 +255,37 @@ public:
         if(Step>=EStep::Lane && Step<=EStep::Threshold) WorstFootHeightError=FMath::Max(WorstFootHeightError,FMath::Abs(Eye.Z-91.75));
         if(Step>=EStep::Gallery && Step<=EStep::WalkBack && Eye.Y<MeridianStation::GalleryEntryY-.5)
             WorstInteriorErrorCm=FMath::Max(WorstInteriorErrorCm,FMath::Abs(Eye.Z-91.775)*100.);
-        if(Age>65.) {
+        if(Part!=EVoyagePart::Control && Test.HasAnyErrors())return End();
+        if(Age>((Part==EVoyagePart::ToDock && Step==EStep::Climb)?380.:65.)) {
             const FVector Sight=PC.PlayerCameraManager->GetCameraRotation().UnrotateVector(World({416,160,94.3})-PC.PlayerCameraManager->GetCameraLocation());
             UE_LOG(LogTemp,Warning,TEXT("Dock sight error %s"),*Sight.Rotation().ToString());
             Test.AddError(FString::Printf(TEXT("Timed out at %s, ship_m %s cabin_cm %s heading %s"),StepNames[int(Step)],*P.ToString(),*Cabin.ToString(),
                 *Station.InverseTransformVector(Ship.GetActorForwardVector()).ToString()));
             return End();
+        }
+        if(Part==EVoyagePart::LeaveDock && Step==EStep::Door) {
+            // Approach the foot of the actual stair and face the ship's forward axis.
+            if(!Departure) {
+                if(OnFoot(Local(Ship.GetActorTransform().TransformPosition({220.,-430.,-45.})),true))Departure=1;
+            } else {
+                const FVector Heading=Pawn.GetActorQuat().UnrotateVector(Ship.GetActorForwardVector());
+                const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(Heading.Y,Heading.X));
+                Axis(EKeys::MouseX,Yaw*.32,.16);
+                if(FMath::Abs(Yaw)<.6)Step=EStep::In;
+            }
+            Apply();return false;
+        }
+        if(Part==EVoyagePart::LeaveDock && Step==EStep::Climb) {
+            if(Departure==1) {
+                if(P.Z<360.)NextKeys.Add(EKeys::SpaceBar);
+                else {++Departure;Age=0.;}
+            } else if(Departure==2) {
+                if(Fly({820,1050,410},10.)){++Departure;Age=0.;}
+            } else if(Fly({860,1200,-2200},18.)) {
+                Test.TestTrue(TEXT("Departed the station with tools aboard"),Pawn.Contracts().LoadedKg()==60);
+                return End();
+            }
+            Apply();return false;
         }
         switch(Step) {
         case EStep::Start: if(Age>.3) Next();break;
@@ -264,9 +295,21 @@ public:
         case EStep::Seat: if(Cabin.X<420.) NextKeys.Add(EKeys::W);else Next();break;
         case EStep::Board: if(Pawn.IsFlying()) Next();else NextKeys.Add(EKeys::F);break;
         case EStep::Climb:
-            if(Ship.GetActorLocation().Size()<SurveyTerrain::MeanRadius+1100000.) {
-                NextKeys.Add(EKeys::SpaceBar);NextKeys.Add(EKeys::LeftShift);
-            } else Next();break;
+            {
+                const auto Air=Pawn.EnvironmentAt(Ship.GetActorLocation());
+                const double ClimbTo=Part==EVoyagePart::ToDock?Air.VisibleTopM+1000.:11000.;
+                if(Air.DatumM<ClimbTo) {
+                    NextKeys.Add(EKeys::SpaceBar);NextKeys.Add(EKeys::LeftShift);
+                } else if(Part==EVoyagePart::LaunchPort)return End();
+                else {
+                    if(Part==EVoyagePart::ToDock) {
+                        Test.TestTrue(TEXT("Manual ascent above visible atmosphere with SP-0001"),Pawn.Contracts().LoadedKg()==60);
+                        Still(TEXT("Loaded-ascent"));
+                    }
+                    Next();
+                }
+                break;
+            }
         case EStep::Charge:
             Face(Pawn.BeaconPosition(ASurveyPawn::StationBeacon)-Ship.GetActorLocation());
             if(Pawn.QuantumPhase()==EQuantumPhase::Idle) NextKeys.Add(EKeys::B);
@@ -381,6 +424,36 @@ bool FDockArrival::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStationCityVoyage,"StarProject.Orbit.StationCityVoyage",
     EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFreightVoyage,"StarProject.Physics.FreightVoyage",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FFreightVoyage::RunTest(const FString&)
+{
+    auto* World=GEngine->GameViewport->GetWorld();
+    auto* PC=World->GetFirstPlayerController();
+    auto* Pawn=PC?Cast<ASurveyPawn>(PC->GetPawn()):nullptr;
+    TActorIterator<ASurveyOrbitalStation> Station(World);
+    FString Profile;
+    if(!Pawn || !Station || !FParse::Value(FCommandLine::Get(),TEXT("SurveyTestProfile="),Profile) ||
+        !FParse::Param(FCommandLine::Get(),TEXT("FreightVoyage"))) {
+        AddError(TEXT("Freight voyage requires a fresh test profile, -FreightVoyage and Meridian Station"));return false;
+    }
+    for(TActorIterator<AActor> Ship(World);Ship;++Ship)if(FindObjectFast<UProceduralMeshComponent>(*Ship,TEXT("SurveyVesselHull"))) {
+        auto Dock=[&](EVoyagePart Part){
+            FAutomationTestFramework::Get().EnqueueLatentCommand(
+                MakeShared<FDockArrivalRun>(*this,*Pawn,*PC,**Ship,**Station,true,Part));
+        };
+        Dock(EVoyagePart::LaunchPort);
+        EnqueueCargoLeg(*this,*Pawn,EVoyagePart::ToExchange);
+        EnqueueCargoLeg(*this,*Pawn,EVoyagePart::Collect);
+        Dock(EVoyagePart::ToDock);
+        EnqueueStationCityVisit(*this,*Pawn,**Station,false);
+        Dock(EVoyagePart::LeaveDock);
+        EnqueueCargoLeg(*this,*Pawn,EVoyagePart::ToClaim);
+        return true;
+    }
+    AddError(TEXT("Player vessel missing"));return false;
+}
+
 bool FStationCityVoyage::RunTest(const FString&)
 {
     auto* World=GEngine->GameViewport->GetWorld();

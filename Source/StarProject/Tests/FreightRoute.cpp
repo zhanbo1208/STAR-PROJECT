@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "SurveyTestUI.h"
 #include "SurveyFlightFixture.h"
+#include "FreightVoyage.h"
 #include "InputKeyEventArgs.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
@@ -51,8 +52,8 @@ const TCHAR* Stages[]={TEXT("Dispatch"),TEXT("SelectMine"),TEXT("CloseBook"),TEX
 class FHaul final:public IAutomationLatentCommand
 {
 public:
-    FHaul(ASurveyPawn* InPilot,const FFreightSite& From,const FFreightSite& To,FAutomationTestBase& InTest,bool InDelivery=false):
-        P(InPilot),Hub(From),Mine(To),Test(InTest),Delivery(InDelivery)
+    FHaul(ASurveyPawn* InPilot,const FFreightSite& From,const FFreightSite& To,FAutomationTestBase& InTest,bool InDelivery=false,EVoyagePart InPart=EVoyagePart::Control):
+        P(InPilot),Hub(From),Mine(To),Test(InTest),Delivery(InDelivery),Part(InPart)
     {
         PC=CastChecked<APlayerController>(P->GetController());
         Film=FParse::Param(FCommandLine::Get(),TEXT("FreightFilm"));
@@ -68,6 +69,16 @@ public:
     ~FHaul(){if(Film)UGameViewportClient::OnScreenshotCaptured().Remove(Handle);}
     bool Update() override
     {
+        if(Part!=EVoyagePart::Control && Test.HasAnyErrors())return End();
+        if(!Started) {
+            Started=true;
+            if(Part==EVoyagePart::ToExchange || Part==EVoyagePart::ToClaim)Stage=ELeg::Quantum;
+            if(Part==EVoyagePart::Collect) {
+                Frame=FSurveyFlightFixture::HullOrientation(*P);
+                AroundBow=Frame.UnrotateVector(Hub.Desk()-P->ShipPosition()).Y>0.;
+            }
+            if(Delivery && Stage==ELeg::Dispatch)MeasureLoad(TEXT("empty"),0.);
+        }
         NextKeys.Reset();const double Dt=P->GetWorld()->GetDeltaSeconds();Age+=Dt;
         const FVector Eye=P->GetActorLocation(),Ship=P->ShipPosition();
         const FVector Local=Frame.UnrotateVector(Eye-Ship);
@@ -99,7 +110,9 @@ public:
             else if(AroundBow && Waypoint==1){if(Move({0,-480.-Local.Y,0},45.))++Waypoint;}
             else Done=Move({220.-Local.X,-386.-Local.Y,0.},28.);
             break;
-        case ELeg::Open: if(Age<.24)NextKeys.Add(EKeys::F);Done=Age>2.45;break;
+        case ELeg::Open:
+            if(Part==EVoyagePart::Collect && FSurveyFlightFixture::HatchOpen(*P)){Done=true;break;}
+            if(Age<.24)NextKeys.Add(EKeys::F);Done=Age>2.45;break;
         case ELeg::Inside: Done=Move({220.-Local.X,-Local.Y,0.},28.) && P->InCabin();break;
         case ELeg::Seat: Done=Local.X>=420.;if(!Done)NextKeys.Add(EKeys::W);break;
         case ELeg::Board: Done=P->IsFlying();if(!Done)NextKeys.Add(EKeys::F);break;
@@ -109,10 +122,18 @@ public:
             break;
         case ELeg::Quantum:{
             const auto Phase=P->QuantumPhase();
-            if(Phase==EQuantumPhase::Travelling)EnteredDrive=true;
+            if(Phase==EQuantumPhase::Travelling) {
+                EnteredDrive=true;
+                // Use the ordinary long-press cancel in space. Fly the entire
+                // atmosphere crossing and terminal descent by thruster.
+                if(Part==EVoyagePart::ToClaim)NextKeys.Add(EKeys::B);
+            }
             else if(EnteredDrive){
                 Done=true;
-                Test.TestTrue(TEXT("Drive released 15 km from the selected mine"),FMath::Abs(FVector::Distance(Ship,Pad)-15.e5)<15000.);
+                if(Part==EVoyagePart::ToClaim) {
+                    const auto Air=P->EnvironmentAt(Ship);
+                    Test.TestTrue(TEXT("Manual return starts above visible atmosphere"),Air.DatumM>Air.VisibleTopM);
+                } else Test.TestTrue(TEXT("Drive released 15 km from the selected mine"),FMath::Abs(FVector::Distance(Ship,Pad)-15.e5)<15000.);
             }else{
                 Aim(Pad-Ship,Dt);
                 if(Phase==EQuantumPhase::Idle)NextKeys.Add(EKeys::B);
@@ -120,9 +141,32 @@ public:
             }
             break;}
         case ELeg::Cruise:{
+            if(Part==EVoyagePart::ToClaim) {
+                // A long diagonal descent must not toggle lateral thrusters on
+                // alternate frames. Point down the approach, translate along
+                // one axis and level for the existing last-mile controller.
+                const FVector Path=Pad+Mine.Up*2400.-Ship;
+                const auto* Job=P->Contracts().Find(TEXT("SP-0001"));
+                if(!Job || Job->Cargo.IsEmpty()){Test.AddError(TEXT("Missing return cargo"));return End();}
+                if(Age>=NextReport) {
+                    const auto Sample=P->EnvironmentAt(Ship);
+                    UE_LOG(LogTemp,Display,TEXT("RETURN descent %.2f s, datum %.1f m, range %.1f m, speed %.1f m/s, condition %.5f"),
+                        Age,Sample.DatumM,Path.Size()*.01,FSurveyFlightFixture::Velocity(*P).Size()*.01,Job->Cargo[0].Condition);
+                    NextReport+=30.;
+                }
+                if(Path.SizeSquared()>FMath::Square(10000.*100.)) {
+                    Aim(Path,Dt);
+                    if(P->GetActorForwardVector().Dot(Path.GetSafeNormal())>.999) {
+                        NextKeys.Add(EKeys::W);NextKeys.Add(EKeys::LeftShift);
+                    }
+                    break;
+                }
+            }
             // At release, fly the last 15 km by thruster. Follow a level
             // attitude and translate to a point above the actual skid deck.
-            const FVector BerthHeading=FVector::VectorPlaneProject(Pad-Hub.Pad(),Mine.Up).GetSafeNormal();
+            const FVector BerthHeading=Part==EVoyagePart::ToExchange ?
+                FVector::VectorPlaneProject(Hub.Pad()-Pad,Mine.Up).GetSafeNormal() :
+                FVector::VectorPlaneProject(Pad-Hub.Pad(),Mine.Up).GetSafeNormal();
             Aim(BerthHeading,Dt);
             const FQuat Hull=P->GetActorQuat();
             const FVector LocalUp=Hull.UnrotateVector(Mine.Up);
@@ -176,7 +220,19 @@ public:
                     SavedAtArrival = true;
                 }
                 if (SavedAtArrival) Click(TEXT("Deliver and settle"));
-                Done = P->Contracts().Find(TEXT("SP-0001")) && P->Contracts().Find(TEXT("SP-0001"))->Stage() == EContractStage::Settled;
+                const auto* Receipt=P->Contracts().Find(TEXT("SP-0001"));
+                Done=Receipt && Receipt->Stage()==EContractStage::Settled;
+                if(Part==EVoyagePart::ToClaim && Receipt) {
+                    if(!Receipt->RejectionReason.IsEmpty()) {
+                        Test.AddError(FString::Printf(TEXT("Inspection at Claim 01 rejected shipment: %s"),*Receipt->RejectionReason));
+                        return End();
+                    }
+                    // The economy explicitly records a completed handover as
+                    // Failed when the original reward is forfeited in full.
+                    if(Receipt->Stage()==EContractStage::Failed && Receipt->LateDeduction==Receipt->Terms.Reward &&
+                       Receipt->ClosedAt>=Receipt->LastHandoverAt && Receipt->LastHandoverAt>Receipt->AcceptedAt)
+                        Done=true;
+                }
             }
             else Done=Click(TEXT("Return to  ")+Hub.Code);
             break;
@@ -188,6 +244,42 @@ public:
                     const auto& Economy = P->Contracts().Get();
                     const auto* Job = P->Contracts().Find(TEXT("SP-0001"));
                     const int64 SettledBalance = Economy.Balance;
+                    MeasureLoad(TEXT("settled"),0.);
+                    if(Job) {
+                        const FString Bill=FString::Printf(TEXT("reward,prepaid,allocated,late,damage,insurance,balance,manual_km,operating_s,jumps\n%lld,%lld,%lld,%lld,%lld,%lld,%lld,%.6f,%.6f,%d\n"),
+                            Job->Terms.Reward,Job->PrepaidTravel,Job->AllocatedCost,Job->LateDeduction,Job->DamageDeduction,
+                            Job->InsuranceCompensation,Economy.Balance,Job->ManualKm,Job->OperatingSeconds,Job->LocalJumps);
+                        Test.AddInfo(Bill);
+                        Test.TestTrue(TEXT("Saved live manifest"),FFileHelper::SaveStringToFile(Bill,*(OutputDir()/TEXT("bill.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+                    }
+                    if(Part==EVoyagePart::ToClaim) {
+                        const FString DestinationHolder=Mine.Code+TEXT("/DELIVERY/01");
+                        const int Count=Economy.Ledger.FilterByPredicate([](const auto& Line){
+                            return Line.Key==TEXT("SP-0001/settlement");
+                        }).Num();
+                        Test.TestTrue(TEXT("All cargo handed over, inspected and billed exactly once"),Job &&
+                            Job->RejectionReason.IsEmpty() && Job->LastHandoverAt>Job->AcceptedAt &&
+                            Job->ClosedAt>=Job->LastHandoverAt && Economy.Valid() && Count==1 &&
+                            Job->OperatingSeconds>0. && Job->ManualKm>0. && Job->LocalJumps==2 &&
+                            Job->Cargo.Num()==2 && Job->Cargo[0].Holder==DestinationHolder &&
+                            Job->Cargo[1].Holder==DestinationHolder && P->Contracts().LoadedKg()==0.);
+                        if(Job) {
+                            const bool Forfeit=Job->LateDeduction==Job->Terms.Reward;
+                            Test.TestTrue(TEXT("Original deadline and result apply on the detour"),
+                                Forfeit ? Job->Stage()==EContractStage::Failed && Economy.Deliveries==0 :
+                                Job->Stage()==EContractStage::Settled && Economy.Deliveries==1);
+                            const FString Inspection=FString::Printf(TEXT("outcome,allowed_s,actual_s,packages,condition,ledger_entries\n%s,%.4f,%.4f,%d,%.6f,%d\n"),
+                                Forfeit?TEXT("Failed_Late"):TEXT("Settled"),Job->Terms.AllowedSeconds,Job->ClosedAt-Job->AcceptedAt,
+                                Job->Cargo.Num(),Job->Cargo.IsEmpty()?0.:Job->Cargo[0].Condition,Count);
+                            Test.AddInfo(Inspection);
+                            Test.TestTrue(TEXT("Saved inspection result"),FFileHelper::SaveStringToFile(Inspection,*(OutputDir()/TEXT("inspection.csv")),
+                                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+                        }
+                        P->Contracts().ExportTelemetry(TEXT("SP-0001"));
+                        P->CloseNavigation();
+                        Test.TestTrue(TEXT("Saved diversion settlement"),P->WriteCheckpoint());
+                        return End();
+                    }
                     Test.TestTrue(TEXT("Applied pickup and settlement once"), Job && Economy.Valid() && Economy.Ledger.Num() >= 3 && Economy.Deliveries == 1);
                     Test.TestTrue(TEXT("Observed manual flight and one quantum leg"), Job && Job->OperatingSeconds > 0. && Job->ManualKm > 0. && Job->LocalJumps == 1);
                     if (Film) P->Contracts().ExportTelemetry(TEXT("SP-0001"));
@@ -211,8 +303,11 @@ public:
         }
         if(Done){
             UE_LOG(LogTemp,Display,TEXT("FREIGHT_ROUTE %s complete %.2fs, eye %s"),Stages[int(Stage)],Age,*Eye.ToString());
+            if(Stage==ELeg::Select && Delivery)MeasureLoad(TEXT("loaded"),60.);
+            if((Part==EVoyagePart::ToExchange && Stage==ELeg::Desk) ||
+               (Part==EVoyagePart::Collect && Stage==ELeg::Board))return End();
             Age=0.;NextKeys.Reset();Stage=ELeg(int(Stage)+1);
-        }else if(Age>(Stage==ELeg::Cruise?155.:Stage==ELeg::Climb?100.:Stage==ELeg::Quantum?65.:40.)){
+        }else if(Age>(Stage==ELeg::Cruise?(Part==EVoyagePart::ToClaim?900.:155.):Stage==ELeg::Climb?100.:Stage==ELeg::Quantum?65.:40.)){
             Test.AddError(FString::Printf(TEXT("Timed out %s: local %s remaining %s landed %d cabin %d context %d altitude %.2f"),
                 Stages[int(Stage)],*Local.ToString(),*Rem.ToString(),P->IsShipLanded(),P->InCabin(),P->FreightContext,P->Altitude()));return End();
         }
@@ -222,6 +317,29 @@ private:
     ASurveyPawn* P; APlayerController* PC=nullptr;FFreightSite Hub,Mine;FAutomationTestBase& Test;
     FVector Heading,Pad;FQuat Frame;bool AroundBow=false;int Waypoint=0;double Age=0.,Start=0.,LastShot=0.;ELeg Stage=ELeg::Dispatch;
     bool Delivery=false,SavedAtArrival=false;
+    EVoyagePart Part=EVoyagePart::Control;
+    bool Started=false;
+    double NextReport=0.;
+    void MeasureLoad(const TCHAR* Label,double Expected)
+    {
+        using namespace SurveyFlight;
+        auto Model=FShipModel::Load();
+        Model.FreeFlight=false;
+        const double Cargo=P->Contracts().LoadedKg();
+        Test.TestEqual(TEXT("Live cargo mass (kg)"),Cargo,Expected,.001);
+        Test.TestEqual(TEXT("Mass from loaded manifest (kg)"),P->ShipMassKg(),Model.DryMassKg+Expected,.001);
+        const FSurveyEnvironment Vacuum;
+        const auto Accel=Integrate(Model,Cargo,Vacuum,FQuat::Identity,{},{FVector::XAxisVector,{},true,false},.1);
+        const auto Brake=Integrate(Model,Cargo,Vacuum,FQuat::Identity,{350.,0.,0.},{{},FVector::XAxisVector},10.);
+        const FString Row=FString::Printf(TEXT("%s,%.3f,%.3f,%.9f,%.9f,%lld\n"),Label,Cargo,P->ShipMassKg(),
+            Accel.VelocityMS.X/.1,Brake.TravelM.X,P->Contracts().Get().Balance);
+        const FString File=OutputDir()/TEXT("manifest.csv");
+        const FString Header=Expected==0. && !FCString::Strcmp(Label,TEXT("empty"))?
+            TEXT("state,cargo_kg,total_kg,acceleration_ms2,stop_350_m,balance\n"):TEXT("");
+        Test.TestTrue(TEXT("Saved load sample"),FFileHelper::SaveStringToFile(Header+Row,*File,
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),Header.IsEmpty()?FILEWRITE_Append:0));
+        Test.AddInfo(Row);
+    }
     bool Film=false,EnteredDrive=false;int Frames=0;FDelegateHandle Handle;FString Dir,Timing;TSet<FKey> Held,NextKeys;
     void Aim(FVector Direction,double Dt)
     {
@@ -323,6 +441,15 @@ private:
 #endif
     void Key(FKey K,bool Down){PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down?IE_Pressed:IE_Released,Down?1.f:0.f));}
 };
+}
+void EnqueueCargoLeg(FAutomationTestBase& Test,ASurveyPawn& Pawn,EVoyagePart Part)
+{
+    const auto& Catalog=*Pawn.Freight;
+    const int Hub=Catalog.ByCode(TEXT("RF-01")),Claim=Catalog.ByCode(TEXT("R01-D1-S001"));
+    if(Hub==INDEX_NONE || Claim==INDEX_NONE){Test.AddError(TEXT("Missing Aster sites"));return;}
+    const bool First=Part==EVoyagePart::ToExchange;
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FHaul>(&Pawn,Catalog.Sites()[First?Claim:Hub],
+        Catalog.Sites()[First?Hub:Claim],Test,!First,Part));
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFreightHaul,"StarProject.Freight.Haul",EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
 bool FFreightHaul::RunTest(const FString&)

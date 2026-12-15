@@ -11,8 +11,15 @@ $dest=(New-Item -ItemType Directory -Force $OutputDir).FullName
 $script:failed=@()
 function Run([string]$test,[string]$sub,[int]$width,[int]$height,[int]$fps,[string[]]$flags=@(),[bool]$sound=$false){
     $dir=Join-Path $dest $sub
+    if (!($flags -like '-UserDir=*')) { $flags += "-UserDir=$dest/Profile-$sub" }
+    if (!($flags -like '-SurveyTestProfile=*')) { $flags += "-SurveyTestProfile=City$($sub -replace '[^A-Za-z0-9]', '')" }
     & $runner -Game $exe -Case $test -OutputDir $dir -Width $width -Height $height -SimFps $fps -Extra $flags -WithAudio:$sound
-    if($LASTEXITCODE){$script:failed+=$sub}
+    $log=Join-Path $dir 'run.log'
+    if($LASTEXITCODE -or !(Test-Path -LiteralPath $log) -or
+       !(Select-String -LiteralPath $log -SimpleMatch "Result={Success} Name={$test}" -Quiet) -or
+       (Select-String -LiteralPath $log -Pattern 'LogAutomationController: Error|Fatal error' -Quiet)){
+        $script:failed+=$sub
+    }
 }
 switch($Group){
     'Functional' {

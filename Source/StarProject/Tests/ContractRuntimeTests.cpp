@@ -92,20 +92,69 @@ bool FLogisticsContractRegistry::RunTest(const FString&)
     TestFalse(TEXT("Duplicate acceptance cannot allocate cargo"), Runtime.Act(EFreightAction::Accept, Starter, Hub, true, {}, Message));
     const auto Cargo = PackagesAt(*Runtime.Find(Starter), TEXT("RF-01/PICKUP/01"));
     TestEqual(TEXT("The starter shipment is represented by two packages"), Cargo.Num(), 2);
+    TestEqual(TEXT("Contract capacity is 750 kg"),Runtime.CapacityKg(),750.);
+    TestEqual(TEXT("Reservations have no physical mass"),Runtime.LoadedKg(),0.);
     TestFalse(TEXT("An unparked vessel cannot pick up"), Runtime.Act(EFreightAction::Collect, Starter, Hub, false, Cargo, Message));
     TestTrue(TEXT("Collect one explicit package"), Runtime.Act(EFreightAction::Collect, Starter, Hub, true, {Cargo[0]}, Message));
+    TestEqual(TEXT("First physical crate weighs 30 kg"),Runtime.LoadedKg(),30.);
     TestFalse(TEXT("Replaying a single package does not pick up its neighbor"),
         Runtime.Act(EFreightAction::Collect, Starter, Hub, true, {Cargo[0]}, Message));
     TestTrue(TEXT("Collect the second package"), Runtime.Act(EFreightAction::Collect, Starter, Hub, true, {Cargo[1]}, Message));
+    TestEqual(TEXT("SP-0001 loads exactly 60 kg"),Runtime.LoadedKg(),60.);
     TestFalse(TEXT("A different station cannot take the cargo"), Runtime.Act(EFreightAction::Deliver, Starter, Hub, true, Cargo, Message));
     TestTrue(TEXT("First package can be dropped"), Runtime.Act(EFreightAction::Deliver, Starter, FirstMine, true, {Cargo[0]}, Message));
     TestEqual(TEXT("No payout for partial handover"), Runtime.Get().Ledger.Num(), 1);
+    TestEqual(TEXT("Partial drop removes the delivered mass"),Runtime.LoadedKg(),30.);
     TestTrue(TEXT("Inspect and settle the complete order"), Runtime.Act(EFreightAction::Deliver, Starter, FirstMine, true, {Cargo[1]}, Message));
+    TestEqual(TEXT("Settlement leaves the ship empty"),Runtime.LoadedKg(),0.);
     TestFalse(TEXT("Settlement is idempotent"), Runtime.Act(EFreightAction::Deliver, Starter, FirstMine, true, Cargo, Message));
     const FString Next = Runtime.Get().Contracts[1].Terms.Id;
     TestTrue(TEXT("Accept another order after completing the first"), Runtime.Act(EFreightAction::Accept, Next, Hub, true, {}, Message));
     TestTrue(TEXT("Cancel releases a reserved order"), Runtime.Act(EFreightAction::Cancel, Next, Hub, true, {}, Message));
     TestTrue(TEXT("Ledger and custody validate"), Runtime.Get().Valid());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLoadExposureTest,"StarProject.Physics.CargoExposure",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FLoadExposureTest::RunTest(const FString&)
+{
+    const auto Sites=Route();
+    auto Config=StandardMarket();
+    FContractRuntime Runtime;
+    FString Message;
+    if(!Runtime.Initialize(Sites,Config) ||
+       !Runtime.Act(EFreightAction::Accept,Starter,Hub,true,{},Message) ||
+       !Runtime.Act(EFreightAction::Collect,Starter,Hub,true,PackagesAt(*Runtime.Find(Starter),TEXT("RF-01/PICKUP/01")),Message)) {
+        AddError(TEXT("Starter pickup failed: ")+Message);return false;
+    }
+    Runtime.Observe(.1,.1,true,.01,false,false,false);
+    // At twice the configured threshold, 5 x 200 ms give one dose.
+    // A stopped vehicle and an out-of-frame acceleration cannot create another dose.
+    for(int I=0;I<5;++I)Runtime.ObserveCargoAcceleration(.2,240.);
+    const auto* Job=Runtime.Find(Starter);
+    if(!Job || Job->Cargo.Num()!=2){AddError(TEXT("Two onboard packages expected"));return false;}
+    const double Expected=1.-.02*.1;
+    TestEqual(TEXT("One dose per loaded package"),Job->Cargo[0].Condition,Expected,1.e-9);
+    TestEqual(TEXT("One frame of distance, not one per substep"),Runtime.Get().ActiveTrip.ManualKm,.01,1.e-8);
+    const auto Wallet=Runtime.Get().Balance;
+    FContractRuntime Resume;
+    Resume.Restore(Runtime.Get(),{});
+    Resume.Initialize(Sites,Config);
+    if(!Resume.Find(Starter)){AddError(TEXT("Missing starter after restore"));return false;}
+    Resume.Observe(.2,.2,true,0.,true,true,false);
+    Resume.Observe(.1,.1,false,0.,false,false,false,true);
+    const auto Balance=Resume.Get().Balance;
+    Resume.Observe(.2,.2,false,0.,false,false,false,true);
+    Resume.ObserveCargoAcceleration(.2,960.);
+    Resume.ObserveCargoAcceleration(.2,960.);
+    const auto& Package=Resume.Find(Starter)->Cargo[0];
+    TestEqual(TEXT("Docked and restored cargo is not damaged again"),Package.Condition,Expected,1.e-9);
+    TestEqual(TEXT("No latent shock on restore"),Package.AccelerationExposureSeconds,0.,1.e-8);
+    TestTrue(TEXT("Hard dock ends metering once"),Resume.Get().Balance==Balance && Balance<=Wallet &&
+        Resume.Get().Trips.Num()==1 && Resume.Get().Trips[0].LocalJumps==1 && Resume.Get().Valid());
+    TestEqual(TEXT("Custody survived the clock and frame changes"),Resume.LoadedKg(),60.);
     return true;
 }
 
