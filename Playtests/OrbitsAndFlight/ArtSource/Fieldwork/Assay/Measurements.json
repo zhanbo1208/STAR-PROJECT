@@ -1,0 +1,629 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "AccessionCases.fbx": {
+   "collision": [],
+   "max_m": [
+    -3.3894996643066406,
+    -2.6321656703948975,
+    2.9560000896453857
+   ],
+   "min_m": [
+    -7.816500186920166,
+    -3.827500820159912,
+    0.09999999403953552
+   ],
+   "sha256": "19428192c730289f5e6e94d7b856a333e3bae01bbd11fb9866130be2a1bb31ce",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Petrol",
+      "LockerSteel",
+      "Graphite",
+      "GlazeCream",
+      "WarmOpal",
+      "Silicate",
+      "SatinBrass"
+     ],
+     "max_m": [
+      -3.3894996643066406,
+      -2.6321656703948975,
+      2.9560000896453857
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -7.816500186920166,
+      -3.827500820159912,
+      0.09999999403953552
+     ],
+     "name": "AccessionCases",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01021,
+     "triangles": 32120,
+     "triangles_by_material": {
+      "GlazeCream": 15044,
+      "Graphite": 8712,
+      "LockerSteel": 4512,
+      "Petrol": 2828,
+      "SatinBrass": 80,
+      "Silicate": 380,
+      "WarmOpal": 564
+     },
+     "triangles_with_uv_area": 32120,
+     "unbevelled_88_to_92_degree_edges": 492,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "GlazeCream": 2.00693,
+      "Graphite": 2.007,
+      "LockerSteel": 2.00695,
+      "Petrol": 2.00696,
+      "SatinBrass": 2.04755,
+      "Silicate": 2.03491,
+      "WarmOpal": 2.00694
+     },
+     "vertices": 16416,
+     "welded_manifold_edges": 48180
+    }
+   ]
+  },
+  "AssayCabinet.fbx": {
+   "collision": [],
+   "max_m": [
+    1.850000262260437,
+    -1.4249998331069946,
+    1.059999942779541
+   ],
+   "min_m": [
+    -1.8499999046325684,
+    -2.455000162124634,
+    0.09999999403953552
+   ],
+   "sha256": "eb80c66aea512eef278a6af977f1939f66af4e1dcda0c0cc484660a6481708c2",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Graphite",
+      "LockerSteel",
+      "GlazeCream",
+      "Petrol",
+      "SatinBrass",
+      "Silicate"
+     ],
+     "max_m": [
+      1.850000262260437,
+      -1.4249998331069946,
+      1.059999942779541
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -1.8499999046325684,
+      -2.455000162124634,
+      0.09999999403953552
+     ],
+     "name": "AssayCabinet",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01612,
+     "triangles": 16544,
+     "triangles_by_material": {
+      "GlazeCream": 2444,
+      "Graphite": 6848,
+      "LockerSteel": 2628,
+      "Petrol": 2256,
+      "SatinBrass": 1988,
+      "Silicate": 380
+     },
+     "triangles_with_uv_area": 16544,
+     "unbevelled_88_to_92_degree_edges": 400,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "GlazeCream": 2.00692,
+      "Graphite": 2.00694,
+      "LockerSteel": 2.00693,
+      "Petrol": 2.00693,
+      "SatinBrass": 2.00706,
+      "Silicate": 2.03489
+     },
+     "vertices": 8456,
+     "welded_manifold_edges": 24816
+    }
+   ]
+  },
+  "AssayLining.fbx": {
+   "collision": [],
+   "max_m": [
+    9.844500541687012,
+    4.048000335693359,
+    4.485000133514404
+   ],
+   "min_m": [
+    -9.844500541687012,
+    -4.227000713348389,
+    0.10850003361701965
+   ],
+   "sha256": "c6fa1655be20839a90f50b15494950cdf40a641fcaf3e5a1411dba2ef204fd7c",
+   "surfaces": [
+    {
+     "material_slots": [
+      "GalleryWall",
+      "Petrol",
+      "Graphite",
+      "LockerSteel",
+      "GlazeCream",
+      "SatinBrass",
+      "WarmOpal"
+     ],
+     "max_m": [
+      9.844500541687012,
+      4.048000335693359,
+      4.485000133514404
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -9.844500541687012,
+      -4.227000713348389,
+      0.10850003361701965
+     ],
+     "name": "AssayLining",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00217,
+     "triangles": 34424,
+     "triangles_by_material": {
+      "GalleryWall": 7896,
+      "GlazeCream": 3008,
+      "Graphite": 6016,
+      "LockerSteel": 6768,
+      "Petrol": 6768,
+      "SatinBrass": 208,
+      "WarmOpal": 3760
+     },
+     "triangles_with_uv_area": 34424,
+     "unbevelled_88_to_92_degree_edges": 112,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "GalleryWall": 2.00692,
+      "GlazeCream": 2.00693,
+      "Graphite": 2.00696,
+      "LockerSteel": 2.00692,
+      "Petrol": 2.00692,
+      "SatinBrass": 2.07677,
+      "WarmOpal": 2.00696
+     },
+     "vertices": 17584,
+     "welded_manifold_edges": 51636
+    }
+   ]
+  },
+  "BalanceLight.fbx": {
+   "collision": [],
+   "max_m": [
+    2.010000228881836,
+    -1.2529999017715454,
+    4.480999946594238
+   ],
+   "min_m": [
+    -2.0099997520446777,
+    -1.5780000686645508,
+    2.703000068664551
+   ],
+   "sha256": "adf43d0709afa5358257dc1e44cdb77c3eea9987b0c3ee6660770d7d30ce2c01",
+   "surfaces": [
+    {
+     "material_slots": [
+      "LockerSteel",
+      "Graphite",
+      "SatinBrass",
+      "Petrol",
+      "GlazeCream",
+      "WarmOpal"
+     ],
+     "max_m": [
+      2.010000228881836,
+      -1.2529999017715454,
+      4.480999946594238
+     ],
+     "median_uv_tiles_per_metre": 2.01475,
+     "min_m": [
+      -2.0099997520446777,
+      -1.5780000686645508,
+      2.703000068664551
+     ],
+     "name": "BalanceLight",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03322,
+     "triangles": 5700,
+     "triangles_by_material": {
+      "GlazeCream": 380,
+      "Graphite": 1552,
+      "LockerSteel": 1028,
+      "Petrol": 380,
+      "SatinBrass": 1220,
+      "WarmOpal": 1140
+     },
+     "triangles_with_uv_area": 5700,
+     "unbevelled_88_to_92_degree_edges": 284,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "GlazeCream": 2.03489,
+      "Graphite": 2.007,
+      "LockerSteel": 2.0069,
+      "Petrol": 2.0349,
+      "SatinBrass": 2.00692,
+      "WarmOpal": 2.03487
+     },
+     "vertices": 2916,
+     "welded_manifold_edges": 8550
+    }
+   ]
+  },
+  "CounterReader.fbx": {
+   "collision": [],
+   "max_m": [
+    1.0650001764297485,
+    -1.8969998359680176,
+    1.5149999856948853
+   ],
+   "min_m": [
+    0.23500016331672668,
+    -2.34318208694458,
+    1.0460000038146973
+   ],
+   "sha256": "b87217db4d4c7d6efa3ce5bb27b56aae2d31f429e0003de83d25df3362306f88",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Graphite",
+      "LockerSteel",
+      "Petrol",
+      "Aperture",
+      "Phosphor",
+      "MillSteel"
+     ],
+     "max_m": [
+      1.0650001764297485,
+      -1.8969998359680176,
+      1.5149999856948853
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      0.23500016331672668,
+      -2.34318208694458,
+      1.0460000038146973
+     ],
+     "name": "CounterReader",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01421,
+     "triangles": 6380,
+     "triangles_by_material": {
+      "Aperture": 188,
+      "Graphite": 1268,
+      "LockerSteel": 1352,
+      "MillSteel": 3008,
+      "Petrol": 376,
+      "Phosphor": 188
+     },
+     "triangles_with_uv_area": 6380,
+     "unbevelled_88_to_92_degree_edges": 136,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "Aperture": 2.00695,
+      "Graphite": 2.00694,
+      "LockerSteel": 2.00468,
+      "MillSteel": 2.00693,
+      "Petrol": 2.00692,
+      "Phosphor": 2.00689
+     },
+     "vertices": 3258,
+     "welded_manifold_edges": 9570
+    }
+   ]
+  },
+  "PressureInstrument.fbx": {
+   "collision": [],
+   "max_m": [
+    1.600000023841858,
+    -1.6529998779296875,
+    1.5799999237060547
+   ],
+   "min_m": [
+    1.1800001859664917,
+    -2.368284225463867,
+    1.0499999523162842
+   ],
+   "sha256": "faac0037dba999bed7d6fa9a2720af8667c9d561b61e87a1ee5be82505531d59",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Graphite",
+      "LockerSteel",
+      "Petrol",
+      "SatinBrass",
+      "Aperture",
+      "GlazeCream"
+     ],
+     "max_m": [
+      1.600000023841858,
+      -1.6529998779296875,
+      1.5799999237060547
+     ],
+     "median_uv_tiles_per_metre": 2.00218,
+     "min_m": [
+      1.1800001859664917,
+      -2.368284225463867,
+      1.0499999523162842
+     ],
+     "name": "PressureInstrument",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02714,
+     "triangles": 8156,
+     "triangles_by_material": {
+      "Aperture": 380,
+      "GlazeCream": 896,
+      "Graphite": 836,
+      "LockerSteel": 3692,
+      "Petrol": 264,
+      "SatinBrass": 2088
+     },
+     "triangles_with_uv_area": 8156,
+     "unbevelled_88_to_92_degree_edges": 332,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "Aperture": 1.9808,
+      "GlazeCream": 2.00166,
+      "Graphite": 2.03487,
+      "LockerSteel": 2.00109,
+      "Petrol": 2.0148,
+      "SatinBrass": 2.00221
+     },
+     "vertices": 4124,
+     "welded_manifold_edges": 12234
+    }
+   ]
+  },
+  "ReferenceLocker.fbx": {
+   "collision": [],
+   "max_m": [
+    -1.8389997482299805,
+    -2.5255002975463867,
+    1.8849862813949585
+   ],
+   "min_m": [
+    -2.860999584197998,
+    -4.146999835968018,
+    0.10000000149011612
+   ],
+   "sha256": "e845a2071e67263e342911e2367c9b98e4c0ea8e4f711a4e1802831c866be67e",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Petrol",
+      "LockerSteel",
+      "Graphite",
+      "GlazeCream",
+      "SatinBrass",
+      "Phosphor"
+     ],
+     "max_m": [
+      -1.8389997482299805,
+      -2.5255002975463867,
+      1.8849862813949585
+     ],
+     "median_uv_tiles_per_metre": 2.0023,
+     "min_m": [
+      -2.860999584197998,
+      -4.146999835968018,
+      0.10000000149011612
+     ],
+     "name": "ReferenceLocker",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03123,
+     "triangles": 7856,
+     "triangles_by_material": {
+      "GlazeCream": 636,
+      "Graphite": 1868,
+      "LockerSteel": 3768,
+      "Petrol": 636,
+      "Phosphor": 188,
+      "SatinBrass": 760
+     },
+     "triangles_with_uv_area": 7856,
+     "unbevelled_88_to_92_degree_edges": 368,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "GlazeCream": 2.05621,
+      "Graphite": 2.00144,
+      "LockerSteel": 2.01471,
+      "Petrol": 1.952,
+      "Phosphor": 2.00685,
+      "SatinBrass": 1.95614
+     },
+     "vertices": 4020,
+     "welded_manifold_edges": 11784
+    }
+   ]
+  },
+  "SectionSamples.fbx": {
+   "collision": [],
+   "max_m": [
+    4.388151168823242,
+    -3.5118489265441895,
+    2.3529999256134033
+   ],
+   "min_m": [
+    3.0818498134613037,
+    -3.6481502056121826,
+    1.7450000047683716
+   ],
+   "sha256": "548c1690be1f4e66f58286d430e21ccec22b1c4e18d13bcf9b9484001318d31e",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Graphite",
+      "CoreWax",
+      "ClottedOre",
+      "CastAggregate",
+      "GlazeCream"
+     ],
+     "max_m": [
+      4.388151168823242,
+      -3.5118489265441895,
+      2.3529999256134033
+     ],
+     "median_uv_tiles_per_metre": 2.00021,
+     "min_m": [
+      3.0818498134613037,
+      -3.6481502056121826,
+      1.7450000047683716
+     ],
+     "name": "SectionSamples",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0162,
+     "triangles": 10756,
+     "triangles_by_material": {
+      "CastAggregate": 1764,
+      "ClottedOre": 1764,
+      "CoreWax": 1764,
+      "GlazeCream": 2776,
+      "Graphite": 2688
+     },
+     "triangles_with_uv_area": 10756,
+     "unbevelled_88_to_92_degree_edges": 252,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "CastAggregate": 2.02774,
+      "ClottedOre": 2.02774,
+      "CoreWax": 2.0277,
+      "GlazeCream": 2.00017,
+      "Graphite": 2.03171
+     },
+     "vertices": 5452,
+     "welded_manifold_edges": 15558
+    }
+   ]
+  },
+  "WeighStation.fbx": {
+   "collision": [],
+   "max_m": [
+    0.2045001983642578,
+    -1.6970000267028809,
+    1.2120000123977661
+   ],
+   "min_m": [
+    -1.682499885559082,
+    -2.355499505996704,
+    1.0499999523162842
+   ],
+   "sha256": "2c1bec82683f7151c11ea4dcd92a56fdd461cc85a3f273afd2d12a612603ff7a",
+   "surfaces": [
+    {
+     "material_slots": [
+      "Graphite",
+      "LockerSteel",
+      "GlazeCream",
+      "Petrol",
+      "Aperture",
+      "CoreWax",
+      "CastAggregate",
+      "ClottedOre",
+      "SatinBrass"
+     ],
+     "max_m": [
+      0.2045001983642578,
+      -1.6970000267028809,
+      1.2120000123977661
+     ],
+     "median_uv_tiles_per_metre": 2.00699,
+     "min_m": [
+      -1.682499885559082,
+      -2.355499505996704,
+      1.0499999523162842
+     ],
+     "name": "WeighStation",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0089,
+     "triangles": 16772,
+     "triangles_by_material": {
+      "Aperture": 120,
+      "CastAggregate": 1160,
+      "ClottedOre": 1972,
+      "CoreWax": 1188,
+      "GlazeCream": 1140,
+      "Graphite": 5440,
+      "LockerSteel": 3672,
+      "Petrol": 1892,
+      "SatinBrass": 188
+     },
+     "triangles_with_uv_area": 16772,
+     "unbevelled_88_to_92_degree_edges": 224,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "Aperture": 2.06324,
+      "CastAggregate": 2.01429,
+      "ClottedOre": 1.95814,
+      "CoreWax": 1.93413,
+      "GlazeCream": 2.03489,
+      "Graphite": 2.01482,
+      "LockerSteel": 2.01243,
+      "Petrol": 2.01476,
+      "SatinBrass": 2.00696
+     },
+     "vertices": 8502,
+     "welded_manifold_edges": 25158
+    }
+   ]
+  }
+ }
+}

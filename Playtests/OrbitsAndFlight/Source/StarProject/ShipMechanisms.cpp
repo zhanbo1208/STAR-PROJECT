@@ -1,4 +1,5 @@
 #include "ShipMechanisms.h"
+#include "FieldworkDepth.h"
 #include "CrewStairs.h"
 #include "SurveyShip.h"
 #include "Components/StaticMeshComponent.h"
@@ -36,7 +37,34 @@ void FShipMechanisms::Install(ASurveyShip& Ship)
     Shell=Mesh(TEXT("ArticulatedFuselage"),TEXT("FlightFuselage"),Ship.GetRootComponent());
     // The pressure shell is modelled as formed sheets. Both faces obstruct direct sunlight.
     Shell->bCastShadowAsTwoSided=true;
-    Mesh(TEXT("PressureCollar"),TEXT("PressureCollar"),Shell);
+    // A single two-sided projection retains the one-sided hatch opening.
+    // The hatch and each moving part still cast from their own transforms.
+    if(auto* Surface=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Survey/Fieldwork/FuselageOccluder")))
+    {
+        auto* CastShell=Ship.CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FuselageCast"));
+        CastShell->SetupAttachment(Shell);
+        CastShell->SetMobility(EComponentMobility::Movable);
+        CastShell->SetStaticMesh(Surface);
+        CastShell->bCastShadowAsTwoSided=true;
+        FieldworkDepth::Configure(*CastShell);
+        Shell->SetCastShadow(false);
+    }
+    auto RegisterDepth=[&](UStaticMeshComponent* Colour,FName Name,const TCHAR* Path)
+    {
+        auto* Depth=Ship.CreateDefaultSubobject<UStaticMeshComponent>(Name);
+        Depth->SetupAttachment(Colour);Depth->SetMobility(EComponentMobility::Movable);
+        Depth->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Path));
+        FieldworkDepth::Configure(*Depth);
+        if(Depth->GetStaticMesh())Colour->SetCastShadow(false);
+    };
+    auto CastPart=[&](UStaticMeshComponent* Part,const FString& Model)
+    {
+        const FString Name=Part->GetName()+TEXT("Cast");
+        const FString Path=FString(TEXT("/Game/Survey/Fieldwork/"))+Model+TEXT("Occluder");
+        RegisterDepth(Part,FName(*Name),*Path);
+    };
+    auto* Collar=Mesh(TEXT("PressureCollar"),TEXT("PressureCollar"),Shell);
+    RegisterDepth(Collar,TEXT("CollarCast"),TEXT("/Game/Survey/Fieldwork/CollarOccluder"));
     for(int I=0;I<4;++I)
     {
         Legs[I]=Mesh(LegNames[I],LegNames[I],Shell);
@@ -44,9 +72,18 @@ void FShipMechanisms::Install(ASurveyShip& Ship)
         Shoes[I]=Mesh(*Shoe,*Shoe,Legs[I]);
         const FString Pad=FString(LegNames[I]).LeftChop(3)+TEXT("Pad");
         Pads[I]=Mesh(*Pad,*Pad,Shoes[I]);
-        Doors[I]=Mesh(*FString::Printf(TEXT("GearBay%d"),I),TEXT("GearWellDoor"),Shell);
+        for(int32 Leaf=0; Leaf<5; ++Leaf)
+        {
+            const int32 Slot=I+4*Leaf;
+            Doors[Slot]=Mesh(*FString::Printf(TEXT("GearBay%d"),Slot),TEXT("GearWellDoor"),Shell);
+            CastPart(Doors[Slot],TEXT("GearWellDoor"));
+        }
+        CastPart(Legs[I],LegNames[I]);
+        CastPart(Shoes[I],Shoe);
+        CastPart(Pads[I],TEXT("Sole"));
     }
     StairHead=Mesh(TEXT("UpperStair"),TEXT("StairHead"),Shell);
+    RegisterDepth(StairHead,TEXT("UpperStepCast"),TEXT("/Game/Survey/Fieldwork/UpperStepOccluder"));
     StairFoot=Mesh(TEXT("LowerStair"),TEXT("StairFoot"),StairHead);
     StairFoot->SetRelativeLocation(MidHinge-UpperHinge);
     UpperRail=Mesh(TEXT("UpperStairRail"),TEXT("CrewUpperRail"),StairHead);
@@ -55,9 +92,13 @@ void FShipMechanisms::Install(ASurveyShip& Ship)
     UpperRail->SetRelativeLocation(RailPivot(237.)-UpperHinge);
     LowerRail->SetRelativeLocation(RailPivot(292.)-MidHinge);
     StairDoor=Mesh(TEXT("StairCassetteDoor"),TEXT("StairBayDoor"),Shell);
-    StairDoor->SetRelativeLocation(FVector(87.5,39.,-50.));
+    CastPart(StairFoot,TEXT("CrewStairFoot"));
+    CastPart(UpperRail,TEXT("CrewUpperRail"));
+    CastPart(LowerRail,TEXT("CrewLowerRail"));
+    CastPart(StairDoor,TEXT("StairBayDoor"));
+    StairDoor->SetRelativeLocation(FVector(60.,142.,-94.));
     auto* Cassette=Mesh(TEXT("TelescopingStairCassette"),TEXT("CrewExtensionCassette"),StairFoot);
-    Cassette->SetRelativeLocationAndRotation(FVector(0.,76.,-73.),FQuat(FVector::XAxisVector,FMath::DegreesToRadians(-34.9)));
+    Cassette->SetRelativeLocationAndRotation(FVector(0.,69.35,-82.50),FQuat(FVector::XAxisVector,FMath::DegreesToRadians(-34.9)));
     InstallBoardingExtension(Ship);
     for(int I=0;I<6;++I)
     {
@@ -143,41 +184,73 @@ void FShipMechanisms::Restore(double Leg,double Step,bool Down,bool InSpace)
 }
 void FShipMechanisms::Pose()
 {
-    const double Fold=1.-Gear, Swing=Phase(Fold,.12,.84);
-    const double BayAngle=71.*(1.-Phase(Fold,.76,1.))+17.*FMath::Sin(UE_PI*Swing);
+    // The mount datum in the interchange file is also used by the collision drawing.
+    // Swing the visual knuckle about the journal below the deck, keeping the
+    // original datum and four contact points. The oleo takes up the extra
+    // length around bottom dead centre before the foot can lift off the apron.
+    const double Fold=1.-Gear;
     for(int I=0;I<4;++I)
     {
-        const double Side=I%2?1.:-1.;
-        const double End=I<2?-1.:1., Carriage=Phase(Fold,.48,.95);
-        const FVector Axle(End*(I<2?152.:150.),Side*(I<2?55.:63.),-155.);
-        const FVector Strut=Axle.GetSafeNormal();
-        const FQuat Unsplay=FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(Strut,-FVector::ZAxisVector),
-            Phase(Fold,.055,.52));
-        const FQuat SwingAlongKeel(FVector::YAxisVector,FMath::DegreesToRadians(End*91.*Swing));
-        const FQuat FoldRotation=SwingAlongKeel*Unsplay;
-        const FVector Rail=FVector(End*32.,-Side*12.,0.)*Carriage-FVector::UpVector*(20.*Phase(Fold,.26,.56));
-        Legs[I]->SetRelativeLocationAndRotation(Pivot(I)+Rail,FoldRotation);
-        Shoes[I]->SetRelativeLocation(-Strut*(76.*Phase(Fold,0.,.28)));
-        Pads[I]->SetRelativeLocationAndRotation(Axle,FoldRotation.Inverse());
+        const double Side=I%2?1.:-1., End=I<2?-1.:1.;
+        const FVector Datum=Pivot(I);
+        const FVector Journal(I<2?-535.:175.,Side*(I<2?116.:110.),-116.);
+        const FVector Rest(I<2?-613.:253.,Side*(I<2?163.:151.),-189.);
+        const FVector Spar=Rest-Journal;
+        const double Length=Spar.Size();
+        const double Rake=FMath::Atan2(Spar.X,-Spar.Z);
+        const double Incline=FMath::Asin(Spar.Y/Length);
+        const auto Orient=[](double Along,double Across)
+        {
+            return FQuat(FVector::YAxisVector,-Along)*FQuat(FVector::XAxisVector,Across);
+        };
+        const double Swing=Phase(Fold,.025,.785);
+        const FQuat Bearing=Orient(FMath::Lerp(Rake,-End*UE_DOUBLE_HALF_PI,Swing),Incline*(1.-Phase(Fold,0.,.46)));
+        const FQuat Q=Bearing*Orient(Rake,Incline).Inverse();
+        const FVector Axis=Spar/Length;
+        const double Drop=-Q.RotateVector(Axis).Z;
+        const double Stroke=FMath::Min(FMath::Lerp(Length,93.,Phase(Fold,.03,.61)),
+            (73.-.6*Phase(Fold,0.,.33))/FMath::Max(.01,Drop));
+        const FVector Rail(0.,Side*95.-Journal.Y,0.);
+        Legs[I]->SetRelativeLocationAndRotation(Journal+Rail*Phase(Fold,0.,.475)+Q.RotateVector(Datum-Journal),Q);
+        Shoes[I]->SetRelativeLocation(Axis*(Stroke-Length));
+        const FQuat Level=Q.Inverse();
+        Pads[I]->SetRelativeLocationAndRotation(Rest-Datum+Level.RotateVector(FVector(0.,0.,-10.)),Level);
         Legs[I]->SetVisibility(Gear>.004,true);
-        const double BayX=I<2?-388.:39.;
-        Doors[I]->SetRelativeLocationAndRotation(FVector(BayX,Side*(I<2?91.:73.),I<2?-98.:-93.),
-            FQuat(FVector::XAxisVector,FMath::DegreesToRadians(-Side*BayAngle)));
-        Doors[I]->SetRelativeScale3D(FVector(1.,Side,1.));
+        // Interleaved lamellae stack in the keel. The leading leaf stays
+        // below the foot until the whole sole is inside the guide rails.
+        for(int32 Leaf=0;Leaf<5;++Leaf)
+        {
+            const double Centre=FMath::Lerp(15.,44.7+25.*Leaf,Phase(Fold,.78+(4-Leaf)*.027,1.));
+            auto* Panel=Doors[I+4*Leaf].Get();
+            Panel->SetRelativeLocation(FVector(I<2?-475.:91.,Side*Centre,-158.6+Leaf*1.92));
+            Panel->SetRelativeScale3D(FVector(1.,Side,1.));
+        }
     }
     const double MainDeployed=ExtensionLayout.Risers?FMath::Min(Stair/MainStairPhase,1.):Stair;
     const double Stow=1.-MainDeployed;
-    const FQuat RailFold(FVector(0.,1.,-165./236.).GetSafeNormal(),FMath::DegreesToRadians(97.*Phase(Stow,0.,.21)));
-    UpperRail->SetRelativeRotation(RailFold);
-    LowerRail->SetRelativeRotation(RailFold);
-    StairFoot->SetRelativeRotation(FQuat(FVector::XAxisVector,FMath::DegreesToRadians(189.*Phase(Stow,.02,.46))));
-    const double Out=Phase(Stow,0.,.19)*(1.-Phase(Stow,.71,.96));
-    const double Rise=Phase(Stow,.48,.67)*(1.-Phase(Stow,.67,.84));
-    const FVector Slide(0.,40.*Out-18.*Phase(Stow,.80,.99),58.*Rise-23.*Phase(Stow,.76,.95));
-    StairHead->SetRelativeLocationAndRotation(UpperHinge+Slide,
-        FQuat(FVector::XAxisVector,FMath::DegreesToRadians(-152.*Phase(Stow,.45,.86))));
+    // The grab rail hinges above the tread nosings. Pins are collinear
+    // with the stair rake, preserving the contact line of the pilot's glove.
+    const FQuat RailFold(FVector(0.,1.,-165./236.).GetSafeNormal(),FMath::DegreesToRadians(90.*Phase(Stow,0.,.238)));
+    const FVector Riser(0.,0.,23.3);
+    const FVector Shift=Riser-RailFold.RotateVector(Riser);
+    UpperRail->SetRelativeLocationAndRotation(CrewStairs::RailCentre(237.)-FVector(0.,0.,88.)-UpperHinge+Shift,RailFold);
+    LowerRail->SetRelativeLocationAndRotation(CrewStairs::RailCentre(292.)-FVector(0.,0.,88.)-MidHinge+Shift,RailFold);
+    // Two lanes in the drawer. Run the bottom flight aft along the
+    // transverse spindle before rolling it alongside the landing.
+    const FVector Knee(87.5,311.65,-126.);
+    const double Cross=Phase(Stow,.09,.336);
+    const double Turn=Phase(Stow,.298,.657);
+    const double Flatten=Phase(Stow,.201,.65);
+    const double Return=Phase(Stow,.628,.908);
+    const FQuat Lower(FVector::XAxisVector,FMath::DegreesToRadians(184.*Turn));
+    const FQuat Upper(FVector::XAxisVector,FMath::DegreesToRadians(31.*Flatten));
+    StairFoot->SetRelativeLocationAndRotation(Knee-UpperHinge+FVector(-115.*Cross,0.,0.)+
+        Lower.RotateVector(MidHinge-Knee),Lower);
+    const FVector Pullout=Knee+FVector(0.,46.*Phase(Stow,0.,.28),57.8*Flatten);
+    const FVector PivotNow=FMath::Lerp(Pullout,FVector(87.5,88.5,-68.2),Return);
+    StairHead->SetRelativeLocationAndRotation(PivotNow+Upper.RotateVector(UpperHinge-Knee),Upper);
     StairHead->SetVisibility(Stair>.004,true);
-    StairDoor->SetRelativeRotation(FQuat(FVector::XAxisVector,FMath::DegreesToRadians(-73.*(1.-Phase(Stow,.83,1.)))));
+    StairDoor->SetRelativeRotation(FQuat(FVector::XAxisVector,FMath::DegreesToRadians(90.*Phase(Stow,.89,1.))));
     PoseBoardingExtension();
 }
 void FShipMechanisms::Advance(double Dt)

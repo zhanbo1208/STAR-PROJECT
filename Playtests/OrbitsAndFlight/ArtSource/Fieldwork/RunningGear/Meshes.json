@@ -1,0 +1,17 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "AxlePolish": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_AxlePolish",
+  "DoorBrass": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_DoorBrass",
+  "EnamelCream": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_EnamelCream",
+  "TractionIron": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_TractionIron",
+  "TransitTeal": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_TransitTeal",
+  "WindowGasket": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_WindowGasket"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "ExpressAxle.fbx": "none",
+  "ExpressBolster.fbx": "none"
+ },
+ "root": "."
+}

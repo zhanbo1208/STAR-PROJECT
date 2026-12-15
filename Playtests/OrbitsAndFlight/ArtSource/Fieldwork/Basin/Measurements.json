@@ -1,0 +1,235 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "CrushedToe.fbx": {
+   "collision": [],
+   "max_m": [
+    4.945878982543945,
+    0.9087976217269897,
+    0.1428585797548294
+   ],
+   "min_m": [
+    -5.034416675567627,
+    -0.8594469428062439,
+    -0.12004861235618591
+   ],
+   "sha256": "42ce886fa7683e18ea0eab3997e65474b54b3fcf280348074b6df295a36860a6",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BrokenSlab",
+      "Talus"
+     ],
+     "max_m": [
+      4.945878982543945,
+      0.9087976217269897,
+      0.1428585797548294
+     ],
+     "median_uv_tiles_per_metre": 0.94898,
+     "min_m": [
+      -5.034416675567627,
+      -0.8594469428062439,
+      -0.12004861235618591
+     ],
+     "name": "CrushedToe",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01591,
+     "triangles": 2640,
+     "triangles_by_material": {
+      "BrokenSlab": 880,
+      "Talus": 1760
+     },
+     "triangles_with_uv_area": 2640,
+     "unbevelled_88_to_92_degree_edges": 63,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrokenSlab": 0.94699,
+      "Talus": 0.94945
+     },
+     "vertices": 1452,
+     "welded_manifold_edges": 3960
+    }
+   ]
+  },
+  "ValleyScarp.fbx": {
+   "collision": [],
+   "max_m": [
+    13.534067153930664,
+    3.745830774307251,
+    1.27794349193573
+   ],
+   "min_m": [
+    -13.542153358459473,
+    -4.379913330078125,
+    -1.0275604724884033
+   ],
+   "sha256": "8893eb17290b14880a7df3a9ba92aad701510653720ee6bb212c3c2eaba53dcd",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BrokenSlab",
+      "BasaltBlock",
+      "Talus"
+     ],
+     "max_m": [
+      13.534067153930664,
+      3.745830774307251,
+      1.27794349193573
+     ],
+     "median_uv_tiles_per_metre": 0.94929,
+     "min_m": [
+      -13.542153358459473,
+      -4.379913330078125,
+      -1.0275604724884033
+     ],
+     "name": "ValleyScarp",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01293,
+     "triangles": 3558,
+     "triangles_by_material": {
+      "BasaltBlock": 1280,
+      "BrokenSlab": 550,
+      "Talus": 1728
+     },
+     "triangles_with_uv_area": 3558,
+     "unbevelled_88_to_92_degree_edges": 69,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BasaltBlock": 0.95108,
+      "BrokenSlab": 0.97096,
+      "Talus": 0.93428
+     },
+     "vertices": 1913,
+     "welded_manifold_edges": 5337
+    }
+   ]
+  },
+  "WashRidge.fbx": {
+   "collision": [],
+   "max_m": [
+    12.039395332336426,
+    4.915576934814453,
+    0.5690342783927917
+   ],
+   "min_m": [
+    -12.016329765319824,
+    -3.935781478881836,
+    -0.3692680895328522
+   ],
+   "sha256": "d27477312159dd28385744f1ef3f061c6099eccdf06671b432c543f9031efe7a",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BeddedLedge",
+      "BrokenSlab"
+     ],
+     "max_m": [
+      12.039395332336426,
+      4.915576934814453,
+      0.5690342783927917
+     ],
+     "median_uv_tiles_per_metre": 0.97022,
+     "min_m": [
+      -12.016329765319824,
+      -3.935781478881836,
+      -0.3692680895328522
+     ],
+     "name": "WashRidge",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00967,
+     "triangles": 896,
+     "triangles_by_material": {
+      "BeddedLedge": 736,
+      "BrokenSlab": 160
+     },
+     "triangles_with_uv_area": 896,
+     "unbevelled_88_to_92_degree_edges": 13,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BeddedLedge": 0.97564,
+      "BrokenSlab": 0.94324
+     },
+     "vertices": 464,
+     "welded_manifold_edges": 1344
+    }
+   ]
+  },
+  "WindShelf.fbx": {
+   "collision": [],
+   "max_m": [
+    10.764558792114258,
+    2.5810351371765137,
+    0.45731210708618164
+   ],
+   "min_m": [
+    -10.621467590332031,
+    -2.8186817169189453,
+    -0.41431236267089844
+   ],
+   "sha256": "889c2b499892af127cbc37dc0d98e776f2fbc552546a554347286a1dcf129a2d",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BeddedLedge",
+      "Talus",
+      "BrokenSlab"
+     ],
+     "max_m": [
+      10.764558792114258,
+      2.5810351371765137,
+      0.45731210708618164
+     ],
+     "median_uv_tiles_per_metre": 0.96199,
+     "min_m": [
+      -10.621467590332031,
+      -2.8186817169189453,
+      -0.41431236267089844
+     ],
+     "name": "WindShelf",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00901,
+     "triangles": 1776,
+     "triangles_by_material": {
+      "BeddedLedge": 280,
+      "BrokenSlab": 448,
+      "Talus": 1048
+     },
+     "triangles_with_uv_area": 1776,
+     "unbevelled_88_to_92_degree_edges": 24,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BeddedLedge": 0.98351,
+      "BrokenSlab": 0.9758,
+      "Talus": 0.94793
+     },
+     "vertices": 956,
+     "welded_manifold_edges": 2664
+    }
+   ]
+  }
+ }
+}

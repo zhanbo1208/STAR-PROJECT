@@ -1,0 +1,591 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "CrossDock.fbx": {
+   "collision": [],
+   "max_m": [
+    49.125003814697266,
+    29.065004348754883,
+    20.149999618530273
+   ],
+   "min_m": [
+    -51.62999725341797,
+    -29.000003814697266,
+    -4.0
+   ],
+   "sha256": "7b4626937b731ea4081e370dfce753c701bff5a38161c62cf37f1b192cf8c656",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "GalleryTeal",
+      "BrushedNickel",
+      "CraneOchre",
+      "ServiceIvory",
+      "StationStop",
+      "WiredPane",
+      "OxidePrimer",
+      "CeramicLagging"
+     ],
+     "max_m": [
+      49.125003814697266,
+      29.065004348754883,
+      20.149999618530273
+     ],
+     "median_uv_tiles_per_metre": 2.04763,
+     "min_m": [
+      -51.62999725341797,
+      -29.000003814697266,
+      -4.0
+     ],
+     "name": "CrossDock",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.26961,
+     "triangles": 7124,
+     "triangles_by_material": {
+      "BrushedNickel": 1068,
+      "CastAggregate": 2184,
+      "CeramicLagging": 132,
+      "CraneOchre": 1880,
+      "GalleryTeal": 464,
+      "MillSteel": 476,
+      "OxidePrimer": 60,
+      "ServiceIvory": 480,
+      "StationStop": 60,
+      "WiredPane": 320
+     },
+     "triangles_with_uv_area": 7124,
+     "unbevelled_88_to_92_degree_edges": 2881,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.01472,
+      "CeramicLagging": 2.08333,
+      "CraneOchre": 2.00695,
+      "GalleryTeal": 2.08333,
+      "MillSteel": 2.08333,
+      "OxidePrimer": 2.08334,
+      "ServiceIvory": 2.08333,
+      "StationStop": 2.08333,
+      "WiredPane": 2.08333
+     },
+     "vertices": 4040,
+     "welded_manifold_edges": 10686
+    }
+   ]
+  },
+  "FlaredBent.fbx": {
+   "collision": [],
+   "max_m": [
+    2.3000001907348633,
+    3.2300000190734863,
+    0.0
+   ],
+   "min_m": [
+    -2.3000001907348633,
+    -3.2300000190734863,
+    -14.010000228881836
+   ],
+   "sha256": "84bf9faf21728267ad367d7b9ca5472323bd0c7ce9057f71218cab4fc051228d",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "OxidePrimer"
+     ],
+     "max_m": [
+      2.3000001907348633,
+      3.2300000190734863,
+      0.0
+     ],
+     "median_uv_tiles_per_metre": 2.00692,
+     "min_m": [
+      -2.3000001907348633,
+      -3.2300000190734863,
+      -14.010000228881836
+     ],
+     "name": "FlaredBent",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00562,
+     "triangles": 1424,
+     "triangles_by_material": {
+      "CastAggregate": 848,
+      "MillSteel": 564,
+      "OxidePrimer": 12
+     },
+     "triangles_with_uv_area": 1424,
+     "unbevelled_88_to_92_degree_edges": 12,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "CastAggregate": 2.00692,
+      "MillSteel": 2.00692,
+      "OxidePrimer": 2.08333
+     },
+     "vertices": 728,
+     "welded_manifold_edges": 2136
+    }
+   ]
+  },
+  "MaterialRecovery.fbx": {
+   "collision": [],
+   "max_m": [
+    49.090003967285156,
+    29.000003814697266,
+    26.280000686645508
+   ],
+   "min_m": [
+    -49.090003967285156,
+    -29.000003814697266,
+    -4.0
+   ],
+   "sha256": "63ff5fa28c27c05d76091add61be514f426b80224ec83f29d2d287802929b022",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "GalleryTeal",
+      "MillSteel",
+      "OxidePrimer",
+      "CeramicLagging",
+      "BrushedNickel",
+      "CraneOchre",
+      "ServiceIvory",
+      "StationStop",
+      "WiredPane"
+     ],
+     "max_m": [
+      49.090003967285156,
+      29.000003814697266,
+      26.280000686645508
+     ],
+     "median_uv_tiles_per_metre": 2.04763,
+     "min_m": [
+      -49.090003967285156,
+      -29.000003814697266,
+      -4.0
+     ],
+     "name": "MaterialRecovery",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.23154,
+     "triangles": 5888,
+     "triangles_by_material": {
+      "BrushedNickel": 324,
+      "CastAggregate": 1932,
+      "CeramicLagging": 96,
+      "CraneOchre": 1600,
+      "GalleryTeal": 120,
+      "MillSteel": 484,
+      "OxidePrimer": 720,
+      "ServiceIvory": 516,
+      "StationStop": 48,
+      "WiredPane": 48
+     },
+     "triangles_with_uv_area": 5888,
+     "unbevelled_88_to_92_degree_edges": 2045,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.01481,
+      "CeramicLagging": 2.08153,
+      "CraneOchre": 2.00698,
+      "GalleryTeal": 2.08333,
+      "MillSteel": 2.08333,
+      "OxidePrimer": 2.08333,
+      "ServiceIvory": 2.06322,
+      "StationStop": 2.08334,
+      "WiredPane": 2.08333
+     },
+     "vertices": 3290,
+     "welded_manifold_edges": 8832
+    }
+   ]
+  },
+  "QuarryTube.fbx": {
+   "collision": [],
+   "max_m": [
+    16.029998779296875,
+    3.155001401901245,
+    3.5399999618530273
+   ],
+   "min_m": [
+    -16.0,
+    -3.154998540878296,
+    -0.7599999904632568
+   ],
+   "sha256": "c2ec3276aa1fa4de71beaaa57b0a45a3b37d060ff47083126ad2a6b9a7608169",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "OxidePrimer",
+      "BrushedNickel",
+      "CastAggregate",
+      "GalleryTeal",
+      "CraneOchre",
+      "CeramicLagging"
+     ],
+     "max_m": [
+      16.029998779296875,
+      3.155001401901245,
+      3.5399999618530273
+     ],
+     "median_uv_tiles_per_metre": 2.08333,
+     "min_m": [
+      -16.0,
+      -3.154998540878296,
+      -0.7599999904632568
+     ],
+     "name": "QuarryTube",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.61871,
+     "triangles": 556,
+     "triangles_by_material": {
+      "BrushedNickel": 36,
+      "CastAggregate": 168,
+      "CeramicLagging": 20,
+      "CraneOchre": 24,
+      "GalleryTeal": 24,
+      "MillSteel": 260,
+      "OxidePrimer": 24
+     },
+     "triangles_with_uv_area": 556,
+     "unbevelled_88_to_92_degree_edges": 516,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 1.97376,
+      "CeramicLagging": 2.08333,
+      "CraneOchre": 2.08333,
+      "GalleryTeal": 2.08333,
+      "MillSteel": 2.08333,
+      "OxidePrimer": 2.08333
+     },
+     "vertices": 364,
+     "welded_manifold_edges": 834
+    }
+   ]
+  },
+  "RoadBend.fbx": {
+   "collision": [],
+   "max_m": [
+    0.36000001430511475,
+    0.27000004053115845,
+    1.4529447555541992
+   ],
+   "min_m": [
+    -0.36000001430511475,
+    -0.27000004053115845,
+    -0.6399999856948853
+   ],
+   "sha256": "6e51fd99f89e6c3778c1bc88d556480b0da86c14ec506a0a098bb5e238ca35d9",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "ServiceIvory",
+      "MillSteel",
+      "OxidePrimer",
+      "StationStop"
+     ],
+     "max_m": [
+      0.36000001430511475,
+      0.27000004053115845,
+      1.4529447555541992
+     ],
+     "median_uv_tiles_per_metre": 2.00692,
+     "min_m": [
+      -0.36000001430511475,
+      -0.27000004053115845,
+      -0.6399999856948853
+     ],
+     "name": "RoadBend",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01626,
+     "triangles": 984,
+     "triangles_by_material": {
+      "CastAggregate": 44,
+      "MillSteel": 376,
+      "OxidePrimer": 188,
+      "ServiceIvory": 188,
+      "StationStop": 188
+     },
+     "triangles_with_uv_area": 984,
+     "unbevelled_88_to_92_degree_edges": 24,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "CastAggregate": 2.08333,
+      "MillSteel": 2.00692,
+      "OxidePrimer": 2.00692,
+      "ServiceIvory": 1.99226,
+      "StationStop": 2.00692
+     },
+     "vertices": 504,
+     "welded_manifold_edges": 1476
+    }
+   ]
+  },
+  "RoadFeeder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.7600000500679016,
+    4.235000133514404,
+    8.279999732971191
+   ],
+   "min_m": [
+    -0.7600000500679016,
+    -0.6600000858306885,
+    -0.7200000286102295
+   ],
+   "sha256": "2b814fd77c2974eeb55a8c890a5be573f2c2d918caf35a9457efa8147326a8bb",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "GalleryTeal",
+      "BrushedNickel",
+      "MillSteel",
+      "OxidePrimer",
+      "ServiceIvory",
+      "StationStop"
+     ],
+     "max_m": [
+      0.7600000500679016,
+      4.235000133514404,
+      8.279999732971191
+     ],
+     "median_uv_tiles_per_metre": 2.01481,
+     "min_m": [
+      -0.7600000500679016,
+      -0.6600000858306885,
+      -0.7200000286102295
+     ],
+     "name": "RoadFeeder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.19086,
+     "triangles": 496,
+     "triangles_by_material": {
+      "BrushedNickel": 44,
+      "CastAggregate": 44,
+      "GalleryTeal": 44,
+      "MillSteel": 120,
+      "OxidePrimer": 12,
+      "ServiceIvory": 188,
+      "StationStop": 44
+     },
+     "triangles_with_uv_area": 496,
+     "unbevelled_88_to_92_degree_edges": 142,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.08333,
+      "GalleryTeal": 2.08333,
+      "MillSteel": 2.0638,
+      "OxidePrimer": 1.85849,
+      "ServiceIvory": 2.00689,
+      "StationStop": 2.08333
+     },
+     "vertices": 264,
+     "welded_manifold_edges": 744
+    }
+   ]
+  },
+  "SampleLift.fbx": {
+   "collision": [],
+   "max_m": [
+    18.500001907348633,
+    15.225001335144043,
+    28.813188552856445
+   ],
+   "min_m": [
+    -18.500001907348633,
+    -13.000001907348633,
+    -3.4000000953674316
+   ],
+   "sha256": "65d43e5aceb0df88408560ffc15d25e6f5aaf44600690213327a4b35379c8143",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "GalleryTeal",
+      "MillSteel",
+      "BrushedNickel",
+      "CraneOchre",
+      "ServiceIvory",
+      "StationStop",
+      "OxidePrimer",
+      "WiredPane",
+      "CeramicLagging"
+     ],
+     "max_m": [
+      18.500001907348633,
+      15.225001335144043,
+      28.813188552856445
+     ],
+     "median_uv_tiles_per_metre": 2.01479,
+     "min_m": [
+      -18.500001907348633,
+      -13.000001907348633,
+      -3.4000000953674316
+     ],
+     "name": "SampleLift",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.10708,
+     "triangles": 4520,
+     "triangles_by_material": {
+      "BrushedNickel": 200,
+      "CastAggregate": 1172,
+      "CeramicLagging": 104,
+      "CraneOchre": 412,
+      "GalleryTeal": 56,
+      "MillSteel": 2008,
+      "OxidePrimer": 432,
+      "ServiceIvory": 56,
+      "StationStop": 36,
+      "WiredPane": 44
+     },
+     "triangles_with_uv_area": 4520,
+     "unbevelled_88_to_92_degree_edges": 726,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.074,
+      "CastAggregate": 2.00692,
+      "CeramicLagging": 2.07677,
+      "CraneOchre": 2.00695,
+      "GalleryTeal": 2.08333,
+      "MillSteel": 2.00692,
+      "OxidePrimer": 2.08333,
+      "ServiceIvory": 2.08333,
+      "StationStop": 2.08333,
+      "WiredPane": 2.08333
+     },
+     "vertices": 2384,
+     "welded_manifold_edges": 6780
+    }
+   ]
+  },
+  "StackCourt.fbx": {
+   "collision": [],
+   "max_m": [
+    48.500003814697266,
+    29.000003814697266,
+    20.459999084472656
+   ],
+   "min_m": [
+    -48.500003814697266,
+    -29.000003814697266,
+    -3.700000047683716
+   ],
+   "sha256": "a623246baf8f7286cf2b9e923ea624ac1b6ade6a268dc85da0c05f1e69e9cad3",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "GalleryTeal",
+      "MillSteel",
+      "BrushedNickel",
+      "CraneOchre",
+      "ServiceIvory",
+      "StationStop",
+      "CeramicLagging",
+      "WiredPane",
+      "OxidePrimer"
+     ],
+     "max_m": [
+      48.500003814697266,
+      29.000003814697266,
+      20.459999084472656
+     ],
+     "median_uv_tiles_per_metre": 2.01476,
+     "min_m": [
+      -48.500003814697266,
+      -29.000003814697266,
+      -3.700000047683716
+     ],
+     "name": "StackCourt",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.11195,
+     "triangles": 11696,
+     "triangles_by_material": {
+      "BrushedNickel": 528,
+      "CastAggregate": 1548,
+      "CeramicLagging": 176,
+      "CraneOchre": 1564,
+      "GalleryTeal": 1784,
+      "MillSteel": 2284,
+      "OxidePrimer": 2492,
+      "ServiceIvory": 1176,
+      "StationStop": 48,
+      "WiredPane": 96
+     },
+     "triangles_with_uv_area": 11696,
+     "unbevelled_88_to_92_degree_edges": 1964,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.08333,
+      "CastAggregate": 2.00693,
+      "CeramicLagging": 2.08333,
+      "CraneOchre": 2.00692,
+      "GalleryTeal": 2.00689,
+      "MillSteel": 2.04764,
+      "OxidePrimer": 2.00689,
+      "ServiceIvory": 2.00689,
+      "StationStop": 2.08333,
+      "WiredPane": 1.96135
+     },
+     "vertices": 6264,
+     "welded_manifold_edges": 17544
+    }
+   ]
+  }
+ }
+}

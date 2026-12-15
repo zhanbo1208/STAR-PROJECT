@@ -4,13 +4,13 @@ import runpy
 import unreal as u
 tools=Path(__file__).resolve().parents[1]
 rebuild=runpy.run_path(str(tools/'Art/ReimportGeometry.py'))['rebuild']
-rebuild('FieldService','Transit',['MeridianExpress','ExpressCoachwork'])
-# The original auxiliary frame ended at 6.52 m. Its end bearings now
-# coincide with the wheel centres at 7.11 m on the complete carriage.
-rebuild('WorldKits','WorldKits',['ExpressUnderframe'],tolerance=73.,source_uvs=2)
-frame=u.load_asset('/Game/Survey/WorldKits/ExpressUnderframe').get_bounds()
-assert abs(frame.origin.x)<.1 and abs(frame.box_extent.x-724.3)<.1
-assert abs(frame.box_extent.y-168.56)<.1 and abs(frame.box_extent.z-151.63)<.1
+# The sprung carriage and pressure lines have their old mounting origins.
+# Wheels now rotate in a separate guideway frame. Check both replacement
+# bounds against the metric drawings, including the original end positions.
+rebuild('FieldService','Transit',['MeridianExpress','ExpressCoachwork'],
+        local_bounds={'MeridianExpress':[0.,0.,258.8,1050.,185.,207.8]})
+rebuild('WorldKits','WorldKits',['ExpressUnderframe'],source_uvs=2,
+        local_bounds={'ExpressUnderframe':[0.,11.45,182.4,724.3,166.55,148.6]})
 rebuild('WorldKits','WorldKits',['ConcourseBay'],source_uvs=2)
 rebuild('Architecture/RailGauge','Architecture/RailGauge',['CarriageOilGlass'])
 rebuild('Architecture/ServiceCourt','Architecture/ServiceCourt',['WaitingShelter','CourierBarrow','BarrowWheel','ThreeLamps','ServiceCut'])

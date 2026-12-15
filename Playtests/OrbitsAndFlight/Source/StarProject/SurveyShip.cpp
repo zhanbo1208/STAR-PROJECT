@@ -1,4 +1,5 @@
 #include "SurveyShip.h"
+#include "FieldworkDepth.h"
 #include "SurveyScene.h"
 #include "SurveyRegolith.h"
 #include "CrewPilotGrip.h"
@@ -60,6 +61,17 @@ ASurveyShip::ASurveyShip()
     Cockpit->SetStaticMesh(CabinMesh.Object);
     Cockpit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Cockpit->SetCanEverAffectNavigation(false);
+
+    // A close cockpit covers many virtual pages. Emit the exact opaque cabin
+    // triangles once for depth instead of one projection per finish. Glazing
+    // and the HUD stay transparent. The controls and door keep their own casts.
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> CabinDepth(TEXT("/Game/Survey/Fieldwork/CabinOccluder"));
+    auto* CabinCast=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinCast"));
+    CabinCast->SetupAttachment(Cockpit);
+    CabinCast->SetMobility(EComponentMobility::Movable);
+    CabinCast->SetStaticMesh(CabinDepth.Object);
+    FieldworkDepth::Configure(*CabinCast);
+    if(CabinDepth.Succeeded())Cockpit->SetCastShadow(false);
     Deck=CreateDefaultSubobject<USurveyDeck>(TEXT("FlightDeckInstruments"));
     const TCHAR* Parts[]={TEXT("CrewStick"),TEXT("CrewThrottle"),TEXT("CrewLiftLever"),TEXT("CrewPedalL"),TEXT("CrewPedalR")};
     const FVector Pivots[]={{448.,0.,83.},{455.,-47.8,82.3},{455.,-57.,82.3},{492.,-25.7,40.5},{492.,25.7,40.5}};
@@ -71,6 +83,17 @@ ASurveyShip::ASurveyShip()
         Control->SetRelativeLocation(Pivots[I]);
         Control->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Control->SetCanEverAffectNavigation(false);
+        if(I<3)
+        {
+            const FString Base(Parts[I]);
+            const FString Path=FString(TEXT("/Game/Survey/Fieldwork/"))+Base+TEXT("Occluder");
+            auto* Depth=CreateDefaultSubobject<UStaticMeshComponent>(FName(*(Base+TEXT("Cast"))));
+            Depth->SetupAttachment(Control);
+            Depth->SetMobility(EComponentMobility::Movable);
+            Depth->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+            FieldworkDepth::Configure(*Depth);
+            if(Depth->GetStaticMesh())Control->SetCastShadow(false);
+        }
         PilotControls.Add(Control);
     }
     FlightBody=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlightDynamics"));
@@ -119,8 +142,8 @@ ASurveyShip::ASurveyShip()
     CabinLight->SetIntensity(28.f);
     CabinLight->SetSourceRadius(14.f);
     CabinLight->SetSpecularScale(.58f);
-    CabinLight->SetLightColor(FLinearColor(1.f,.70f,.43f));
-    CabinLight->SetAttenuationRadius(125.f);
+    CabinLight->SetLightColor(FLinearColor(1.f,.499f,.190f));
+    CabinLight->SetAttenuationRadius(188.f);
     CabinLight->SetCastShadows(false);
     for(int32 I=0;I<2;++I)
     {
@@ -129,13 +152,30 @@ ASurveyShip::ASurveyShip()
         Dome->SetRelativeLocationAndRotation(FVector(I?185.:-4.,0.,163.),FRotator(-90.,0.,0.));
         Dome->SetIntensityUnits(ELightUnits::Lumens);
         Dome->SetIntensity(I?152.f:132.f);
-        Dome->SetLightColor(FLinearColor(1.f,.69f,.39f));
+        Dome->SetLightColor(FLinearColor(1.f,.455f,.153f));
         Dome->SetInnerConeAngle(54.f);
         Dome->SetOuterConeAngle(79.f);
         Dome->SetSourceRadius(15.f);
         Dome->SetSpecularScale(.65f);
         Dome->SetAttenuationRadius(295.f);
         Dome->SetCastShadows(true);
+
+        // Recessed under the outboard instrument returns. The short cone
+        // covers the switch bank, leaving the glazing and the pilot clear.
+        auto* Task=CreateDefaultSubobject<USpotLightComponent>(I?TEXT("StarboardConsoleFlood"):TEXT("PortConsoleFlood"));
+        Task->SetupAttachment(Cockpit);
+        const double S=I?1.:-1.;
+        Task->SetRelativeLocationAndRotation(FVector(468.5,68.6*S,I?109.8:105.4),
+            FVector(-40.,-7.1*S,-37.).Rotation());
+        Task->SetIntensityUnits(ELightUnits::Lumens);
+        Task->SetIntensity(1.8f);
+        Task->SetLightColor(FLinearColor(1.f,.466f,.17f));
+        Task->SetInnerConeAngle(15.f);
+        Task->SetOuterConeAngle(32.f);
+        Task->SetSourceRadius(3.8f);
+        Task->SetSpecularScale(.58f);
+        Task->SetAttenuationRadius(96.f);
+        Task->SetCastShadows(false);
     }
     Hardware.Install(*this);
     InstallCrewHardware();

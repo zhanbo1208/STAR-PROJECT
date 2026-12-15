@@ -13,6 +13,7 @@ if(footprint<90.) {
                  weights.z*Texture2DSampleGrad(DepthMap,DepthMapSampler,P.xy/128.,gx.xy/128.,gy.xy/128.).rg;
     deposits=(dot(depth,float2(.64,.36))-.5)*(1.-smoothstep(4.,90.,footprint));
 }
+// Regional bedding
 // At walking distance, the wind-scoured and sheltered patches have different
 // grain sizes. Anchor variation to the same metre coordinates on adjacent tiles.
 float slopeWeight=saturate(1.-dot(radial,n));

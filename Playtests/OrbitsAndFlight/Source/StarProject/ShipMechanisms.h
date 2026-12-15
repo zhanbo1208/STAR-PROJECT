@@ -38,7 +38,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Legs[4];
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shoes[4];
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Pads[4];
-    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Doors[4];
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Doors[20];
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StairHead;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StairFoot;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> UpperRail;

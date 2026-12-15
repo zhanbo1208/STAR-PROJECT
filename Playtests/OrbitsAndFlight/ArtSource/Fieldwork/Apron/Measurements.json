@@ -1,0 +1,389 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "ApronGrate.fbx": {
+   "collision": [],
+   "max_m": [
+    0.17850013077259064,
+    1.500499963760376,
+    0.0
+   ],
+   "min_m": [
+    -0.17850013077259064,
+    -1.500499963760376,
+    -0.08699999749660492
+   ],
+   "sha256": "7dfc9be183e6cf27b253f205f64210f48b37dbc3445b284d6175ef44fddec830",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "BrushedNickel"
+     ],
+     "max_m": [
+      0.17850013077259064,
+      1.500499963760376,
+      0.0
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -0.17850013077259064,
+      -1.500499963760376,
+      -0.08699999749660492
+     ],
+     "name": "ApronGrate",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00514,
+     "triangles": 9332,
+     "triangles_by_material": {
+      "BrushedNickel": 496,
+      "MillSteel": 8836
+     },
+     "triangles_with_uv_area": 9332,
+     "unbevelled_88_to_92_degree_edges": 72,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.01484,
+      "MillSteel": 2.00693
+     },
+     "vertices": 4776,
+     "welded_manifold_edges": 13998
+    }
+   ]
+  },
+  "ApronInterceptor.fbx": {
+   "collision": [],
+   "max_m": [
+    0.1880001276731491,
+    1.496000051498413,
+    0.0004999998491257429
+   ],
+   "min_m": [
+    -0.1880001276731491,
+    -1.496000051498413,
+    -0.1615000069141388
+   ],
+   "sha256": "8f3cce59e1c68dae9361637d50b5c02f434c212b7cd2ce50655765a191908c54",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "BrushedNickel",
+      "WindowGasket"
+     ],
+     "max_m": [
+      0.1880001276731491,
+      1.496000051498413,
+      0.0004999998491257429
+     ],
+     "median_uv_tiles_per_metre": 2.01478,
+     "min_m": [
+      -0.1880001276731491,
+      -1.496000051498413,
+      -0.1615000069141388
+     ],
+     "name": "ApronInterceptor",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0788,
+     "triangles": 2132,
+     "triangles_by_material": {
+      "BrushedNickel": 564,
+      "MillSteel": 440,
+      "WindowGasket": 1128
+     },
+     "triangles_with_uv_area": 2132,
+     "unbevelled_88_to_92_degree_edges": 252,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.00692,
+      "MillSteel": 2.08333,
+      "WindowGasket": 2.00692
+     },
+     "vertices": 1128,
+     "welded_manifold_edges": 3198
+    }
+   ]
+  },
+  "FreightStand.fbx": {
+   "collision": [],
+   "max_m": [
+    59.500003814697266,
+    38.500003814697266,
+    0.01900000125169754
+   ],
+   "min_m": [
+    -59.500003814697266,
+    -38.500003814697266,
+    -0.800000011920929
+   ],
+   "sha256": "177b453fa51643f75ed5d456df463ea5e0516fc183d46558284cace190671839",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BearingCourse",
+      "CastAggregate",
+      "MillSteel",
+      "BrushedNickel",
+      "CraneOchre",
+      "LowMarker"
+     ],
+     "max_m": [
+      59.500003814697266,
+      38.500003814697266,
+      0.01900000125169754
+     ],
+     "median_uv_tiles_per_metre": 2.00681,
+     "min_m": [
+      -59.500003814697266,
+      -38.500003814697266,
+      -0.800000011920929
+     ],
+     "name": "FreightStand",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00102,
+     "triangles": 13020,
+     "triangles_by_material": {
+      "BearingCourse": 170,
+      "BrushedNickel": 6016,
+      "CastAggregate": 66,
+      "CraneOchre": 1504,
+      "LowMarker": 4512,
+      "MillSteel": 752
+     },
+     "triangles_with_uv_area": 13020,
+     "unbevelled_88_to_92_degree_edges": 20,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BearingCourse": 0.99001,
+      "BrushedNickel": 2.00681,
+      "CastAggregate": 0.99035,
+      "CraneOchre": 2.00654,
+      "LowMarker": 2.00698,
+      "MillSteel": 2.00676
+     },
+     "vertices": 6648,
+     "welded_manifold_edges": 19530
+    }
+   ]
+  },
+  "LandingApron.fbx": {
+   "collision": [],
+   "max_m": [
+    43.00000762939453,
+    96.0,
+    0.0
+   ],
+   "min_m": [
+    -43.00000762939453,
+    -96.0,
+    -1.2100000381469727
+   ],
+   "sha256": "153e16da770151d33493c418ac1ad7640be27de668c39b1e2203dd6e3f4abf40",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BearingCourse",
+      "MillSteel",
+      "BrushedNickel"
+     ],
+     "max_m": [
+      43.00000762939453,
+      96.0,
+      0.0
+     ],
+     "median_uv_tiles_per_metre": 0.98286,
+     "min_m": [
+      -43.00000762939453,
+      -96.0,
+      -1.2100000381469727
+     ],
+     "name": "LandingApron",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 1316,
+     "triangles_by_material": {
+      "BearingCourse": 752,
+      "BrushedNickel": 376,
+      "MillSteel": 188
+     },
+     "triangles_with_uv_area": 1316,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BearingCourse": 0.83074,
+      "BrushedNickel": 2.00665,
+      "MillSteel": 2.00714
+     },
+     "vertices": 672,
+     "welded_manifold_edges": 1974
+    }
+   ]
+  },
+  "SatelliteApron.fbx": {
+   "collision": [],
+   "max_m": [
+    142.24951171875,
+    101.57001495361328,
+    0.0
+   ],
+   "min_m": [
+    -142.24951171875,
+    -101.24351501464844,
+    -13.5
+   ],
+   "sha256": "6d8be06ce3c088de1565d533ff283edc2b321f979010acdac285e06fdaabd4cb",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BearingCourse",
+      "CastAggregate",
+      "MillSteel",
+      "GalleryTeal",
+      "BrushedNickel",
+      "CraneOchre",
+      "ServiceIvory",
+      "WindowGasket"
+     ],
+     "max_m": [
+      142.24951171875,
+      101.57001495361328,
+      0.0
+     ],
+     "median_uv_tiles_per_metre": 2.00697,
+     "min_m": [
+      -142.24951171875,
+      -101.24351501464844,
+      -13.5
+     ],
+     "name": "SatelliteApron",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01228,
+     "triangles": 33036,
+     "triangles_by_material": {
+      "BearingCourse": 188,
+      "BrushedNickel": 1008,
+      "CastAggregate": 15792,
+      "CraneOchre": 6016,
+      "GalleryTeal": 1256,
+      "MillSteel": 7272,
+      "ServiceIvory": 752,
+      "WindowGasket": 752
+     },
+     "triangles_with_uv_area": 33036,
+     "unbevelled_88_to_92_degree_edges": 600,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BearingCourse": 0.83077,
+      "BrushedNickel": 2.07049,
+      "CastAggregate": 2.00695,
+      "CraneOchre": 2.00735,
+      "GalleryTeal": 2.01492,
+      "MillSteel": 2.00696,
+      "ServiceIvory": 2.00736,
+      "WindowGasket": 2.00572
+     },
+     "vertices": 16960,
+     "welded_manifold_edges": 48852
+    }
+   ]
+  },
+  "SurveyStand.fbx": {
+   "collision": [],
+   "max_m": [
+    27.000001907348633,
+    25.000001907348633,
+    0.01900000125169754
+   ],
+   "min_m": [
+    -27.000001907348633,
+    -25.000001907348633,
+    -0.800000011920929
+   ],
+   "sha256": "ff3a19913883184a774fca05a4eb5b6e2700ace19324f12b24ac60b52afb89af",
+   "surfaces": [
+    {
+     "material_slots": [
+      "BearingCourse",
+      "CastAggregate",
+      "MillSteel",
+      "BrushedNickel",
+      "CraneOchre",
+      "LowMarker"
+     ],
+     "max_m": [
+      27.000001907348633,
+      25.000001907348633,
+      0.01900000125169754
+     ],
+     "median_uv_tiles_per_metre": 2.0068,
+     "min_m": [
+      -27.000001907348633,
+      -25.000001907348633,
+      -0.800000011920929
+     ],
+     "name": "SurveyStand",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00102,
+     "triangles": 13020,
+     "triangles_by_material": {
+      "BearingCourse": 170,
+      "BrushedNickel": 6016,
+      "CastAggregate": 66,
+      "CraneOchre": 1504,
+      "LowMarker": 4512,
+      "MillSteel": 752
+     },
+     "triangles_with_uv_area": 13020,
+     "unbevelled_88_to_92_degree_edges": 20,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BearingCourse": 0.98998,
+      "BrushedNickel": 2.00678,
+      "CastAggregate": 0.99035,
+      "CraneOchre": 2.00685,
+      "LowMarker": 2.00697,
+      "MillSteel": 2.00686
+     },
+     "vertices": 6648,
+     "welded_manifold_edges": 19530
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,138 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "ExpressAxle.fbx": {
+   "collision": [],
+   "max_m": [
+    0.42700010538101196,
+    1.5729999542236328,
+    0.4269999861717224
+   ],
+   "min_m": [
+    -0.42700010538101196,
+    -1.5729999542236328,
+    -0.4269999861717224
+   ],
+   "sha256": "0f27a4ffe2de99bd5af5354e6e9cc08fea2c792ec1ec692b92c94193fe02c8f1",
+   "surfaces": [
+    {
+     "material_slots": [
+      "TractionIron",
+      "AxlePolish",
+      "TransitTeal",
+      "WindowGasket",
+      "DoorBrass",
+      "EnamelCream"
+     ],
+     "max_m": [
+      0.42700010538101196,
+      1.5729999542236328,
+      0.4269999861717224
+     ],
+     "median_uv_tiles_per_metre": 1.9992,
+     "min_m": [
+      -0.42700010538101196,
+      -1.5729999542236328,
+      -0.4269999861717224
+     ],
+     "name": "ExpressAxle",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01923,
+     "triangles": 17196,
+     "triangles_by_material": {
+      "AxlePolish": 7944,
+      "DoorBrass": 40,
+      "EnamelCream": 376,
+      "TractionIron": 6724,
+      "TransitTeal": 760,
+      "WindowGasket": 1352
+     },
+     "triangles_with_uv_area": 17196,
+     "unbevelled_88_to_92_degree_edges": 496,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 1.99036,
+      "DoorBrass": 2.04526,
+      "EnamelCream": 2.00698,
+      "TractionIron": 2.01331,
+      "TransitTeal": 1.99971,
+      "WindowGasket": 2.06322
+     },
+     "vertices": 8680,
+     "welded_manifold_edges": 25794
+    }
+   ]
+  },
+  "ExpressBolster.fbx": {
+   "collision": [],
+   "max_m": [
+    1.28000009059906,
+    1.5359035730361938,
+    0.8659999966621399
+   ],
+   "min_m": [
+    -1.28000009059906,
+    -1.5359996557235718,
+    0.31349998712539673
+   ],
+   "sha256": "a0d14dd061936b9caeebc32d4bda2bf445d02d3271855c42814b65b7d80f9dc4",
+   "surfaces": [
+    {
+     "material_slots": [
+      "TractionIron",
+      "AxlePolish",
+      "WindowGasket",
+      "TransitTeal",
+      "DoorBrass"
+     ],
+     "max_m": [
+      1.28000009059906,
+      1.5359035730361938,
+      0.8659999966621399
+     ],
+     "median_uv_tiles_per_metre": 1.97455,
+     "min_m": [
+      -1.28000009059906,
+      -1.5359996557235718,
+      0.31349998712539673
+     ],
+     "name": "ExpressBolster",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.012,
+     "triangles": 13336,
+     "triangles_by_material": {
+      "AxlePolish": 7036,
+      "DoorBrass": 80,
+      "TractionIron": 3828,
+      "TransitTeal": 376,
+      "WindowGasket": 2016
+     },
+     "triangles_with_uv_area": 13336,
+     "unbevelled_88_to_92_degree_edges": 240,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "AxlePolish": 1.94588,
+      "DoorBrass": 2.04754,
+      "TractionIron": 2.00691,
+      "TransitTeal": 2.00692,
+      "WindowGasket": 2.0217
+     },
+     "vertices": 6768,
+     "welded_manifold_edges": 20004
+    }
+   ]
+  }
+ }
+}

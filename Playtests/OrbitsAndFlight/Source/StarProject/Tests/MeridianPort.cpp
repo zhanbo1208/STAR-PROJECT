@@ -6,7 +6,9 @@
 #include "../SurveyScene.h"
 #include "../SurveyTerrain.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
+#include "TimerManager.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/HUD.h"
 #include "InputKeyEventArgs.h"
@@ -62,35 +64,109 @@ bool FMeridianPort::RunTest(const FString&)
         if(!TestTrue(TEXT("Heavy pad unobstructed and above terrain"),Trace(X,Y,240.,Ground(X,Y)-3.,Hit)
             && Hit.GetComponent()->GetFName()==FName(TEXT("Asphalt")))) return false;
     }
-    // Count real, disjoint paved parcels only when they contain roof geometry.
-    TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*> Layers(Port);
-    UHierarchicalInstancedStaticMeshComponent* Decks=nullptr;
-    TSet<FIntPoint> Built;
-    for(auto* L:Layers)
+    // Project the actual, tilted upper surface into the survey plane. It is a
+    // parallelogram, so separation must hold on a face normal of either lot.
+    struct FParcel
     {
-        if(L->GetFName()==FName(TEXT("BlockDeck"))) Decks=L;
-        if(L->GetFName()!=FName(TEXT("Glass")) && L->GetFName()!=FName(TEXT("Drum"))) continue;
-        for(int I=0;I<L->GetInstanceCount();++I)
+        FVector2D Centre,U,V;
+        double Left,Right;
+        int32 Index;
+        double Radius(FVector2D Axis) const
         {
-            FTransform T; L->GetInstanceTransform(I,T);
-            const FVector P=T.GetLocation()/100.;
-            Built.Add(FIntPoint(FMath::RoundToInt((P.X-Port->CityStation)/200.),FMath::RoundToInt(P.Y/200.)));
+            return FMath::Abs(Axis.Dot(U))+FMath::Abs(Axis.Dot(V));
+        }
+        bool Contains(FVector2D P,double Margin) const
+        {
+            for(const FVector2D A:{U,V})
+            {
+                const FVector2D Axis=FVector2D(-A.Y,A.X).GetSafeNormal();
+                if(FMath::Abs((P-Centre).Dot(Axis))>Radius(Axis)-Margin)return false;
+            }
+            return true;
+        }
+        bool Separate(const FParcel& B) const
+        {
+            for(const FVector2D A:{U,V,B.U,B.V})
+            {
+                const FVector2D Axis=FVector2D(-A.Y,A.X).GetSafeNormal();
+                if(FMath::Abs((B.Centre-Centre).Dot(Axis))>=Radius(Axis)+B.Radius(Axis)-.001)return true;
+            }
+            return false;
+        }
+    };
+    TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*> Layers(Port);
+    TArray<FParcel> Lots;
+    TArray<FVector2D> Roofs;
+    TArray<TPair<FVector2D,FVector2D>> Streets;
+    for(auto* Layer:Layers)
+    {
+        const FName Name=Layer->GetFName();
+        if(Name!=TEXT("Glass") && Name!=TEXT("Drum") && Name!=TEXT("BlockDeck") && Name!=TEXT("Asphalt"))continue;
+        for(int32 I=0;I<Layer->GetInstanceCount();++I)
+        {
+            FTransform T;Layer->GetInstanceTransform(I,T);
+            const FVector Size=T.GetScale3D(),P=T.GetLocation()*.01;
+            const FQuat R=T.GetRotation();
+            if(Name==TEXT("BlockDeck"))
+            {
+                const FVector2D C(P+R.GetAxisZ()*(Size.Z*.5)),U(R.GetAxisX()*(Size.X*.5)),V(R.GetAxisY()*(Size.Y*.5));
+                const double DX=FMath::Abs(U.X)+FMath::Abs(V.X);
+                Lots.Add(FParcel{C,U,V,C.X-DX,C.X+DX,I});
+            }
+            else if(Name==TEXT("Asphalt") && P.X>9000.)
+            {
+                const FVector2D C(P),Edge(R.GetAxisX()*(Size.X*.5));
+                Streets.Emplace(C-Edge,C+Edge);
+            }
+            else if(Name!=TEXT("Asphalt") && P.X>9000. && FMath::Abs(P.Y)>108.)
+                Roofs.Add(FVector2D(P));
         }
     }
-    if(!TestNotNull(TEXT("Authored developed parcels"),Decks)) return false;
-    double Area=0.,First=1.e9;
-    TSet<FIntPoint> Seen;
-    for(int I=0;I<Decks->GetInstanceCount();++I)
+    if(!TestTrue(TEXT("Authored developed parcels"),!Lots.IsEmpty() && !Streets.IsEmpty()))return false;
+    Lots.Sort([](const FParcel& A,const FParcel& B){return A.Left<B.Left;});
+    double Area=0.,First=Lots[0].Left,MaxFrontageDistance=0.;
+    for(int32 I=0;I<Lots.Num();++I)
     {
-        FTransform T; Decks->GetInstanceTransform(I,T);
-        const FVector P=T.GetLocation()/100., Size=T.GetScale3D();
-        const FIntPoint Cell(FMath::RoundToInt((P.X-Port->CityStation)/200.),FMath::RoundToInt(P.Y/200.));
-        if(!Built.Contains(Cell)||Seen.Contains(Cell)||Size.X>200.||Size.Y>200.){AddError(TEXT("Empty or overlapping parcel"));return false;}
-        Seen.Add(Cell);
-        Area+=Size.X*Size.Y*FMath::Abs(T.GetRotation().GetUpVector().Z)/1.e6;
-        First=FMath::Min(First,P.X-Size.X*.5);
+        const FParcel& A=Lots[I];
+        const double Size=4.*FMath::Abs(A.U.X*A.V.Y-A.U.Y*A.V.X);
+        if(Size<1. || FMath::Abs(A.Centre.Y)-A.Radius(FVector2D(0.,1.))<109.9 ||
+           !Roofs.ContainsByPredicate([&](FVector2D P){return P.X>A.Left && P.X<A.Right && A.Contains(P,2.);}))
+        {
+            AddError(FString::Printf(TEXT("Empty, degenerate or encroaching parcel %d at %s"),A.Index,*A.Centre.ToString()));
+            return false;
+        }
+        for(int32 J=I+1;J<Lots.Num() && Lots[J].Left<A.Right;++J)
+        {
+            const FParcel& B=Lots[J];
+            if(!A.Separate(B))
+            {
+                AddError(FString::Printf(TEXT("Intersecting parcel footprints %d / %d"),A.Index,B.Index));
+                return false;
+            }
+        }
+        double Nearest=1.e9;
+        for(const auto& Street:Streets)
+        {
+            if(FMath::Max(Street.Key.X,Street.Value.X)<A.Left-60. || FMath::Min(Street.Key.X,Street.Value.X)>A.Right+60.)continue;
+            const FVector2D Span=Street.Value-Street.Key;
+            for(double Sign:{-1.,1.})
+            {
+                const FVector2D Gate=A.Centre+Sign*A.V;
+                const FVector2D Road=Street.Key+Span*FMath::Clamp((Gate-Street.Key).Dot(Span)/Span.SizeSquared(),0.,1.);
+                Nearest=FMath::Min(Nearest,(Road-Gate).Size());
+            }
+            if(Nearest<20.)break;
+        }
+        if(Nearest>35.)
+        {
+            AddError(FString::Printf(TEXT("No street frontage within 35 m of parcel %d at %s (%.2f)"),A.Index,*A.Centre.ToString(),Nearest));
+            return false;
+        }
+        MaxFrontageDistance=FMath::Max(MaxFrontageDistance,Nearest);
+        Area+=Size/1.e6;
     }
-    AddInfo(FString::Printf(TEXT("%d individually developed city parcels, %.3f km2, terminal-to-western-edge %.3f km"),Seen.Num(),Area,(First-101.)/1000.));
+    AddInfo(FString::Printf(TEXT("%d individually developed city parcels, %.3f km2, terminal-to-western-edge %.3f km, street access within %.2f m"),Lots.Num(),Area,(First-101.)/1000.,MaxFrontageDistance));
+    TestTrue(TEXT("Retains the surveyed 55.558 km2 developed area"),FMath::Abs(Area-55.558)<.12);
     TestTrue(TEXT("Developed city alone exceeds 45 square kilometres"),Area>45.);
     TestTrue(TEXT("Airport is approximately 10 km outside city"),First-101.>9000. && First-101.<11000.);
     FHitResult Crown;
@@ -128,6 +204,15 @@ bool FMeridianPort::RunTest(const FString&)
     auto Key=[=](FKey K,bool Down){PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down?IE_Pressed:IE_Released,Down?1.f:0.f));};
     auto After=[](float Time,TFunction<void()> Action){FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDelayedFunctionLatentCommand>(MoveTemp(Action),Time));};
     auto Until=[](TFunction<bool()> Condition,float Timeout){FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FUntilCommand>(MoveTemp(Condition),Timeout));};
+    FTimerHandle Probe;
+    if(FParse::Param(FCommandLine::Get(),TEXT("PortContactSurvey")))
+    {
+        World->GetTimerManager().SetTimer(Probe,FTimerDelegate::CreateWeakLambda(Pawn,[Pawn,Port]{
+            const FVector At=Port->GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation())*.01;
+            UE_LOG(LogTemp,Display,TEXT("Deck sample %.2f %.2f %.2f fly %d state %d stairs %.3f hatch %.3f seat %.3f"),
+                At.X,At.Y,At.Z,int(Pawn->IsFlying()),int(Pawn->Crew.Place),Pawn->Crew.Stair,Pawn->Crew.Hatch,Pawn->Crew.Seat);
+        }),.177f,true);
+    }
     FCrewTestDrive::Queue(*this,Pawn,true);
     auto LandAt=[=,this](const FVector Approach,const TCHAR* Pad)
     {
@@ -240,6 +325,7 @@ bool FMeridianPort::RunTest(const FString&)
     });
     auto* Camera=World->SpawnActor<ACameraActor>();
     auto Frame=[=](FVector Eye,FVector Aim){
+        Camera->GetCameraComponent()->PostProcessSettings=Pawn->Camera->PostProcessSettings;
         Camera->SetActorLocationAndRotation(Eye,FRotationMatrix::MakeFromXZ(Aim-Eye,FVector::XAxisVector).Rotator());
         PC->SetViewTarget(Camera);PC->GetHUD()->bShowHUD=false;
     };
@@ -253,7 +339,10 @@ bool FMeridianPort::RunTest(const FString&)
     After(.8,[]{FScreenshotRequest::RequestScreenshot(TEXT("MeridianArrivals.png"),false,false);});
     After(.2,[=]{Frame(Local(1200,-290,112),Local(5200,-650,35));});
     After(.8,[]{FScreenshotRequest::RequestScreenshot(TEXT("MeridianBoulevard.png"),false,false);});
-    After(.2,[=]{PC->SetViewTarget(Previous);PC->GetHUD()->bShowHUD=HUD;Camera->Destroy();});
+    After(.2,[=]() mutable {
+        if(Probe.IsValid())World->GetTimerManager().ClearTimer(Probe);
+        PC->SetViewTarget(Previous);PC->GetHUD()->bShowHUD=HUD;Camera->Destroy();
+    });
     return true;
 }
 #endif

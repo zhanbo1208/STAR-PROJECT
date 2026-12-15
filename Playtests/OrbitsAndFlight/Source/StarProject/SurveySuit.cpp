@@ -1,4 +1,5 @@
 #include "SurveySuit.h"
+#include "FieldworkDepth.h"
 #include "CrewPilotGrip.h"
 #include "CrewStairs.h"
 #include "CrewFoley.h"
@@ -41,6 +42,77 @@ USurveySuit::USurveySuit(const FObjectInitializer& Init) : Super(Init)
     SetSkinnedAssetAndUpdate(LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Survey/Crew/Surveyor")));
     VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     BoundsScale=1.45f;
+}
+
+
+void USurveySuit::BeginPlay()
+{
+    Super::BeginPlay();
+    if(!GetOwner() || !CastShadow || !GetSkinnedAsset())return;
+    auto* Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Survey/Fieldwork/SurveyorShade"));
+    if(!Model)return;
+    const auto& Body=GetSkinnedAsset()->GetRefSkeleton();
+    const auto& Shadow=Model->GetRefSkeleton();
+    // Validate the imported arrays before sharing any local transforms.
+    if(!ensure(Body.GetNum()==Shadow.GetNum()))return;
+    double DeltaCm=0.;
+    for(int32 JointId=0;JointId<Body.GetNum();++JointId)
+    {
+        const auto& A=Body.GetRefBonePose()[JointId];
+        const auto& B=Shadow.GetRefBonePose()[JointId];
+        DeltaCm=FMath::Max(DeltaCm,FVector::Distance(A.GetLocation(),B.GetLocation()));
+        if(Body.GetBoneName(JointId)!=Shadow.GetBoneName(JointId) ||
+           Body.GetParentIndex(JointId)!=Shadow.GetParentIndex(JointId) || !A.Equals(B,.00025))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Shadow bind mismatch %d %s %s error %.6f cm"),JointId,
+                *Body.GetBoneName(JointId).ToString(),*Shadow.GetBoneName(JointId).ToString(),DeltaCm);
+            return;
+        }
+    }
+    Projection=NewObject<UPoseableMeshComponent>(GetOwner());
+    Projection->SetupAttachment(this);
+    Projection->SetMobility(EComponentMobility::Movable);
+    Projection->SetSkinnedAssetAndUpdate(Model);
+    Projection->bUseAttachParentBound=true;
+    Projection->SetCullDistance(LDMaxDrawDistance);
+    Projection->SetVisibility(IsVisible());
+    Projection->SetHiddenInGame(bHiddenInGame);
+    Projection->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    FieldworkDepth::Configure(*Projection);
+    GetOwner()->AddInstanceComponent(Projection);
+    Projection->RegisterComponent();
+    if(Projection->IsRegistered() && Projection->BoneSpaceTransforms.Num()==Body.GetNum())
+    {
+        SetCastShadow(false);
+        ProjectFullPose();
+        if(GetFName()==TEXT("ExpeditionSuit"))
+            UE_LOG(LogTemp,Display,TEXT("Shadow shared %d suit joints, largest bind delta %.7f cm"),Body.GetNum(),DeltaCm);
+    }
+    else
+    {
+        Projection->DestroyComponent();
+        Projection=nullptr;
+    }
+}
+
+void USurveySuit::OnVisibilityChanged()
+{
+    Super::OnVisibilityChanged();
+    if(Projection)Projection->SetVisibility(IsVisible());
+}
+
+void USurveySuit::OnHiddenInGameChanged()
+{
+    Super::OnHiddenInGameChanged();
+    if(Projection)Projection->SetHiddenInGame(bHiddenInGame);
+}
+
+void USurveySuit::ProjectFullPose()
+{
+    if(!Projection || !Projection->IsVisible() || Projection->bHiddenInGame)return;
+    Projection->BoneSpaceTransforms=BoneSpaceTransforms;
+    Projection->MarkRefreshTransformDirty();
+    if(Projection->GetForcedLOD()!=GetForcedLOD())Projection->SetForcedLOD(GetForcedLOD());
 }
 
 int32 USurveySuit::Joint(const TCHAR* Name) const { return GetBoneIndex(FName(Name)); }
@@ -324,6 +396,7 @@ void USurveySuit::UpdateDetailFloor(const FTransform& SuitFrame)
     {
         DetailFloor=Level;
         OverrideMinLOD(Level);
+        if(Projection)Projection->OverrideMinLOD(Level);
     }
 }
 
@@ -666,7 +739,7 @@ void USurveySuit::Pose(const FCrewPose& In)
             const double PalmLength=FVector::Dist(ContactPad(),Wrist);
             Palm=FMath::Lerp(Palm,Grip-GripDirection*PalmLength,Weight);
         }
-        FVector BendPole(-.6,Side,0.);
+        FVector BendPole=In.RestOnSeatArms?FVector(-1.2,Side*.28,-.55):FVector(-.6,Side,0.);
         if(I==1 && In.StairPhase.IsSet() && In.StandingLean.X>0.)
         {
             // Keep the sleeve on the operator's side of the hatch while the
@@ -734,6 +807,8 @@ void USurveySuit::FinishPose(const FCrewPose& In)
         const FVector Eye=BindMarker(Head,FVector(15.,0.,169.));
         WalkingEyeShift=GetComponentTransform().TransformVectorNoScale(FVector(Eye.X-8.,Eye.Y,0.).GetClampedToMaxSize(32.));
     }
+    // Cast from the uncut pose even while the eyes are inside the helmet.
+    ProjectFullPose();
     if(In.FirstPerson && Head>=0)
     {
         // Derive the eye from the full pose before hiding the helmet and the

@@ -22,12 +22,18 @@ from mathutils.bvhtree import BVHTree
 
 out = Path(__file__).resolve().parent
 models = out.parents[2] / "Production" / "Modeling"
+sys.dont_write_bytecode = True
 sys.path.insert(0,str(out.parent/"SurveyCraft"))
 import LaunchModel
+import Stowage
 sys.path.insert(0, str(models / "Shared"))
 from BlenderKit import Family, collection  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+check_only = "--check-source" in ARGS
+if check_only:
+    sys.argv.extend(["--previews-only","--no-previews"])
+    ARGS.append("--no-previews")
 ship = models / "Ship"
 bpy.ops.wm.open_mainfile(filepath=str(ship / "SurveyShip.blend"))
 ext = bpy.data.collections["SRC_Exterior_Editable"]
@@ -49,7 +55,7 @@ build = collection("Crew cabin build")
 kit.source = build
 
 PAINT, ACCENT, TRIM = "M_Hull_Paint", "M_Hull_Accent", "M_Hull_Trim"
-kit.material(LaunchModel.SKIN,(.64,.53,.41),.53,metal=.13,tile=None)
+kit.material(LaunchModel.SKIN,(.64,.53,.41),.53,metal=0.,tile=None)
 kit.material("M_Pod_Fairing",(.47,.392,.295),.56,metal=.27,tile=None)
 kit.material("M_Airlock_Insulation",(.072,.039,.017),.86,tile=None)
 kit.material("M_Cabin_Enamel",(.48,.37,.253),.59,metal=.18,tile=None)
@@ -411,12 +417,12 @@ for side in (-1,1):
 
 # Aperture throat, raised seal flange and the fixed half of the piano hinge.
 for label, lo, hi, mat in [
-        ("Aft door jamb", (.355, -1.236, -.44), (AFT_JAMB, -1.15, 1.70), TRIM),
-        ("Forward door jamb", (FWD_JAMB, -1.25, -.44), (1.40, -1.15, 1.70), TRIM),
-        ("Hinge-side seal flange", (.350, -1.25, -.44), (.396, -1.236, 1.70), TRIM),
+        ("Aft door jamb", (.355, -1.236, -.376), (AFT_JAMB, -1.15, 1.70), TRIM),
+        ("Forward door jamb", (FWD_JAMB, -1.25, -.376), (1.40, -1.15, 1.70), TRIM),
+        ("Hinge-side seal flange", (.350, -1.25, -.376), (.396, -1.236, 1.70), TRIM),
         ("Door head", (AFT_JAMB, -1.25, HEAD), (FWD_JAMB, -1.15, 1.72), TRIM),
-        ("Threshold slot flange", (AFT_JAMB, -1.25, -.44), (FWD_JAMB, -1.185, -.365), TRIM),
-        ("Pressure sill", (AFT_JAMB, -1.185, -.44), (FWD_JAMB, -1.15, SILL), tread)]:
+        ("Threshold slot flange", (AFT_JAMB, -1.25, -.376), (FWD_JAMB, -1.185, -.365), TRIM),
+        ("Pressure sill", (AFT_JAMB, -1.185, -.376), (FWD_JAMB, -1.15, SILL), tread)]:
     shell.append(box_span(label, lo, hi, mat, .003))
 KNUCKLES = [(-.25 + i * (1.90 / 7), -.25 + (i + 1) * (1.90 / 7)) for i in range(7)]
 for i, (z0, z1) in enumerate(KNUCKLES):
@@ -467,6 +473,11 @@ interior,seat_parts=[],[]
 offset=Vector(LaunchModel.DESIGN["pilotOffset"])
 for obj in list(ckp.objects):
     if base(obj) in SEAT:
+        if base(obj)=="Seat pan":
+            obj.name="Original slide envelope"
+            obj.hide_set(True)
+            obj.hide_render=True
+            continue
         obj.matrix_world=Matrix.Translation(offset)@obj.matrix_world
         interior.append(obj)
         seat_parts.append(obj)
@@ -493,9 +504,6 @@ for x in (-.64,.23,1.50,2.49,3.10):
 interior.append(box_span("Aft lining overhead",(-.86,-1.15,1.735),(3.19,1.15,1.762),"M_Cabin_ServiceEnamel",.004))
 interior.append(kit.tube("Boarding grab rail",(.33,-1.10,.62),(.33,-1.10,1.42),.016,yellow))
 for z in (.62,1.42):interior.append(kit.tube("Rail standoff",(.33,-1.10,z),(.33,-1.15,z),.013,alloy))
-for n in range(9):
-    x=-.50+n*.439
-    interior.append(kit.beam("Deck joint", (x,-1.13,DECK+.001),(x,1.04,DECK+.001),.007,.004,steel,.001))
 # ---------------------------------------------------------------------------
 # Hatch (pivot at the hinge) and two-faced latch handle (pivot at the spindle)
 # ---------------------------------------------------------------------------
@@ -585,7 +593,10 @@ for i,(x,y,z) in enumerate(treads):
     vv=[];ff=[]
     cells=13
     pitch=(2*half_w-.076)/cells
-    for row in range(3):
+    # A short web above the folded extension leaves its slide channels
+    # clear. The hem just above the centre hinge stops short of the spindle.
+    depth=1 if i<=3 else 3
+    for row in range(depth):
         for col in range(cells):
             cx=x-half_w+.038+(col+.5)*pitch
             cz=z-.045-(row+.5)*.042
@@ -600,36 +611,29 @@ for i,(x,y,z) in enumerate(treads):
                 left=n-8
                 ff.extend([(left,n+1,left+1),(left+3,n+3,left)])
     flight.append(kit.mesh("Expanded-metal riser",vv,ff,[tread],wear=.36,smooth=28))
-    flight.append(kit.beam("Riser lower hem",(x-half_w+.014,y-half_d,z-.172),(x+half_w-.014,y-half_d,z-.172),.020,.022,alloy,.003))
-for xx in (.405,1.345):
-    a=(xx,-4.24,-2.11);hinge=(xx,mid[1],mid[2]-.062);b=(xx,-1.59,-.393)
-    for flight,q,r in [(lower,a,hinge),(upper,hinge,b)]:
-        flight.append(kit.beam("Stair stringer",q,r,.065,.096,alloy,.012))
-    upper.append(kit.tube("Stair knuckle bush",(xx-.051,mid[1],mid[2]),(xx+.051,mid[1],mid[2]),.070,steel,sides=28))
-    lower.append(kit.tube("Stair knuckle spindle",(xx-.060,mid[1],mid[2]),(xx+.060,mid[1],mid[2]),.033,alloy,sides=24))
+    flight.append(kit.beam("Riser lower hem",(x-half_w+.014,y-half_d,z-.046-depth*.042),(x+half_w-.014,y-half_d,z-.046-depth*.042),.020,.022,alloy,.003))
+Stowage.hinges(kit,upper,lower)
 for xx in (.405,1.345):
     lower.append(kit.box("Stair ground shoe",(xx,-4.24,-2.167),(.145,.255,.066),rubber,.018))
     lower.append(kit.tube("Adjustable shoe stem",(xx,-4.24,-2.141),(xx,-4.24,-2.082),.033,alloy,sides=16))
 for yy in (-4.13,-3.38,-2.71,-2.37):
     flight=lower if yy<mid[1] else upper
     z=z_rail(yy)
-    flight.append(kit.tube("Boarding stanchion",(RAIL_X,yy,z-.88),(RAIL_X,yy,z-.018),.021,yellow,sides=20))
-    flight.append(kit.tube("Rail socket",(RAIL_X,yy,z-.88),(RAIL_X,yy,z-.805),.032,alloy,end_radius=.027,sides=24))
-    flight.append(kit.ring("Post seal",(RAIL_X,yy,z-.806),(0,0,1),.024,.003,steel,24))
-    flight.append(kit.beam("Handrail foot bracket",(RAIL_X,yy,z-.88),(.405,yy,z-.88),.045,.042,alloy,.006))
-for flight,y0,y1 in ((lower,-4.13,mid[1]-.005),(upper,mid[1]+.005,-2.35)):
+    Stowage.posts(kit,flight,RAIL_X,yy,z)
+rail_splice=-3.23
+for flight,y0,y1 in ((lower,-4.13,rail_splice-.005),(upper,rail_splice+.005,-2.35)):
     flight.append(sweep("Yellow handrail",[(RAIL_X,y0,z_rail(y0)),(RAIL_X,y1,z_rail(y1))],.026,yellow))
 # Turn the tube down outside the pressure door's swept volume.
 rail_end=z_rail(-2.35)
 upper.append(sweep("Handrail top return",[(RAIL_X,-2.35,rail_end),(RAIL_X,-2.326,rail_end+.012),
                                          (RAIL_X,-2.308,rail_end+.008),(RAIL_X,-2.300,rail_end-.012),
                                          (RAIL_X,-2.300,rail_end-.085)],.026,yellow))
-upper.append(kit.tube("Splice collar",(RAIL_X,mid[1]+.005,z_rail(mid[1]+.005)),(RAIL_X,mid[1]+.054,z_rail(mid[1]+.054)),.032,alloy,sides=20))
+upper.append(kit.tube("Splice collar",(RAIL_X,rail_splice+.005,z_rail(rail_splice+.005)),(RAIL_X,rail_splice+.054,z_rail(rail_splice+.054)),.032,alloy,sides=20))
 # The forward extension supports the operator throughout the hatch sweep.
 upper.append(box_span("Hinged threshold bridge",(.435,-1.329,-.340),(1.315,-1.189,-.300),tread,.006))
 upper.append(box_span("Boarding landing plate",(.39,-1.948,-.338),(2.04,-1.33,-.294),tread,.011))
 for xx in (.425,.91,1.42,1.98):
-    upper.append(kit.beam("Landing underside pressed rib",(xx,-1.91,-.338),(xx,-1.352,-.338),.027,.037,alloy,.005))
+    upper.append(kit.beam("Landing underside pressed rib",(xx,-1.91,-.338),(xx,-1.352,-.338),.027,.028,alloy,.005))
 for j in range(14):
     xx=.414+j*.115
     upper.append(kit.beam("Landing skid insert",(xx,-1.91,-.295),(xx+.069,-1.48,-.295),.019,.006,steel,.002))
@@ -648,12 +652,11 @@ for z0,z1 in [(-.154,.54),(.96,1.53)]:
     for x in (.47,1.238):
         for z in (z0+.074,z1-.074):
             hatch_parts.append(kit.tube("Hatch liner fastener",(x,-1.235,z),(x,-1.224,z),.012,alloy,sides=12))
-# Tailored seat bolster covers wrap the real forward seat and its head restraint.
-for side in (-1.,1.):
-    interior.append(kit.box("Seat side bolster",(3.847,side*.246,.936),(.149,.084,.46),"M_Seat_Fabric",.037))
-    interior.append(kit.tube("Seat shoulder web keeper",(3.783,side*.155,1.19),(3.834,side*.155,1.19),.032,steel,sides=24))
-for j in range(5):
-    interior.append(kit.box("Seat-back cushion rib",(3.888,0.,.746+j*.080),(.041,.368,.061),"M_Seat_Fabric",.019))
+import FlightSeat
+kit.source=build
+FlightSeat.build(kit,interior,steel)
+seat_parts.extend(o for o in interior if base(o)=="Seat pan")
+assert len([o for o in seat_parts if base(o)=="Seat pan"])==1
 # The bulkhead behind the boarding vestibule is visible through the open door.
 for y0,y1 in ((-.99,-.51),(-.48,.01),(.045,.53),(.565,1.04)):
     for z0,z1 in ((-.18,.34),(.375,.90),(.935,1.49)):
@@ -680,6 +683,7 @@ for y0,y1 in ((-.99,-.51),(-.48,.01),(.045,.53),(.565,1.04)):
 for yy in (.05,.56,1.00):
     interior.append(kit.box("Amber berth step lamp",(-.797,yy,1.52),(.075,.27,.046),lens,.008))
 moving_controls=LaunchModel.build(kit,shell,interior,hatch_parts)
+CabinFitout.register(kit,interior)
 # Move the pressure-door hinge to the aft jamb. Reflect mesh winding in its own local
 # frame so the exported normals and the two-sided operator controls remain consistent.
 reflection=Matrix.Translation((1.75,0.,0.))@Matrix.Diagonal((-1.,1.,1.,1.))
@@ -698,13 +702,13 @@ for name,(pivot,parts) in moving_controls.items():
     kit.export(name,parts,pivot=tuple(pivot))
 kit.export("CrewHatch", hatch_parts, pivot=tuple(HINGE))
 kit.export("CrewHandle", handle_parts, pivot=tuple(HANDLE))
-rail_parts=("Boarding stanchion","Yellow handrail","Handrail top return","Splice collar","Rail socket","Post seal")
+rail_parts=("Boarding stanchion","Yellow handrail","Handrail top return","Splice collar","Rail socket")
 for name,railname,pieces,hinge,y in (("CrewStairHead","CrewUpperRail",upper,top,-2.37),
                                     ("CrewStairFoot","CrewLowerRail",lower,mid,mid[1])):
     rail=[o for o in pieces if base(o) in rail_parts]
     kit.export(name,[o for o in pieces if o not in rail],pivot=hinge)
     kit.export(railname,rail,pivot=(RAIL_X,y,z_rail(y)-.88))
-(out / "Components.json").write_text(json.dumps(kit.exports, indent=2) + "\n")
+
 
 gear_folder=out.parent/"FlightMechanisms"
 rig_manifest=json.loads((gear_folder/"Components.json").read_text())
@@ -718,8 +722,11 @@ for name,pivot,ankle in LaunchModel.LandingGear.stations():
     for suffix,pieces in (("Leg",strut),("Shoe",shoe),("Pad",pad)):
         kit.export(name+suffix,pieces,pivot=tuple(ankle if suffix=="Pad" else pivot))
         rig_manifest[name+suffix]=kit.exports.pop(name+suffix)
+for name,pieces in Stowage.doors(kit).items():
+    kit.export(name,pieces)
+    rig_manifest[name]=kit.exports.pop(name)
 kit.root=out
-(gear_folder/"Components.json").write_text(json.dumps(rig_manifest,indent=2)+"\n")
+
 
 # ---------------------------------------------------------------------------
 # Clearance checks in the assembled pose (stairs deployed, hatch open, lever latched open)
@@ -939,7 +946,7 @@ for source,support in (("Pilot seat track","Track anchoring flange"),("Track anc
     if not joined or not all(joined):raise ValueError(f"Open structural joint: {source} to {support} {joined}")
     support_checks[source+" to "+support]=len(joined)
 report["checks"]["pilot_station_structural_contacts"]=support_checks
-(out / "Clearance.json").write_text(json.dumps(report, indent=2) + "\n")
+
 if sweep_hits:raise ValueError(f"Pressure hatch sweep intersects fixed geometry: {sweep_hits}")
 for leg in legs:
     if any(leg["clips"].values()):raise ValueError(f"Crew walking envelope intersects geometry: {leg}")
@@ -1048,5 +1055,16 @@ if "--no-previews" not in ARGS:
 for c in (build, kit.source, bpy.data.collections["Crew hatch build"], kit.output):
     c.hide_viewport = False
 bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(filepath=str(out / "CrewCabin.blend"), compress=True)
+if not check_only:
+    selection = next((a.split('=',1)[1].split(',') for a in ARGS if a.startswith('--export-only=')),None)
+    def write_changed(path, data):
+        old=json.loads(path.read_text()) if path.is_file() else {}
+        if selection is not None and path.name=="Components.json":
+            changed=[key for key in set(old)|set(data) if key not in selection and old.get(key)!=data.get(key)]
+            if changed:raise ValueError(f"Unselected parts changed in {path}: {changed}")
+        if old!=data:path.write_text(json.dumps(data,indent=2)+"\n")
+    write_changed(out / "Components.json",kit.exports)
+    write_changed(gear_folder / "Components.json",rig_manifest)
+    write_changed(out / "Clearance.json",report)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / "CrewCabin.blend"), compress=True)
 print("CREW CABIN REPORT", json.dumps(report["checks"], indent=1)[:6000])

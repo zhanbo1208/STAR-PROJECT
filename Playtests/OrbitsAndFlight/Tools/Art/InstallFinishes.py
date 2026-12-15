@@ -1,5 +1,8 @@
 """Install Field Service finishes with full UE editor Python after the base family imports."""
 from pathlib import Path
+import os,sys
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).parent))
 import unreal as u
 
 root=Path(__file__).resolve().parents[2]
@@ -18,9 +21,14 @@ def load(path):
     if not obj: raise FileNotFoundError(path)
     return obj
 
-def textures():
+def textures(only_skins=False):
     tasks=[]
-    for file in sorted(maps.glob('T_FS_*.png')):
+    sources={k.name:k for k in maps.glob('T_FS_*.png')}
+    registered=root/'ArtSource/Fieldwork/Maps'
+    if (registered/'LaunchMaps.json').is_file():
+        sources.update({f.name:f for f in registered.glob('T_FS_*.png')})
+    for file in sorted(sources.values()):
+        if only_skins and not file.stem.startswith(('T_FS_Hull','T_FS_Wing')):continue
         task=u.AssetImportTask()
         task.filename=str(file)
         task.destination_name=file.stem
@@ -29,7 +37,7 @@ def textures():
         task.automated=True
         task.replace_existing=True
         tasks.append(task)
-    assert len(tasks)==10
+    assert len(tasks)==(6 if only_skins else 10)
     A.import_asset_tasks(tasks)
     result={}
     for task in tasks:
@@ -75,18 +83,64 @@ def change(path,scalars=None,vectors=None,images=None):
     E.update_material_instance(m)
     assert L.save_loaded_asset(m,False)
 
+def wing(assets):
+    # The base layers are mirrored in the original registered UVs. Supply
+    # handedness from the four linear alpha codes authored on the panels.
+    import FieldworkMaterials as f
+    f.folder=dst
+    # The launch is loaded during module startup, so the original texture
+    # samples can be rooted. Retain them and extend the existing graph.
+    m=f.mat=load(dst+'/M_LaunchWingSkin')
+    colour=E.get_material_property_input_node(m,P.MP_BASE_COLOR)
+    source=(root/'Tools/SurfaceShaders/LaunchWear.ush').read_text(encoding='utf-8-sig')
+    if isinstance(colour,u.MaterialExpressionCustom):
+        entry=E.get_inputs_for_material_expression(m,colour)
+        assert len(entry)==1 and isinstance(entry[0],u.MaterialExpressionCustom)
+        assert 'Sheet' in entry[0].get_editor_property('code')
+        if entry[0].get_editor_property('code')!=source:
+            entry[0].set_editor_property('code',source)
+            f.finish()
+        u.log('Fieldwork retained registered launch wear')
+        return
+    pigment=colour
+    orm=E.get_material_property_input_node(m,P.MP_METALLIC)
+    normal=E.get_material_property_input_node(m,P.MP_NORMAL)
+    for node,label in [(colour,'WingColor'),(orm,'WingORM'),(normal,'WingNormal')]:
+        assert isinstance(node,u.MaterialExpressionTextureSample),node
+        node.set_editor_property('texture',assets[label])
+    uv=f.coordinates(-1654,-329)
+    vc=f.node(u.MaterialExpressionVertexColor,-1130,47)
+    wear=f.custom(source,
+                  {'Pigment':(pigment,'RGB'),'Orm':(orm,'RGB'),'Sheet':(vc,'A'),'UV':uv},4,-688,-567)
+    f.prop(f.custom("return W.rgb;",dict(W=wear),3,-255,-662),'BASE_COLOR')
+    f.prop(f.custom("return W.a;",dict(W=wear),1,-255,-374),'ROUGHNESS')
+    f.prop(orm,'AMBIENT_OCCLUSION','R')
+    f.prop(orm,'METALLIC','B')
+    f.prop(normal,'NORMAL','RGB')
+    f.finish()
+
 def launch():
-    assets=textures()
+    limited=os.environ.get('FIELDWORK_PRESSURE_SKINS')=='1'
+    if os.environ.get('FIELDWORK_GRAPH_ONLY')=='1':
+        wing({n:load(dst+'/T_FS_'+n) for n in ('WingColor','WingNormal','WingORM')})
+        u.log('Fieldwork installed graph on the six registered maps')
+        return
+    assets=textures(limited)
     skin('M_Registered_Survey_Skin','Hull',assets)
-    skin('M_LaunchWingSkin','Wing',assets)
+    if (root/'ArtSource/Fieldwork/Maps/LaunchMaps.json').is_file():
+        wing(assets)
+    else:
+        skin('M_LaunchWingSkin','Wing',assets)
+    if limited:
+        u.log('Fieldwork installed six registered skin maps and both pressure materials')
+        return
     for label,pigment,roughness,metal,grain in (
         ('Hull_Paint',(.682,.649,.552),.395,0,.145),('Hull_Trim',(.082,.093,.091),.388,.02,.28),
         ('Hull_Accent',(.416,.036,.016),.35,0,.155),('Gear_Enamel',(.51,.495,.447),.452,0,.25),
         ('Metal_Bare',(.495,.508,.524),.343,1,.24),('Metal_Polished',(.654,.68,.702),.217,1,.088),
         ('Safety_Yellow',(.78,.319,.033),.39,0,.21),('Shoe_Rubber',(.023,.026,.027),.798,0,.22),
         ('Walkway_Tread',(.283,.294,.275),.459,.84,.41),('Pod_Fairing',(.61,.566,.484),.389,0,.23),
-        ('Cabin_Enamel',(.58,.528,.456),.484,0,.216),('Instrument_Enamel',(.447,.47,.434),.465,0,.22),
-        ('Seat_Fabric',(.09,.115,.124),.842,0,.38),('Console_Matte',(.072,.078,.077),.693,0,.16)):
+        ('Instrument_Enamel',(.447,.47,.434),.465,0,.22),('Console_Matte',(.072,.078,.077),.693,0,.16)):
         change(dst+'/MI_M_'+label,dict(Roughness=roughness,Metalness=metal,GrainStrength=grain),dict(Pigment=pigment))
     for label,pigment,roughness,style in (
         ('Fabric_SuitOuter',(.600,.576,.498),.743,'Twill'),('Fabric_Convolute',(.137,.139,.128),.81,'Webbing'),
@@ -96,6 +150,8 @@ def launch():
         ('Fabric_GloveShell',(.408,.396,.341),.812,'Twill'),('Hose_BraidedSleeve',(.108,.115,.094),.688,'Webbing')):
         change(crew+'/MI_'+label,dict(Roughness=roughness),dict(Pigment=pigment),
                dict(Cloth=assets[style+'Grain'],Relief=assets[style+'Normal']))
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("InstallCabinDressing.py")))["install"]()
     u.log('Installed pressure skins, hardware and crew suit')
 
 if __name__=='__main__':launch()

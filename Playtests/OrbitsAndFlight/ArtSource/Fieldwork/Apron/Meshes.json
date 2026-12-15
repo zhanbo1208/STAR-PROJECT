@@ -1,0 +1,24 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "BearingCourse": "/Game/Survey/Fieldwork/M_BearingCourse",
+  "BrushedNickel": "/Game/Survey/SettlementArt/Finishes/MI_BrushedNickel",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "CraneOchre": "/Game/Survey/SettlementArt/Finishes/MI_CraneOchre",
+  "GalleryTeal": "/Game/Survey/SettlementArt/Finishes/MI_GalleryTeal",
+  "LowMarker": "/Game/Survey/Fieldwork/M_LowMarker",
+  "MillSteel": "/Game/Survey/SettlementArt/Finishes/MI_MillSteel",
+  "ServiceIvory": "/Game/Survey/SettlementArt/Finishes/MI_ServiceIvory",
+  "WindowGasket": "/Game/Survey/Transit/Finishes/MI_WindowGasket"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "ApronGrate.fbx": "none",
+  "ApronInterceptor.fbx": "none",
+  "FreightStand.fbx": "none",
+  "LandingApron.fbx": "none",
+  "SatelliteApron.fbx": "none",
+  "SurveyStand.fbx": "none"
+ },
+ "root": "."
+}

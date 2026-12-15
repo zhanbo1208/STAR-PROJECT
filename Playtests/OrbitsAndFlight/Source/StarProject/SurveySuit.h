@@ -9,6 +9,7 @@ struct FCrewPose
 {
     double Dt=0., Seat=0., Reach=0., LookYaw=0., LookPitch=0.;
     double JumpGather=-1., LaunchSpeed=0.;
+    bool RestOnSeatArms=false;
     TOptional<FVector> DesiredVelocity;
     TOptional<FTransform> CabinDatum;
     bool Grounded=true, OnStairs=false, FirstPerson=false, MovingFrame=false, MetalDeck=false, SuitControl=false;
@@ -48,6 +49,11 @@ public:
     double WalkingEyeOffset() const {return WalkingEyeZ;}
     FVector WalkingEyeForward() const {return WalkingEyeShift;}
 private:
+    virtual void BeginPlay() override;
+    virtual void OnVisibilityChanged() override;
+    virtual void OnHiddenInGameChanged() override;
+    UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Projection;
+    void ProjectFullPose();
     friend class FCrewContacts;
     friend class FSurveyFilm;
 #if !UE_BUILD_SHIPPING

@@ -2,12 +2,14 @@
 #include "SurveyScene.h"
 #include "BerthGangway.h"
 #include "SurveyArt.h"
+#include "FieldworkDepth.h"
 #include "CivilArchitecture.h"
 #include "FieldPersonnel.h"
 #include "CollisionQueryParams.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
@@ -114,16 +116,33 @@ ASurveyOrbitalStation::ASurveyOrbitalStation()
     }
     for(int32 I=0;I<UE_ARRAY_COUNT(CeilingFixtures);++I)
     {
-        const FName Name(*FString::Printf(TEXT("GalleryDiffuser%d"),I));
-        auto* Light=CreateDefaultSubobject<URectLightComponent>(Name);
-        Light->SetupAttachment(RootComponent);Light->SetMobility(EComponentMobility::Movable);
-        Light->SetRelativeLocationAndRotation(CeilingFixtures[I]*100.,FRotator(-90.,I>=4?90.:0.,0.));
-        Light->SetIntensityUnits(ELightUnits::Lumens);
         constexpr float Flux[]={90.f,73.f,82.f,95.f,76.f,86.f,59.f};
         static_assert(UE_ARRAY_COUNT(Flux)==UE_ARRAY_COUNT(CeilingFixtures));
-        Light->SetIntensity(Flux[I]);
+        ULocalLightComponent* Light=nullptr;
+        float Lumens=Flux[I];
+        if(I==0)
+        {
+            auto* Diffuser=CreateDefaultSubobject<URectLightComponent>(TEXT("GalleryDiffuser0"));
+            Diffuser->SetSourceWidth(143.f);Diffuser->SetSourceHeight(52.f);
+            Light=Diffuser;
+        }
+        else
+        {
+            // Recessed optics keep the full deck throw but only require one
+            // shadow projection each. Match the diffuser's on-axis illuminance.
+            const FName Name(*FString::Printf(TEXT("GalleryDownlight%d"),I));
+            auto* Beam=CreateDefaultSubobject<USpotLightComponent>(Name);
+            constexpr float Cone=72.f;
+            Beam->SetOuterConeAngle(Cone);Beam->SetInnerConeAngle(51.f);
+            Beam->SetSourceRadius(23.f);
+            Lumens*=2.f*(1.f-FMath::Cos(FMath::DegreesToRadians(Cone)));
+            Light=Beam;
+        }
+        Light->SetupAttachment(RootComponent);Light->SetMobility(EComponentMobility::Movable);
+        Light->SetRelativeLocationAndRotation(CeilingFixtures[I]*100.,FRotator(I==3?-72.:-90.,I>=4?90.:0.,0.));
+        Light->SetIntensityUnits(ELightUnits::Lumens);
+        Light->SetIntensity(Lumens);
         Light->SetLightColor(I<2?FLinearColor(1.f,.86f,.68f):FLinearColor(1.f,.955f,.872f));
-        Light->SetSourceWidth(143.f);Light->SetSourceHeight(52.f);
         Light->SetSpecularScale(.72f);
         Light->SetAttenuationRadius(515.f);Light->SetCastShadows(true);
         Light->SetMaxDrawDistance(6500.f);
@@ -244,8 +263,9 @@ void ASurveyOrbitalStation::BeginPlay()
     if(auto* Rack=CivilArchitecture::Place(*this,TEXT("ArchiveReturnRack"),FVector(20.60,11.81,-.655)))
         Rack->SetRelativeScale3D(FVector(1.,1.,.79));
     CivilArchitecture::TaskLight(*this,FVector(20.6,11.83,.77),FVector(0.,-.33,-1.),39.f,3.5f,58.f);
+    UStaticMeshComponent* Bays[4]={};
     for(int I=0;I<4;++I)
-        SurveyArt::PlaceSiteDetail(*this,TEXT("ArchiveBay"),FVector(995.+I*290.,0.,0.),0.f,false);
+        Bays[I]=SurveyArt::PlaceSiteDetail(*this,TEXT("ArchiveBay"),FVector(995.+I*290.,0.,0.),0.f,false);
     SurveyArt::PlaceSiteDetail(*this,TEXT("SpecimenCabinet"),FVector(2250.,760.,-184.),-90.f,false);
     SurveyArt::PlaceSiteDetail(*this,TEXT("BerthServices"),FVector(560.,0.,0.),0.f,false);
     auto* Berth=SurveyArt::Attach(*this,TEXT("StationArt"),TEXT("StationBerth"));
@@ -256,6 +276,28 @@ void ASurveyOrbitalStation::BeginPlay()
         if(Index!=INDEX_NONE && OSR)Berth->SetMaterial(Index,OSR);
     }
     auto* Interior=SurveyArt::Attach(*this,TEXT("StationArt"),TEXT("StationLockGallery"));
+    // The berth envelope and pressure gallery cover many virtual shadow
+    // pages from inside the lock. Their windows and moving hatches remain
+    // independent. Only the opaque fixed sections share a depth material.
+    auto Project=[this](UStaticMeshComponent* Skin,const TCHAR* Asset)
+    {
+        if(!Skin)return;
+        const FString Path=FString::Printf(TEXT("/Game/Survey/Fieldwork/%s.%s"),Asset,Asset);
+        auto* Shape=LoadObject<UStaticMesh>(nullptr,*Path);
+        if(!Shape)return;
+        auto* Depth=NewObject<UStaticMeshComponent>(this,
+            MakeUniqueObjectName(this,UStaticMeshComponent::StaticClass(),FName(Asset)));
+        Depth->SetupAttachment(Skin);
+        Depth->SetMobility(Skin->Mobility);
+        Depth->SetStaticMesh(Shape);
+        FieldworkDepth::Configure(*Depth);
+        AddInstanceComponent(Depth);
+        Depth->RegisterComponent();
+        Skin->SetCastShadow(false);
+    };
+    Project(Berth,TEXT("BerthOccluder"));
+    Project(Interior,TEXT("LockOccluder"));
+    for(auto* Bay:Bays)Project(Bay,TEXT("ArchiveBayOccluder"));
     SurveyArt::Attach(*this,TEXT("StationArt"),TEXT("GalleryRibs"));
     auto* Counter=SurveyArt::Attach(*this,TEXT("StationArt"),TEXT("ArchiveCounter"));
     FieldPersonnel::PlaceArchivist(*this);

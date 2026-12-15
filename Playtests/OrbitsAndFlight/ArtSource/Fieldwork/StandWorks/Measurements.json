@@ -1,0 +1,452 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "files": {
+  "CoreReceiver.fbx": {
+   "collision": [],
+   "max_m": [
+    4.174999713897705,
+    1.6705002784729004,
+    3.6030967235565186
+   ],
+   "min_m": [
+    -2.758000135421753,
+    -1.405999779701233,
+    0.0
+   ],
+   "sha256": "3809e5b307e06fa9a9d0a4956cff0971c704c2acaf421d3a370dc6b439163175",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "GalleryTeal",
+      "ServiceIvory",
+      "BrushedNickel",
+      "WindowGasket",
+      "LowMarker",
+      "CraneOchre",
+      "OxidePrimer",
+      "CastAggregate",
+      "ServiceDiffuser"
+     ],
+     "max_m": [
+      4.174999713897705,
+      1.6705002784729004,
+      3.6030967235565186
+     ],
+     "median_uv_tiles_per_metre": 2.01479,
+     "min_m": [
+      -2.758000135421753,
+      -1.405999779701233,
+      0.0
+     ],
+     "name": "CoreReceiver",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.09066,
+     "triangles": 23944,
+     "triangles_by_material": {
+      "BrushedNickel": 3072,
+      "CastAggregate": 376,
+      "CraneOchre": 1584,
+      "GalleryTeal": 6936,
+      "LowMarker": 188,
+      "MillSteel": 4728,
+      "OxidePrimer": 188,
+      "ServiceDiffuser": 376,
+      "ServiceIvory": 2244,
+      "WindowGasket": 4252
+     },
+     "triangles_with_uv_area": 23944,
+     "unbevelled_88_to_92_degree_edges": 3256,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.04763,
+      "CastAggregate": 2.00692,
+      "CraneOchre": 2.0069,
+      "GalleryTeal": 2.01481,
+      "LowMarker": 2.00695,
+      "MillSteel": 2.00693,
+      "OxidePrimer": 2.00692,
+      "ServiceDiffuser": 2.00692,
+      "ServiceIvory": 2.00692,
+      "WindowGasket": 2.00692
+     },
+     "vertices": 12350,
+     "welded_manifold_edges": 35916
+    }
+   ]
+  },
+  "HangarGuide.fbx": {
+   "collision": [],
+   "max_m": [
+    63.94499588012695,
+    35.86100387573242,
+    25.678569793701172
+   ],
+   "min_m": [
+    -63.945003509521484,
+    31.688997268676758,
+    -4.254499912261963
+   ],
+   "sha256": "6cba0875d9dd0477c1b12548118ff620cbd52c37352303702be6ba0bd493ddbc",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "MillSteel",
+      "WindowGasket",
+      "CraneOchre",
+      "BrushedNickel",
+      "GalleryTeal",
+      "ServiceDiffuser",
+      "ServiceIvory"
+     ],
+     "max_m": [
+      63.94499588012695,
+      35.86100387573242,
+      25.678569793701172
+     ],
+     "median_uv_tiles_per_metre": 2.00689,
+     "min_m": [
+      -63.945003509521484,
+      31.688997268676758,
+      -4.254499912261963
+     ],
+     "name": "HangarGuide",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03006,
+     "triangles": 34248,
+     "triangles_by_material": {
+      "BrushedNickel": 4236,
+      "CastAggregate": 188,
+      "CraneOchre": 7520,
+      "GalleryTeal": 5640,
+      "MillSteel": 9624,
+      "ServiceDiffuser": 1880,
+      "ServiceIvory": 376,
+      "WindowGasket": 4784
+     },
+     "triangles_with_uv_area": 34248,
+     "unbevelled_88_to_92_degree_edges": 1544,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.01449,
+      "CastAggregate": 2.0073,
+      "CraneOchre": 2.00708,
+      "GalleryTeal": 2.00685,
+      "MillSteel": 2.00252,
+      "ServiceDiffuser": 2.00692,
+      "ServiceIvory": 2.00698,
+      "WindowGasket": 2.00685
+     },
+     "vertices": 17628,
+     "welded_manifold_edges": 51372
+    }
+   ]
+  },
+  "HangarLoadStep.fbx": {
+   "collision": [],
+   "max_m": [
+    2.859999895095825,
+    23.058500289916992,
+    2.895385980606079
+   ],
+   "min_m": [
+    -2.859999895095825,
+    -0.8680002689361572,
+    -1.8675000667572021
+   ],
+   "sha256": "8c581c5117af36229e7fa737cf37e4cf1639628f5118f8cb87895b15d79758e6",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "GalleryTeal",
+      "ServiceIvory",
+      "BrushedNickel",
+      "CraneOchre",
+      "ServiceDiffuser",
+      "WindowGasket"
+     ],
+     "max_m": [
+      2.859999895095825,
+      23.058500289916992,
+      2.895385980606079
+     ],
+     "median_uv_tiles_per_metre": 2.00692,
+     "min_m": [
+      -2.859999895095825,
+      -0.8680002689361572,
+      -1.8675000667572021
+     ],
+     "name": "HangarLoadStep",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07014,
+     "triangles": 7328,
+     "triangles_by_material": {
+      "BrushedNickel": 772,
+      "CraneOchre": 2188,
+      "GalleryTeal": 892,
+      "MillSteel": 2044,
+      "ServiceDiffuser": 376,
+      "ServiceIvory": 376,
+      "WindowGasket": 680
+     },
+     "triangles_with_uv_area": 7328,
+     "unbevelled_88_to_92_degree_edges": 771,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.00064,
+      "CraneOchre": 1.97442,
+      "GalleryTeal": 2.00693,
+      "MillSteel": 2.00693,
+      "ServiceDiffuser": 2.00676,
+      "ServiceIvory": 2.00693,
+      "WindowGasket": 2.00691
+     },
+     "vertices": 3788,
+     "welded_manifold_edges": 10992
+    }
+   ]
+  },
+  "ShoreService.fbx": {
+   "collision": [],
+   "max_m": [
+    1.6059999465942383,
+    0.8568673133850098,
+    2.325500011444092
+   ],
+   "min_m": [
+    -1.6059999465942383,
+    -0.6900001168251038,
+    0.0
+   ],
+   "sha256": "43d4ae3d6ef57909a5911a30e65f6bc2e0a7eb6fb9d76fc1f497e698f6be31e0",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel",
+      "CastAggregate",
+      "GalleryTeal",
+      "ServiceIvory",
+      "BrushedNickel",
+      "CraneOchre",
+      "WindowGasket",
+      "LowMarker"
+     ],
+     "max_m": [
+      1.6059999465942383,
+      0.8568673133850098,
+      2.325500011444092
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -1.6059999465942383,
+      -0.6900001168251038,
+      0.0
+     ],
+     "name": "ShoreService",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07763,
+     "triangles": 8888,
+     "triangles_by_material": {
+      "BrushedNickel": 3300,
+      "CastAggregate": 376,
+      "CraneOchre": 564,
+      "GalleryTeal": 1620,
+      "LowMarker": 188,
+      "MillSteel": 1860,
+      "ServiceIvory": 188,
+      "WindowGasket": 792
+     },
+     "triangles_with_uv_area": 8888,
+     "unbevelled_88_to_92_degree_edges": 1035,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.00693,
+      "CastAggregate": 2.00692,
+      "CraneOchre": 2.00693,
+      "GalleryTeal": 2.0148,
+      "LowMarker": 2.00693,
+      "MillSteel": 2.0148,
+      "ServiceIvory": 2.00692,
+      "WindowGasket": 2.00247
+     },
+     "vertices": 4568,
+     "welded_manifold_edges": 13332
+    }
+   ]
+  },
+  "TerminalVestibule.fbx": {
+   "collision": [],
+   "max_m": [
+    -0.03299972414970398,
+    3.920999765396118,
+    4.161433696746826
+   ],
+   "min_m": [
+    -3.2340002059936523,
+    -3.9210002422332764,
+    0.0
+   ],
+   "sha256": "c82ce26735bd254773284f86afa4f3a5ebbce9c7b8e3d6144503030ad840cbae",
+   "surfaces": [
+    {
+     "material_slots": [
+      "CastAggregate",
+      "GalleryTeal",
+      "BrushedNickel",
+      "MillSteel",
+      "ServiceIvory",
+      "WindowGasket",
+      "ServiceWindow",
+      "CraneOchre",
+      "LowMarker",
+      "ServiceDiffuser"
+     ],
+     "max_m": [
+      -0.03299972414970398,
+      3.920999765396118,
+      4.161433696746826
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -3.2340002059936523,
+      -3.9210002422332764,
+      0.0
+     ],
+     "name": "TerminalVestibule",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.04963,
+     "triangles": 18804,
+     "triangles_by_material": {
+      "BrushedNickel": 3372,
+      "CastAggregate": 752,
+      "CraneOchre": 992,
+      "GalleryTeal": 7144,
+      "LowMarker": 188,
+      "MillSteel": 1420,
+      "ServiceDiffuser": 376,
+      "ServiceIvory": 1928,
+      "ServiceWindow": 752,
+      "WindowGasket": 1880
+     },
+     "triangles_with_uv_area": 18804,
+     "unbevelled_88_to_92_degree_edges": 1400,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 2.04763,
+      "CastAggregate": 2.00693,
+      "CraneOchre": 2.01087,
+      "GalleryTeal": 2.00692,
+      "LowMarker": 2.00692,
+      "MillSteel": 2.00692,
+      "ServiceDiffuser": 2.0069,
+      "ServiceIvory": 2.00692,
+      "ServiceWindow": 2.00693,
+      "WindowGasket": 2.00692
+     },
+     "vertices": 9784,
+     "welded_manifold_edges": 28206
+    }
+   ]
+  },
+  "TowerLouvres.fbx": {
+   "collision": [],
+   "max_m": [
+    17.101102828979492,
+    17.101102828979492,
+    76.20726776123047
+   ],
+   "min_m": [
+    -17.101102828979492,
+    -17.101102828979492,
+    66.27981567382812
+   ],
+   "sha256": "d1648f2bc8d7b7b3ff0fd6cdc81709e14659cc9a3a2855574327332c6043b0cd",
+   "surfaces": [
+    {
+     "material_slots": [
+      "ServiceIvory",
+      "GalleryTeal",
+      "BrushedNickel",
+      "MillSteel",
+      "LowMarker",
+      "ServiceDiffuser"
+     ],
+     "max_m": [
+      17.101102828979492,
+      17.101102828979492,
+      76.20726776123047
+     ],
+     "median_uv_tiles_per_metre": 1.92592,
+     "min_m": [
+      -17.101102828979492,
+      -17.101102828979492,
+      66.27981567382812
+     ],
+     "name": "TowerLouvres",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00922,
+     "triangles": 34720,
+     "triangles_by_material": {
+      "BrushedNickel": 19728,
+      "GalleryTeal": 3760,
+      "LowMarker": 352,
+      "MillSteel": 4112,
+      "ServiceDiffuser": 3008,
+      "ServiceIvory": 3760
+     },
+     "triangles_with_uv_area": 34720,
+     "unbevelled_88_to_92_degree_edges": 480,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "BrushedNickel": 1.89912,
+      "GalleryTeal": 1.93311,
+      "LowMarker": 2.08333,
+      "MillSteel": 1.95646,
+      "ServiceDiffuser": 1.93364,
+      "ServiceIvory": 1.93206
+     },
+     "vertices": 17760,
+     "welded_manifold_edges": 52080
+    }
+   ]
+  }
+ }
+}

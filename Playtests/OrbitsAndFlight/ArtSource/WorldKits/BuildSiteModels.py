@@ -10,8 +10,25 @@ import bpy
 from mathutils import Vector
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parents[2]/"Production/Modeling/Shared"))
+sys.dont_write_bytecode=True
 from BlenderKit import Family
-K=Family(ROOT)
+refit='--upper-frame-only' in sys.argv
+if refit:
+    bpy.ops.wm.open_mainfile(filepath=str(ROOT/'SurveySites.blend'))
+    bpy.context.preferences.filepaths.save_version=0
+    K=Family.__new__(Family)
+    K.scene,K.root,K.parts,K.exports,K.export_objects=(
+        bpy.context.scene,ROOT,{},json.loads((ROOT/'Components.json').read_text()),{})
+    K.output=bpy.data.collections['Applied delivery meshes']
+    K.source=bpy.data.collections['ExpressUnderframe editable components']
+    original=K.output.objects['ExpressUnderframe']
+    original.data.calc_loop_triangles()
+    assert len(original.data.loop_triangles)==K.exports['ExpressUnderframe']['triangles']
+    for item in [*K.source.objects,original]:
+        assert len(item.users_collection)==1
+        bpy.data.objects.remove(item,do_unlink=True)
+else:
+    K=Family(ROOT)
 M={
     "CastStone":((.53,.482,.405),.74,0.),"Patina":((.31,.113,.049),.57,.52),
     "Brass":((.486,.322,.139),.40,.74),"Stainless":((.43,.464,.458),.35,.78),
@@ -22,8 +39,9 @@ M={
     "CloudyIce":((.485,.669,.695),.39,.03),"OldFlow":((.088,.084,.077),.81,.09),
     "NewFlow":((.141,.132,.12),.64,.13),"Vesicles":((.160,.091,.054),.82,.04),
 }
+if refit:K.finishes={name:dict(color=rgb,worn=rgb) for name,(rgb,_,_) in M.items()}
 for name,(rgb,rough,metal) in M.items():
-    K.material(name,rgb,rough,metal,tile=None,emission=.65 if name=="WarmLamp" else 0)
+    if not refit:K.material(name,rgb,rough,metal,tile=None,emission=.65 if name=="WarmLamp" else 0)
 def ue(p):return (p[0],-p[1],p[2])
 def box(name,p,size,mat,r=.02):
     return K.box(name,ue(p),size,mat,r)
@@ -116,22 +134,30 @@ def facade():
     for y in (-2.71,2.71):bolts((-.24,y,1.1),(-.24,y,10.9),8,(-1,0,0),.027)
 
 def express():
-    for y in (-1.563,1.563):
-        for x in (-7.11,-5.29,5.29,7.11):
-            tube("Hub boss",(x,y*.947,.43),(x,y,.43),.133,"Graphite",n=28)
-            tube("Hub cap",(x,y,.43),(x,y*1.018,.43),.082,"Stainless",n=12)
-            ring("Hub seal",(x,y,.43),(0,1,0),.111,.009,"Patina",24)
-    for s in (-1,1):
-        for end in (-1,1):
-            x=5.56*end;y=1.31*s
-            beam("Outer axle box cheek",(x-.96,y,.51),(x+.96,y,.51),.16,.22,"Graphite",.037)
-            for dx in (-.53,.53):
-                xx=x+dx
-                for i in range(7):
-                    z=.49+i*.055;ring("Secondary suspension coil",(xx,y,z),(0,0,1),.128,.022,"Graphite",24)
-                tube("Damper dust cover",(xx+.176,y,.28),(xx+.206,y,.91),.056,"Stainless",n=18)
-                box("Spring top pan",(xx,y,.90),(.36,.29,.081),"Patina",.024)
-        horizontal_pipe((-5.60,s*1.51,.99),(5.60,s*1.51,.99),.038,"Patina")
+    # Keep the entrance, pressure lines and spring hangers in the body frame.
+    # The pivot and wheel faces are separate, track-aligned meshes.
+    for s in (-1.,1.):
+        y=s*1.481
+        horizontal_pipe((-4.521,y,.894),(4.521,y,.894),.038,"Patina")
+        for end in (-1.,1.):
+            x=6.2*end
+            box('Sill bearer',(x,s*.734,1.125),(2.086,.115,.095),'Graphite',.019)
+            box('Swivel cheek',(x,s*.275,.986),(.723,.108,.278),'Stainless',.028)
+            tube('Pivot bush',(x,s*.314,.954),(x,s*.459,.954),.117,'Graphite',n=24)
+            tube('Bush retaining ring',(x,s*.448,.954),(x,s*.48,.954),.079,'Stainless',n=16)
+            for dx in (-.78,.78):
+                box('Isolation biscuit',(x+dx,s*.734,1.181),(.24,.227,.048),'Patina',.011)
+                tube('Retaining nut',(x+dx,s*.734,1.07),(x+dx,s*.734,1.093),.039,'Stainless',n=6)
+            a=end*4.079
+            box('Reservoir cradle',(a,s*.864,.537),(.188,1.238,.057),'Stainless',.012)
+            tube('Level valve accumulator',(a-.278,s*.871,.488),(a+.278,s*.871,.488),.137,'Graphite',n=28)
+            for dx in (-.19,.19):
+                tube('Retaining strap',(a+dx-.012,s*.871,.488),(a+dx+.012,s*.871,.488),.15,'Stainless',n=28)
+            tube('Equalizing pipe',(a,s*1.,.49),(a,s*1.514,.49),.032,'Patina',n=16)
+            tube('Sump cover',(a,s*1.483,.49),(a,s*1.535,.49),.055,'Stainless',n=6)
+        x=6.2*s
+        tube('Roll centre bearing',(x,0,.838),(x,0,1.167),.258,'Graphite',n=32)
+        tube('Slew ring',(x,0,.856),(x,0,.921),.288,'Stainless',n=32)
     for x in (-.99,.99):
         box("Entrance jamb wear edge",(x,1.63,2.32),(.065,.068,1.98),"Stainless",.015)
         bolts((x,1.673,1.49),(x,1.673,3.15),8,(0,1,0),.014)
@@ -347,11 +373,15 @@ def orbital_hub():
         for x in (0.,1.85,3.45):
             box("Blanket restraint flange",(x,y,-.82),(.184,.51,.32),"Offwhite",.034)
             bolts((x-.055,y-.12,-.65),(x+.055,y+.12,-.65),3,(0,0,1),.027)
+if refit:
+    express()
+    K.export('ExpressUnderframe',list(K.source.objects))
+    print('Body mounted frame',K.exports['ExpressUnderframe'])
 for name,make in [("ConcourseBay",concourse),("TerminalFacade",facade),("ExpressUnderframe",express),("SpecimenCabinet",drawers),
         ("OreTransfer",ore_bridge),("ThermalMain",cryopipes),("StackService",stack),
         ("GlacierScarp",icewall),("YoungFlowLip",lava),("ArchiveBay",archive),("BerthServices",orbital_hub)]:
-    out(name,make)
-runpy.run_path(str(ROOT.parent/"GeologyForms/BuildLandforms.py"))["quarry"](K)
+    if not refit:out(name,make)
+if not refit:runpy.run_path(str(ROOT.parent/"GeologyForms/BuildLandforms.py"))["quarry"](K)
 (ROOT/"Components.json").write_text(json.dumps(K.exports,indent=2)+"\n")
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"SurveySites.blend"),compress=True)

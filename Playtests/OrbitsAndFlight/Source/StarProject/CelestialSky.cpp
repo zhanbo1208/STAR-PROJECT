@@ -123,6 +123,14 @@ void ASurveyStar::IlluminateAt(const FVector& Eye,double)
         if(Lux>Brightest) {Brightest=Lux;ReflectionRay=Inverse.RotateVector(Ray/Range);BrightWorld=I;
             ApparentSize=FMath::RadiansToDegrees(2.*FMath::Asin(FMath::Min(1.,1./Radii)));}
     }
+    // Distant planets can contribute a fraction of a millilux at a sunlit
+    // landing site. A second directional clipmap costs as many pages as the
+    // sun, even when its contribution rounds to zero in the final frame.
+    // Keep the energy in the fill, including the dark side of the planet.
+    // Preserve directional occlusion from a bright nearby planet in orbit.
+    const double KeyLux=FMath::Max(0.,DirectLux);
+    const bool CastBounce=Brightest>FMath::Max(.05,KeyLux*(Planetshine->CastShadows?.00006:.00010));
+    if(bool(Planetshine->CastShadows)!=CastBounce)Planetshine->SetCastShadows(CastBounce);
     Planetshine->SetVisibility(Brightest>.0001);
     if(Brightest>.0001)
     {

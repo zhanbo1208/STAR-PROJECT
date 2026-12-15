@@ -29,7 +29,7 @@
       "M_Metal_Polished",
       "M_Engine_Heat"
     ],
-    "triangles": 4212,
+    "triangles": 4220,
     "pivot_m": [
       -4.610000133514404,
       1.0800000429153442,
@@ -59,7 +59,7 @@
       "M_Gear_Enamel",
       "M_Cockpit_FrameMatte"
     ],
-    "triangles": 6032,
+    "triangles": 10628,
     "pivot_m": [
       -6.130000114440918,
       1.6299999952316284,
@@ -75,7 +75,7 @@
       "M_Metal_Polished",
       "M_Engine_Heat"
     ],
-    "triangles": 4212,
+    "triangles": 4220,
     "pivot_m": [
       -4.610000133514404,
       -1.0800000429153442,
@@ -105,7 +105,7 @@
       "M_Gear_Enamel",
       "M_Cockpit_FrameMatte"
     ],
-    "triangles": 6032,
+    "triangles": 10628,
     "pivot_m": [
       -6.130000114440918,
       -1.6299999952316284,
@@ -121,7 +121,7 @@
       "M_Metal_Polished",
       "M_Engine_Heat"
     ],
-    "triangles": 4212,
+    "triangles": 4220,
     "pivot_m": [
       1.0299999713897705,
       0.8799999952316284,
@@ -151,7 +151,7 @@
       "M_Gear_Enamel",
       "M_Cockpit_FrameMatte"
     ],
-    "triangles": 6032,
+    "triangles": 10628,
     "pivot_m": [
       2.5299999713897705,
       1.5099999904632568,
@@ -167,7 +167,7 @@
       "M_Metal_Polished",
       "M_Engine_Heat"
     ],
-    "triangles": 4212,
+    "triangles": 4220,
     "pivot_m": [
       1.0299999713897705,
       -0.8799999952316284,
@@ -197,7 +197,7 @@
       "M_Gear_Enamel",
       "M_Cockpit_FrameMatte"
     ],
-    "triangles": 6032,
+    "triangles": 10628,
     "pivot_m": [
       2.5299999713897705,
       -1.5099999904632568,
@@ -241,11 +241,11 @@
       "M_Cockpit_FrameMatte",
       "M_Metal_Bare"
     ],
-    "triangles": 1528,
+    "triangles": 864,
     "pivot_m": [
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0
     ],
     "collision": []
   },
@@ -254,11 +254,11 @@
       "M_Hull_Paint",
       "M_Cockpit_FrameMatte"
     ],
-    "triangles": 1084,
+    "triangles": 1216,
     "pivot_m": [
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0
     ],
     "collision": []
   }

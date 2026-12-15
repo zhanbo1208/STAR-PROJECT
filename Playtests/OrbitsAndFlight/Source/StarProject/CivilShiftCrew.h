@@ -4,14 +4,14 @@
 #include "SurveySystemCoordinates.h"
 #include "CivilShiftCrew.generated.h"
 
-enum class ECivilWork : uint8 { Barrow, Repair, Lamps, Transit, Counter, Post };
+enum class ECivilWork : uint8 { Barrow, Repair, Lamps, Transit, Counter, Post, Passenger };
 
 UCLASS()
 class UCivilShiftCrew : public USceneComponent
 {
     GENERATED_BODY()
 public:
-    static void Install(AActor& Site,ESurveyBody Body,FVector LocalFloorM,double Yaw,ECivilWork Work,double Offset=0.);
+    static void Install(AActor& Site,ESurveyBody Body,FVector LocalFloorM,double Yaw,ECivilWork Work,double Offset=0.,USceneComponent* Frame=nullptr);
     virtual void TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Tick) override;
 private:
     UPROPERTY() TObjectPtr<class USurveySuit> Worker;

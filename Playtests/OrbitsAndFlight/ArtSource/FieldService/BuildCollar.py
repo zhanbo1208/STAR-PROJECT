@@ -57,11 +57,16 @@ def loft(name,profiles,kind):
             faces.append((a+j,a+k,b+k,b+j))
     surface(name,verts,faces,kind)
 
+def tuck(z):
+    # The bottom return folds under the pressure deck above the travel
+    # envelope of the boarding drawer. The jamb radii stay full depth.
+    return max(z,-.353+.14*(z+.353))
+
 def collar(name,kind,stations):
     rows=[]
     for offset,depth in stations:
         radius=.082+offset
-        rows.append([(cx+cos(theta)*radius,-depth,cz+sin(theta)*radius)
+        rows.append([(cx+cos(theta)*radius,-depth,tuck(cz+sin(theta)*radius))
             for corner,(cx,cz) in enumerate(((1.341,1.646),(.411,1.646),(.411,-.353),(1.341,-.353)))
             for theta in ((corner+j/10.)*pi/2 for j in range(11))])
     loft(name,rows,kind)
@@ -77,14 +82,16 @@ collar('Bright rolled return','M_Metal_Polished',[(.027,1.203),(.027,1.209),(.02
 collar('Inner compression groove','M_Shoe_Rubber',[(-.009,1.218),(-.009,1.227),(-.012,1.229),(-.014,1.226),(-.014,1.218)])
 
 def retainer(x,z):
+    h=tuck(z)
+    scale=.65 if z<-.353 else 1.
     def spin(name,material,profile,n):
-        loft(name,[[(x+r*cos(j*2*pi/n),-d,z+r*sin(j*2*pi/n)) for j in range(n)] for r,d in profile],material)
+        loft(name,[[(x+r*scale*cos(j*2*pi/n),-d,h+r*scale*sin(j*2*pi/n)) for j in range(n)] for r,d in profile],material)
     spin('Recess gasket','M_Shoe_Rubber',[(.014,1.206),(.014,1.208),(.012,1.209),(.001,1.209),(.001,1.206)],16)
     spin('Captive head','M_Metal_Bare',[(.0115,1.208),(.0115,1.210),(.010,1.212),(.005,1.212),(.004,1.211),(.004,1.208)],18)
     spin('Hex recess','M_Shoe_Rubber',[(.005,1.208),(.005,1.210),(.0008,1.210),(.0008,1.208)],6)
 for x in (.278,1.474):
     for i in range(10): retainer(x,-.314+i*.213)
-for z in (-.486,1.779):
+for z in (-.438,1.779):
     for i in range(5): retainer(.439+.218*i,z)
 for x in (.411,1.341):
     for z in (-.353,1.646):retainer(x+(.094 if x>1 else -.094),z+(.094 if z>0 else -.094))
@@ -105,7 +112,7 @@ for z in (.219,1.282):
 
 # Save each forming operation as a separate named object. Import as a single static mesh.
 for i in range(5):
-    plate('Sill wear strip',.511+i*.182,-.477,.145,.026,1.205,1.214,'M_Metal_Polished')
+    plate('Sill wear strip',.511+i*.182,-.365,.145,.016,1.205,1.214,'M_Metal_Polished')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'PressureCollar.blend'),compress=True)
 bpy.ops.export_scene.fbx(filepath=str(out/'PressureCollar.fbx'),use_selection=True,axis_forward='-Y',
     axis_up='Z',apply_unit_scale=True,mesh_smooth_type='FACE',use_triangles=True,add_leaf_bones=False,bake_anim=False)

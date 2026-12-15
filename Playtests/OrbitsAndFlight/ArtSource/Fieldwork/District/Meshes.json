@@ -1,0 +1,24 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "BottleGlass": "/Game/Survey/Port/M_Glass",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "CeramicLagging": "/Game/Survey/SettlementArt/Finishes/MI_CeramicLagging",
+  "CraneOchre": "/Game/Survey/SettlementArt/Finishes/MI_CraneOchre",
+  "GalleryTeal": "/Game/Survey/SettlementArt/Finishes/MI_GalleryTeal",
+  "MillSteel": "/Game/Survey/SettlementArt/Finishes/MI_MillSteel",
+  "OxidePrimer": "/Game/Survey/SettlementArt/Finishes/MI_OxidePrimer",
+  "ServiceIvory": "/Game/Survey/SettlementArt/Finishes/MI_ServiceIvory"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "CoreSortingHall.fbx": "none",
+  "CourtStep.fbx": "none",
+  "DistrictHeader.fbx": "none",
+  "FreightSlip.fbx": "none",
+  "SunCourt.fbx": "none",
+  "TransferHangar.fbx": "none",
+  "WeatherSpire.fbx": "none"
+ },
+ "root": "."
+}

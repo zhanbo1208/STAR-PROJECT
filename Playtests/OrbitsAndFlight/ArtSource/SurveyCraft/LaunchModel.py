@@ -7,6 +7,9 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 import PressureShell
+import Stowage
+import LoadPath
+import PressureFinishes
 import FlightDeck
 import LandingGear
 
@@ -153,8 +156,13 @@ def sculpt_wing(kit,parts,fast,side):
     parts.append(lens_pins.mesh(kit,"Optics cell fasteners"))
     axis=Vector((.49,side*.20,-.85)).normalized()
     rot=Matrix.Translation(center)@Vector((0,0,-1)).rotation_difference(axis).to_matrix().to_4x4()@Matrix.Translation(-center)
+    # Tube primitives store their centres on the object. Evaluate the three
+    # isolation rings before applying the optical cell's canted transform.
+    bpy.context.view_layer.update()
     for obj in parts[start:]:
         obj.matrix_world=rot@obj.matrix_world
+        if obj.name.startswith("Optics isolation mount"):
+            assert (obj.matrix_world.translation-center).length<.025,obj.name
 
 
 def camera(kit,parts,fast,center,r):
@@ -182,7 +190,8 @@ def register_skin(kit,objects):
         finish=bpy.data.materials[finish_name]
         nodes=finish.node_tree.nodes
         shader=next(n for n in nodes if n.type=="BSDF_PRINCIPLED")
-        for suffix in ("","Normal"):
+        bound=PressureFinishes.bind(finish,'Wing' if finish_name==WING_SKIN else 'Hull')
+        for suffix in (() if bound else ("","Normal")):
             image=bpy.data.images.load(str(ROOT/"Finishes"/(filename+suffix+".png")),check_existing=True)
             tex=nodes.new("ShaderNodeTexImage");tex.image=image
             if suffix:
@@ -203,6 +212,11 @@ def register_skin(kit,objects):
                     if finish_name==SKIN:
                         uv[i].vector=((p.x+7.41)/DESIGN["length"],(p.z+1.18)/4.78)
                     else:
+                        # RGB holds the inspection pigment. The spare linear alpha
+                        # channel identifies which physical sheet this mirrored UV
+                        # belongs to, so handling dust is placed per side and face.
+                        colour=obj.data.color_attributes["SurfaceFinish"].data[i]
+                        colour.color=(*colour.color[:3],((1 if p.y>0 else 0)+(2 if face.normal.z>0 else 0))/3.)
                         leading,trailing,*_=section(abs(p.y))
                         chord=max(.001,leading-trailing)
                         uv[i].vector=((abs(p.y)-WING[0][0])/(WING[-1][0]-WING[0][0]),(leading-p.x)/chord)
@@ -239,9 +253,15 @@ def propulsion(kit,parts,fast,side):
     skin("Expansion bell heat band",outer,heat);skin("Open flared ceramic liner",inner,graphite)
     radial("Rolled heat shield rim",-4.296,.394,.008,heat,80)
     skin("Ceramic return", [inner[-1],(-3.951,.073),(-3.923,.073),(-3.917,.067)],graphite)
-    skin("Recessed throat", [(-3.917,.067),(-3.898,.067),(-3.876,.056),(-3.831,.050)],FRAME)
+    # The service transom ends at -6.810 m in the launch frame. The
+    # refractory closure and its 8 mm rear bearing seat in front of it.
+    skin("Recessed throat", [(-3.917,.067),(-3.915,.063),(-3.914,.057),(-3.910,.050)],FRAME)
     radial("Throat retainer",-3.918,.068,.002,heat,64)
-    parts.append(kit.tube("Throat shadow",(-3.831,cy,z),(-3.825,cy,z),.0505,FRAME,sides=64))
+    parts.append(kit.tube("Throat shadow",(-3.910,cy,z),(-3.9045,cy,z),.06,FRAME,sides=64))
+    radial("Recessed ceramic stop",-3.911,.045,.0022,graphite)
+    for j in range(12):
+        a=TAU*j/12
+        parts.append(kit.tube("Liner return cleat",v(-3.922,.071,a),v(-3.917,.059,a+.041),.0026,heat,sides=6))
     for x,r in inner[2:-1:2]:radial("Liner expansion joint",x,r-.0004,.00095,DARK,80)
     for j in range(24):
         a=TAU*j/24
@@ -329,7 +349,7 @@ def door_reinforcement(kit,hardware):
     hardware.append(extfast.mesh(kit,"Door leaf fasteners"))
 
 def build(kit,shell,interior,hatch):
-    kit.material("M_Weathered_DorsalPlate",(.51,.445,.349),.57,metal=.14,tile=None)
+    kit.material("M_Weathered_DorsalPlate",(.51,.445,.349),.57,metal=0.,tile=None)
     kit.material("M_Optic_Coating",(.031,.062,.078),.12,metal=.68,tile=None)
     # Only the fixed jamb, seals and knuckles belong to the new pressure hull.
     kept=("door jamb","door head","threshold","seal flange","frame hinge","pressure sill")
@@ -342,7 +362,7 @@ def build(kit,shell,interior,hatch):
     rivets=Rivets()
     pressure=PressureShell.Shell(kit,shell,rivets,DESIGN)
     pressure.make()
-    kit.material(WING_SKIN,(.55,.48,.37),.58,metal=.12,tile=None)
+    kit.material(WING_SKIN,(.55,.48,.37),.58,metal=0.,tile=None)
     pressure.observer_interior()
     pressure.aft_service()
     pressure.lift_nozzles()
@@ -375,11 +395,13 @@ def build(kit,shell,interior,hatch):
         for side in (-1.,1.):
             rivets.add((x,side*.145,1.628),(0,0,1),.009)
     camera(kit,shell,rivets,(6.19,0.,-.008),.38)
+    LoadPath.Fitter(kit,shell,pressure,rivets,foil).make()
     shell.append(rivets.mesh(kit,"Airframe flush fastener runs"))
     door_reinforcement(kit,hatch)
     cockpit_pins=Rivets()
     moving=FlightDeck.build(kit,interior,cockpit_pins)
     interior.append(cockpit_pins.mesh(kit,"Cockpit captive fasteners"))
+    Stowage.fairings(kit,shell)
     register_skin(kit,shell+hatch)
     return moving
 
