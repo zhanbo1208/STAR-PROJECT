@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1176 580" width="1176" height="580" lang="zh-CN" role="img" aria-labelledby="title desc">
+<title id="title">子午线站　从站厅步行至茶廊和悬空温室</title>
+<desc id="desc">从站厅朝楼梯方向看。茶廊上楼后左转，经过茶柜走到长廊。温室楼梯顶右转上桥，走到分岔处面向路牌，左行到玉兰室，右行到蕨园和育苗室。</desc>
+<style>
+text{font:16px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;fill:#f8f0df}
+.zone{font-size:23px;font-weight:bold}.h{font:bold 18px Consolas,monospace;letter-spacing:1px}
+.note{font-size:14px;fill:#adc5bd}.minor{font-size:14px;fill:#87a9a6}
+.line{stroke:#9bb7ad;stroke-width:1.3;fill:none}.path{stroke-width:4;fill:none;stroke-linejoin:round;stroke-linecap:round}
+</style>
+<defs>
+  <pattern id="steps" width="32" height="7" patternUnits="userSpaceOnUse">
+    <rect width="32" height="7" fill="#273c3b"/><path d="M0 0H32" stroke="#bdd1bd" opacity=".8" stroke-width="2"/>
+  </pattern>
+  <g id="pod">
+    <circle r="44.85" fill="#1f4642" stroke="#83b8a4" stroke-width="1.5"/>
+    <circle r="40.4" fill="none" stroke="#709489"/>
+    <path d="M-22 -24 A33 33 0 0 0 -22 24 M22 -24 A33 33 0 0 1 22 24" fill="none" stroke="#568d68" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g id="seat"><rect x="0" y="-19" width="12" height="38" rx="3" fill="#6d7354"/><circle cx="22" cy="0" r="9" fill="#a97c50"/><rect x="32" y="-5" width="6" height="10" rx="2" fill="#a97c50"/></g>
+</defs>
+<rect width="1176" height="580" rx="15" fill="#0d1c1e"/>
+<path d="M588 24V556 M25 70H1151 M25 514H1151" stroke="#345055"/>
+<text x="32" y="46" class="h" style="fill:#f3bb70">L03</text><text x="94" y="47" class="zone">果庭 · 二层茶廊</text>
+<text x="551" y="45" text-anchor="end" class="note">木梯 34 级　+5.95 m</text>
+<text x="625" y="46" class="h" style="fill:#80e0c3">A</text><text x="661" y="47" class="zone">玻璃花园 · 悬空温室</text>
+<text x="1141" y="45" text-anchor="end" class="note">石梯 32 级　+5.32 m</text>
+<!-- L03. X decreases towards screen right, Y increases towards screen top. -->
+<g transform="translate(63 104)">
+  <rect x="-14" y="-8" width="375" height="375" rx="9" fill="#14282a" stroke="#355154"/>
+  <circle cx="166.9" cy="134.9" r="51.3" fill="none" stroke="#805e42" stroke-width="9" opacity=".72"/>
+  <circle cx="166.9" cy="134.9" r="21" fill="#315441"/>
+  <text x="167" y="141" text-anchor="middle" class="note">果饮台</text>
+  <g fill="#294739" stroke="#3d604a"><rect x="290" y="4" width="38" height="235" rx="13"/>
+  <circle cx="309" cy="33" r="24"/><circle cx="309" cy="98" r="24"/><circle cx="309" cy="163" r="24"/><circle cx="309" cy="228" r="24"/></g>
+  <path d="M0 0H108.5V56.25H67.5V265.8H329V315H0Z" fill="#453a2e" stroke="#ba8857" stroke-width="1.7"/>
+  <use href="#seat" x="4" y="24"/><use href="#seat" x="4" y="68"/><use href="#seat" x="4" y="200"/><use href="#seat" x="4" y="244"/>
+  <rect x="4" y="90" width="19" height="88" rx="3" fill="#ae7952"/>
+  <path d="M112 306H307" stroke="#907356" stroke-width="10" stroke-linecap="round" stroke-dasharray="35 10"/>
+  <rect x="71.3" y="56.25" width="36.6" height="222.8" rx="2" fill="url(#steps)" stroke="#d4b682"/>
+  <path d="M72 167.6H107" stroke="#5d594c" stroke-width="27"/>
+  <path d="M89.6 338V30H50.6V282.3H252" stroke="#f3bd74" class="path"/>
+  <path d="M76 282.3H104" stroke="#453a2e" stroke-width="12"/><path d="M73 282.3H107" stroke="#f3bd74" class="path"/>
+  <path d="M82 189L89.6 173L97 189M43 116L50.6 132L58 116M172 275L188 282.3L172 290" stroke="#f3bd74" class="path"/>
+  <g fill="#f3bd74"><circle cx="89.6" cy="338" r="7"/><circle cx="252" cy="282.3" r="6"/></g>
+  <path d="M110 30H365 M261 282H365 M109 168L135 204H365" class="line"/>
+  <text x="380" y="35">纸灯入口</text><text x="380" y="209">休息平台</text><text x="380" y="287">阅读横廊</text>
+  <text x="18" y="140" transform="rotate(-90 18 140)" text-anchor="middle" style="font-size:13px">茶柜</text>
+  <text x="108" y="344">茶廊 2F ↑</text><text x="309" y="145" transform="rotate(-90 309 145)" class="note" text-anchor="middle">窗边果树</text>
+</g>
+<!-- A. Continuous catwalk at the same height through all three bays. -->
+<g transform="translate(851 93)">
+  <rect x="-96" y="0" width="173" height="410" rx="11" fill="#14282a" stroke="#355154"/>
+  <rect x="-86" y="126" width="151" height="33.44" rx="2" fill="#214744" stroke="#83b8a4"/>
+  <rect x="-86" y="159.4" width="28.3" height="218.5" rx="2" fill="url(#steps)" stroke="#bdd5c5"/>
+  <path d="M-85 268.6H-58" stroke="#48615b" stroke-width="27"/>
+  <rect x="3.3" y="72" width="33.4" height="256" fill="#214744" stroke="#83b8a4"/>
+  <use href="#pod" y="73.6" x="20"/><use href="#pod" y="212.5" x="20"/><use href="#pod" y="351.4" x="20"/>
+  <path d="M-71.85 395V142.72H20V73.6 M20 142.72V351.4" stroke="#82e2c5" class="path"/>
+  <path d="M-79 232L-71.85 216L-64 232 M-40 135L-24 142.72L-40 150 M13 113L20 97L27 113 M13 273L20 289L27 273" stroke="#82e2c5" class="path"/>
+  <g fill="#82e2c5"><circle cx="-71.85" cy="395" r="7"/><circle cx="20" cy="73.6" r="6"/><circle cx="20" cy="142.72" r="6"/><circle cx="20" cy="351.4" r="6"/></g>
+  <path d="M65 73.6H113 M31 142.7H113 M65 212.5H113 M65 351.4H113 M-85 268.6H-129 M-86 395H-129" class="line"/>
+  <text x="129" y="79">玉兰室</text><text class="note" x="129" y="101">白玉兰 · 弧形座椅</text>
+  <text x="129" y="148">连桥分岔口</text>
+  <text x="129" y="218">蕨园</text><text class="note" x="129" y="240">树蕨 · 培植台</text>
+  <text x="129" y="357">育苗室</text><text class="note" x="129" y="379">橘树 · 站厅大钟</text>
+  <text x="-141" y="274" text-anchor="end">休息平台</text><text x="-141" y="401" text-anchor="end">温室 ↑</text>
+</g>
+<text x="32" y="552" class="note">两图均从站厅面向楼梯。彩线为步行路线，圆点为起点、分岔口或折返点。</text>
+<text x="1143" y="552" class="minor" text-anchor="end">子午线站　/　上层步行示意</text>
+</svg>

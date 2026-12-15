@@ -37,6 +37,9 @@ bool FSurveyAtmosphereColumnTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Dust falls by one e-fold at its scale height"),
             FMath::IsNearlyEqual(High.DustExtinction / Optical.DustExtinction, FMath::Exp(-1.), 1.e-10));
         TestTrue(TEXT("Fixed path clears with altitude"), High.GreenTransmission(10.) > Optical.GreenTransmission(10.));
+        TestTrue(TEXT("HUD optical range corresponds to two percent transmission"),
+            Optical.GreenExtinctionPerKm() > 0. &&
+            FMath::IsNearlyEqual(Optical.GreenTransmission(-FMath::Loge(.02) / Optical.GreenExtinctionPerKm()), .02, 1.e-12));
         TestTrue(TEXT("Above the rendered atmosphere light passes unattenuated"),
             SampleOptics(Body, 9000. * Optical.GasHeightKm, Body.DustOpticalDepth).GreenTransmission(10.) == 1.);
         TestTrue(TEXT("Transmission composes along a horizontal path"),

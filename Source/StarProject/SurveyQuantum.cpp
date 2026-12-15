@@ -222,7 +222,7 @@ void ASurveyPawn::PlanQuantumDeparture(const FVector& Target,double FrameRemaind
 int ASurveyPawn::PickQuantumBeacon(int Cycle)
 {
     const FTransform Frame=Ship->GetActorTransform();
-    const FVector Eye=Frame.TransformPosition(SurveyVessel::SeatEye), Nose=Frame.GetUnitAxis(EAxis::X);
+    const FVector Eye=Frame.TransformPosition(Cabin().Seat), Nose=Frame.GetUnitAxis(EAxis::X);
     if(CycledBeacon!=INDEX_NONE && Nose.Dot(CycleHeading)<FMath::Cos(FMath::DegreesToRadians(.12))) CycledBeacon=INDEX_NONE;
     struct FCandidate { int Id; int64 AngularRank; double Distance; FVector Ray; };
     TArray<FCandidate,TInlineAllocator<16>> Candidates;
@@ -269,7 +269,7 @@ bool ASurveyPawn::QuantumAltitudeClear() const
 bool ASurveyPawn::BeaconAligned() const
 {
     if(DriveTarget==INDEX_NONE || AimedBeacon!=DriveTarget) return false;
-    const FVector Eye=Ship->GetActorTransform().TransformPosition(SurveyVessel::SeatEye);
+    const FVector Eye=Ship->GetActorTransform().TransformPosition(Cabin().Seat);
     const FVector Direction=(BeaconPosition(DriveTarget)-Eye).GetSafeNormal();
     return Ship->GetActorForwardVector().Dot(Direction)>=FMath::Cos(FMath::DegreesToRadians(3.));
 }

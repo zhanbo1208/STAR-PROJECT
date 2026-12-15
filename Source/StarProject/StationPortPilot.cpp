@@ -12,7 +12,7 @@ int ASurveyPawn::ApproachPort() const
     const auto& Hull=Ship->GetActorTransform();
     int Best=INDEX_NONE;double Range=DBL_MAX;
     for(int I=0;I<PortCount;++I) {
-        const auto A=Measure(I,Fixed,Hull,HullVelocity);
+        const auto A=Measure(I,Fixed,Hull,HullVelocity,IsSurveyLaunch());
         if(A.InApproach() && A.Error.SizeSquared()<Range){Best=I;Range=A.Error.SizeSquared();}
     }
     return Best;
@@ -31,7 +31,7 @@ void ASurveyPawn::ClearBerth()
 void ASurveyPawn::LatchPort(int PortId)
 {
     ClampedPort=PortId;AutoPort=INDEX_NONE;bOnFinal=false;
-    PositionDockPilot(FTransform(ShipCentre(PortId))*OrbitalStation->GetActorTransform());
+    PositionDockPilot(DockedPose(PortId,IsSurveyLaunch())*OrbitalStation->GetActorTransform());
     SetDeckStatus(EDeckStatus::Flight);
     PositionLandingGear(10000.);bWingsExtended=false;bHatchOpen=true;
     UpdateVesselMechanisms(0.f);
@@ -72,10 +72,9 @@ bool ASurveyPawn::TickDockPilot(APlayerController& PC,double Dt)
             OrbitalStation->SetBerthedVessel(INDEX_NONE,false);
             if(!OrbitalStation->CollarStowed(ClampedPort))return true;
             ReleaseTravel=FMath::Min(1000.,ReleaseTravel+Dt*175.);
-            const FVector At=ShipCentre(ClampedPort)+FVector(0,ReleaseTravel,0);
-            PositionDockPilot(FTransform(At)*Fixed);
+            PositionDockPilot(DockedPose(ClampedPort,IsSurveyLaunch(),ReleaseTravel)*Fixed);
             if(ReleaseTravel>=1000.) {ClearBerth();Report(TEXT("Clear of axial port"));}
-        } else if(PC.WasInputKeyJustPressed(EKeys::X) || PC.WasInputKeyJustPressed(EKeys::F))EnterCabin(SurveyVessel::AisleEye);
+        } else if(PC.WasInputKeyJustPressed(EKeys::X) || PC.WasInputKeyJustPressed(EKeys::F))EnterCabin(Cabin().Aisle);
         return true;
     }
     for(const auto Key:{EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::SpaceBar,EKeys::LeftControl,EKeys::Q,EKeys::E,EKeys::X,EKeys::F})
@@ -83,7 +82,8 @@ bool ASurveyPawn::TickDockPilot(APlayerController& PC,double Dt)
     bHatchOpen=bWingsExtended=false;
     if(AccessPose>0.f || WingDeployment>0.f) {HullVelocity=FVector::ZeroVector;return true;}
     const FTransform From=Ship->GetActorTransform();
-    const FVector Final=Fixed.TransformPosition(ShipCentre(AutoPort));
+    const FTransform Goal=DockedPose(AutoPort,IsSurveyLaunch())*Fixed;
+    const FVector Final=Goal.GetLocation();
     const FVector Stand=Final+Normal*3200.;
     const double Standoff=(From.GetLocation()-Final).Dot(Normal);
     const bool BackOut=!bOnFinal && Standoff<3050.;
@@ -91,8 +91,8 @@ bool ASurveyPawn::TickDockPilot(APlayerController& PC,double Dt)
     const double Range=FVector::Dist(From.GetLocation(),Target);
     const double Speed=bOnFinal?FMath::Clamp(Range*.9,18.,620.):FMath::Clamp(Range*1.2,100.,2600.);
     const FVector At=FMath::VInterpConstantTo(From.GetLocation(),Target,Dt,Speed);
-    const double Angle=From.GetRotation().AngularDistance(Fixed.GetRotation());
-    const FQuat Q=BackOut?From.GetRotation():FQuat::Slerp(From.GetRotation(),Fixed.GetRotation(),
+    const double Angle=From.GetRotation().AngularDistance(Goal.GetRotation());
+    const FQuat Q=BackOut?From.GetRotation():FQuat::Slerp(From.GetRotation(),Goal.GetRotation(),
         FMath::Min(1.,Dt*FMath::DegreesToRadians(35.)/FMath::Max(Angle,1.e-8))).GetNormalized();
     const FTransform Next(Q,At);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AxialApproach),false,Ship);
@@ -104,8 +104,8 @@ bool ASurveyPawn::TickDockPilot(APlayerController& PC,double Dt)
         }
     }
     PositionDockPilot(Next,(At-From.GetLocation())/FMath::Max(.0001,Dt));
-    if(!bOnFinal && At.Equals(Stand,2.) && Q.AngularDistance(Fixed.GetRotation())<.006) bOnFinal=true;
-    if(bOnFinal && Measure(AutoPort,Fixed,Next,HullVelocity).CanLatch())LatchPort(AutoPort);
+    if(!bOnFinal && At.Equals(Stand,2.) && Q.AngularDistance(Goal.GetRotation())<.006) bOnFinal=true;
+    if(bOnFinal && Measure(AutoPort,Fixed,Next,HullVelocity,IsSurveyLaunch()).CanLatch())LatchPort(AutoPort);
     return true;
 }
 
@@ -116,7 +116,7 @@ void ASurveyPawn::CheckManualCapture(const FTransform& PreviousHull,FVector Prev
     const FTransform Now=Ship->GetActorTransform();
     if(FVector::DistSquared(Now.GetLocation(),Fixed.GetLocation())>FMath::Square(60000.))return;
     for(int I=0;I<PortCount;++I) {
-        const auto Before=Measure(I,Fixed,PreviousHull,PreviousVelocity),After=Measure(I,Fixed,Now,HullVelocity);
+        const auto Before=Measure(I,Fixed,PreviousHull,PreviousVelocity,IsSurveyLaunch()),After=Measure(I,Fixed,Now,HullVelocity,IsSurveyLaunch());
         if(!Before.InApproach())continue;
         if(!bHatchOpen && !bWingsExtended && AccessPose<=.001 && WingDeployment<=.001 && After.CanLatch() &&
            Before.Velocity.Size()<.95 && Before.Error.Y>=-.01) {LatchPort(I);return;}

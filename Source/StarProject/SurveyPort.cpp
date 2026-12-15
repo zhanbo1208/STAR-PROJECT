@@ -89,6 +89,7 @@ ASurveyPort::ASurveyPort()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Box(TEXT("/Engine/BasicShapes/Cube"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere"));
+    CreateExteriorLayers(Box.Object);
     for(int I=0;I<LayerCount;++I)
     {
         auto* L=CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(PortComponentNames[I]);
@@ -155,7 +156,7 @@ void ASurveyPort::BeginPlay()
     Super::BeginPlay();
     auto Count=[&](FName Name){return CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Name))->GetInstanceCount();};
     if(InteriorStops.FilterByPredicate([](const auto& S){return S.Network=="AirWest" || S.Network=="AirEast";}).Num()!=HangarCount+2 ||
-        CivicSigns.IsEmpty() || CivicLamps.IsEmpty() || Count("CivicGalleryRibs")==0 ||
+        CivicSigns.IsEmpty() || CivicLamps.IsEmpty() || Count("CivicGalleryRibs")==0 || Count("CityPodium")==0 ||
         Count("CivicCassettes")+Count("CivicSeatBays")!=CivicLamps.Num())
         BuildDistricts();
     IndexCivicLights();
@@ -295,34 +296,7 @@ void ASurveyPort::BuildDistricts()
                             Block(IceLight,E+Side*2.,N-S*(10.+Step*6.),Z+.025,.13,3.2,.04);
                     }
                 }
-                // External frames, recessed equipment courses and approach identifiers
-                // are outboard of the descent rectangle, including the high corners.
-                Block(Solar,E,N+S*49.5,Z+3.,119.,1.,111.);
-                Block(Shell,E,N+S*50.16,Z+65.,29.,.72,32.);
-                for(double H:{9.,36.,61.,99.,114.}){
-                    Block(Ceramic,E,N+S*50.5,Z+H,122.,3.,2.7);
-                    Block(Steel,E,N+S*52.,Z+H-.7,120.,.52,.65);
-                }
-                for(int J:{-2,-1,1,2}){
-                    const double Rib=E+J*28.4;
-                    Block(Shell,Rib,N+S*51.,Z,7.,3.8,119.);
-                    Block(Ceramic,Rib,N+S*53.,Z+10.,5.,1.3,92.);
-                    Block(IceLight,Rib,N+S*53.74,Z+22.,.37,.22,65.);
-                    Beam(Steel,{Rib,N+S*51.,Z+102.},{Rib-FMath::Sign(J)*11.,N+S*51.,Z+116.},2.5,3.);
-                }
-                if(Col!=1){
-                    const int Out=Col-1;
-                    Block(Solar,E+Out*61.42,N,Z+2.,.73,96.,114.);
-                    for(double H:{9.,36.,61.,99.,114.}){
-                        Block(Ceramic,E+Out*62.2,N,Z+H,2.6,98.,2.7);
-                        Block(Steel,E+Out*63.5,N,Z+H-.7,.5,96.,.7);
-                    }
-                    for(int J=-2;J<=2;++J){
-                        Block(Shell,E+Out*62.7,N+J*21.,Z,3.7,5.,119.);
-                        Block(Ceramic,E+Out*64.6,N+J*21.,Z+10.,1.4,3.,92.);
-                        Block(IceLight,E+Out*65.36,N+J*21.,Z+35.,.18,.35,43.);
-                    }
-                }
+                // Flight-well walls stay structural. Exterior panels and piers follow them in BuildExteriors.
                 Block(Concrete,E,N+S*48.6,Z,122,.8,120.);
                 for(int Side:{-1,1}){
                     if(Col==0 || Side==1) Block(Concrete,E+Side*60.6,N,Z,.8,98,120.);
@@ -337,94 +311,7 @@ void ASurveyPort::BuildDistricts()
     }
     Block(Mast,-65,78,0,14,14,65);Block(Drum,-65,78,64,31,31,9);
     Block(Shell,-65,78,73,30,29,1.6,22);Block(Mast,-65,78,74,1.4,1.4,17);
-    // Mixed-use blocks are distinct, non-overlapping 190 m parcels on a 200 m
-    // grid. Each has street frontage, an accessible court and actual buildings.
-    FRandomStream Plan(183907);
-    for(int Col=-24;Col<=24;++Col)for(int Row=-22;Row<=22;++Row){
-        const double X=CityStation+200.*Col,Y=Row*200.;
-        const double R=FMath::Sqrt(FMath::Square(Col/24.)+FMath::Square(Row/21.));
-        const double Edge=1.+.055*FMath::Sin(3.*FMath::Atan2(Y,X-CityStation));
-        if(R>Edge || Row==0) continue; // reserved cross-city transit promenade
-        if(InteriorParcel(X,Y))continue;
-        const double Roof=MetroRoofLimit(X,Y);
-        const double Core=1.-FMath::SmoothStep(.12,.96,R);
-        const double G=Ground(X,Y);
-        // Tilt paving with the local survey; independent building bases follow grade.
-        const FVector Along(1.,0.,(Ground(X+95,Y)-Ground(X-95,Y))/190.);
-        const FVector Across(0.,1.,(Ground(X,Y+95)-Ground(X,Y-95))/190.);
-        const FQuat Grade=FRotationMatrix::MakeFromXY(Along,Across).ToQuat();
-        auto Pave=[&]{
-            Parts[BlockDeck].Emplace(Grade,FVector(X,Y,G-.95)*100.,FVector(190,190,2.4));
-            Beam(Asphalt,{X-100,Y-100,Ground(X-100,Y-100)+.05},{X+100,Y-100,Ground(X+100,Y-100)+.05},10,.5);
-            Beam(Asphalt,{X-100,Y-100,Ground(X-100,Y-100)+.05},{X-100,Y+100,Ground(X-100,Y+100)+.05},10,.5);
-        };
-        const int Sector=(FMath::Abs(Col/4)+2*FMath::Abs(Row/4))%4;
-        const bool Commons=(Col%6==0 && Row%5==1) || (Col==0 && Row==-1);
-        if(Commons && Roof>G+215.){
-            Pave();
-            const double Height=R<=.88?204.:60.;
-            const double Cap=Height*.40,Spring=G+Height-Cap;
-            Block(Drum,X,Y,G-1,133.,133.,Spring-G+1.);
-            Block(Dome,X,Y,Spring-Cap,131.,131.,2.*Cap);
-            for(double T:{.84,.93,.985})
-                Block(PorcelainRing,X,Y,G+(Spring-G)*T,135.,135.,2.0);
-            for(int S:{-1,1})Block(Shell,X+S*73,Y,G,20,38,R<=.88?158.:26.);
-            continue;
-        }
-        const int Count=R<.48?6:R<.76?4:3;
-        bool Developed=false;
-        for(int B=0;B<Count;++B){
-            const int NX=Count==6?3:2;
-            const double E=X+(B%NX-(NX-1)*.5)*(NX==3?55.:84.)+Plan.FRandRange(-4.,4.);
-            const double N=Y+((B/NX)-.5)*81.+Plan.FRandRange(-5.,5.);
-            const double Z=Ground(E,N)+.3;
-            const double W=Plan.FRandRange(29.,49.),D=Plan.FRandRange(35.,60.);
-            const double Raw=(42.+176.*(1.-R)+242.*Core)*Plan.FRandRange(.72,1.18);
-            const double Typical=R<=.88?FMath::Clamp(Raw,180.+68.*Core,510.):Raw;
-            const double H=FMath::Min(Typical,Roof-Z-11.);
-            if(H<Typical*.7)continue;
-            Developed=true;
-            const int Form=FMath::Abs(Col*17+Row*11+B*3)%7;
-            const double Height=H*(.62+.38*(.5+.5*FMath::Cos(Col*.85+Row*.64+B*2.3)));
-            Block(Concrete,E,N,Z-2,W+5,D+5,6);
-            // A glazed occupied podium sits under each of the three tower silhouettes.
-            Block(Glass,E,N,Z+4,W*.95,D*.95,4.6);
-            Block(Ceramic,E,N,Z+8.6,W+3,D+3,1.8);
-            const double Base=Z+10.4, Rise=FMath::Max(12.,Height-17.);
-            // Use the same parcel, podium and rail height envelope for the authored profiles.
-            // A sparse lantern punctuates the approach; observatory clusters share a crown height.
-            if((Form==0 && Core>.32 && B==0) || (Form==2 && Sector!=3)){
-                const bool Lantern=Form==0;
-                const double ModelHeight=Lantern?180.:174.;
-                Parts[Lantern?LanternTower:ObservatoryTower].Emplace(FQuat::Identity,
-                    FVector(E,N,Base)*100.,FVector(W/40.,D/44.,Rise/ModelHeight));
-            }else if(Form==0 && Core>.45){
-                // Split shafts and a bridging crown leave a real slot through the tower.
-                for(int S:{-1,1}){
-                    Beam(Ceramic,{E+S*W*.36,N,Base},{E+S*W*.25,N,Base+Rise*.84},D*.85,W*.23);
-                    Beam(Solar,{E+S*W*.36,N-D*.43,Base+3.},{E+S*W*.25,N-D*.43,Base+Rise*.84},1.3,W*.105);
-                }
-                Block(Solar,E,N,Base+Rise*.78,W*.62,D*.80,Rise*.12);
-                Block(Ceramic,E,N,Base+Rise*.90,W*.68,D*.84,Rise*.06);
-            }else if(Form<3){
-                Block(Drum,E,N,Base,W,D,Rise*.80);
-                Block(Dome,E,N,Base+Rise*.80-2.,W,D,4.);
-                for(double T:{.20,.49,.76})Block(PorcelainRing,E,N,Base+Rise*T,W+1.3,D+1.3,2.2);
-                Block(PorcelainRing,E,N,Base+Rise*.80+1.8,W*.64,D*.64,3.);
-                Block(Mast,E+W*.12,N,Base+Rise*.80+4.8,.75,.75,Rise*.12);
-            }else{
-                Block(Solar,E,N,Base,W,D,Rise*.72);
-                for(int S:{-1,1})
-                    Block(Ceramic,E+S*W*.475,N+D*.19,Base,W*.078,D*.60,Rise*.74);
-                Block(Shell,E,N,Base+Rise*.72,W+1.,D+1.,1.3);
-                Block(Solar,E-W*.07,N,Base+Rise*.72+1.3,W*.73,D*.86,Rise*.19);
-                Block(Ceramic,E-W*.07,N,Base+Rise*.91+1.3,W*.79,D*.90,2.1);
-                if(Form==5)Beam(Ceramic,{E-W*.40,N+D*.38,Base+Rise*.84},{E+W*.27,N+D*.38,Base+Rise*.99},2.2,2.);
-                if(Form==6)Block(Mast,E-W*.19,N,Base+Rise*.91+3.3,.9,.9,Rise*.07);
-            }
-        }
-        if(Developed)Pave();
-    }
+    // The surveyed districts are assembled once the shared port layers are reset.
     // Civic commons at the end of the express, crowned by a stepped beacon.
     const double Civic=Ground(CityStation,78.);
     Block(Mast,CityStation,78.,Civic+HubRoof,4,4,SpireHeight);
@@ -504,6 +391,7 @@ void ASurveyPort::BuildDistricts()
         if(auto* M=LoadObject<UMaterialInterface>(nullptr,*Path))L->SetMaterial(0,M);
         L->ClearInstances();L->AddInstances(Parts[I],false,false,false);
     }
+    BuildExteriors(Ground);
     BuildInteriors();
     BuildTransitArchitecture();
     PositionCar();

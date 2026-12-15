@@ -1,0 +1,153 @@
+// FARSTAR / four worlds. Distances and time are compressed for the opening shot.
+// All calculations are in screen heights. Positive view Z is toward the observer.
+struct FTitleSky
+{
+    float Hash(float2 p)
+    {
+        float3 q = frac(p.xyx * float3(.1031, .1030, .0973));
+        q += dot(q, q.yzx + 33.33);
+        return frac((q.x + q.y) * q.z);
+    }
+    float Noise(float2 p)
+    {
+        float2 i = floor(p), f = frac(p);
+        f = f*f*(3.-2.*f);
+        return lerp(lerp(Hash(i), Hash(i + float2(1,0)), f.x),
+                    lerp(Hash(i + float2(0,1)), Hash(i + 1.), f.x), f.y);
+    }
+    float Clouds(float2 p)
+    {
+        float a = .52, value = 0.;
+        [unroll] for (int i = 0; i < 6; ++i)
+        {
+            value += Noise(p) * a;
+            p = float2(p.x*1.64 - p.y*1.31, p.x*1.31 + p.y*1.64) + 3.21;
+            a *= .495;
+        }
+        return value;
+    }
+    float3 Stars(float2 p, float density, float time, float px)
+    {
+        float2 grid = p * density;
+        float2 cell = floor(grid);
+        float s = Hash(cell + 77.);
+        float2 delta = frac(grid) - .1 - .8*float2(Hash(cell), Hash(cell+31.2));
+        float radius = (.00045 + .00095*pow(s, 36.)) * density;
+        float d = length(delta);
+        float core = 1.-smoothstep(0., radius+px*density*.65, d);
+        float halo = exp(-d / (radius * 2.));
+        float glint = exp(-min(abs(delta.x),abs(delta.y)) / max(.00038*density,.001) - d/(radius*4.));
+        float3 tint = lerp(float3(.36,.66,1.),float3(1.,.83,.62),Hash(cell+50.));
+        return tint * s*s*s * (.84+.16*sin(s*613.+time*.83)) *
+            (core*1.74 + .085*halo + (s>.985 ? glint*.33 : 0.));
+    }
+    float3 Planet(float3 n, float3 light, float3 rock, float3 air, float t, int body)
+    {
+        float cs = cos(t), sn = sin(t);
+        float3 sphere = float3(n.x*cs+n.z*sn, n.y, n.z*cs-n.x*sn);
+        float2 uv = sphere.xy * 2.22 + sphere.z * float2(.57,1.33) + 37.*body;
+        float swirls = Clouds(uv*1.48);
+        float weather = Clouds(uv*3.3 + swirls*2.5);
+        float ridge = 1.-abs(Clouds(uv*6.2 + weather)*2.-1.);
+        float fine = Noise(uv*83.);
+        float3 ground = rock * (.3 + .73*ridge*ridge + .24*fine);
+        if (body == 3)
+        {
+            float ice = smoothstep(.35,.72,weather + abs(n.y)*.31);
+            ground = lerp(ground*.34, float3(.72,.87,.99), ice*ridge);
+        }
+        else if (body == 2)
+        {
+            ground = lerp(ground, float3(.88,.84,.76), smoothstep(.48,.68,weather));
+        }
+        float day = dot(n,light);
+        float rim = 1.-n.z;
+        float diffuse = pow(saturate(day),.76);
+        float3 col = ground * (float3(1.,.80,.60)*1.48*diffuse + float3(.012,.023,.05));
+        col += air * (pow(rim,3.)*1.6 + rim*.09) * (.085 + 1.9*saturate(day+.14));
+        if (body == 1)
+            col += float3(1.,.18,.012)*pow(ridge,37.)*smoothstep(.56,.75,swirls)*.65;
+        return col;
+    }
+};
+FTitleSky S;
+float2 p = (UV - float2(.637,.48)) * float2(Aspect,1.);
+float clockAngle = Seconds * (6.2831853 / 36.);
+float scale = min(1.,Aspect/1.76) * (1. - .019*cos(clockAngle));
+p /= scale;
+float px = max(.00018, abs(ddy(p.y)));
+float2 sky = p + .014*float2(sin(clockAngle),cos(clockAngle));
+float2 dust = float2(sky.x+sky.y*.56, sky.y-sky.x*.56);
+float mass = S.Clouds(dust * float2(2.6,4.9) + 15.);
+float veil = S.Clouds(dust * 5.2 + 2.5*mass + 37.);
+float lane = exp(-abs((dust.y+.09) * 3.65 + 1.9*(mass-.53)));
+float billow = pow(saturate(veil * 1.47), 3.) * (.22+lane);
+float3 gas = lerp(float3(.017,.108,.195),float3(.27,.112,.04),smoothstep(.46,.78,mass));
+float3 col = float3(.0014,.0033,.0095) + gas * billow * (.28+.37*mass);
+float twinkle = sin(clockAngle*5.)*2.;
+col += S.Stars(sky,111., twinkle, px)*.39 + S.Stars(sky*1.04+2.,43., twinkle,px)*.72;
+col += S.Stars(sky*1.09,16.,twinkle,px)*1.7;
+
+// A thin star field also shows through the dark sky above Meridian's limb.
+float3 haze = col * float3(.75, .84, 1.);
+float alpha = (1.-smoothstep(.12,.34,UV.y)) * (.26 + .51*saturate(length(haze)));
+Coverage = lerp(alpha, 1., Dissolve);
+[branch] if (Dissolve <= 0.) return haze;
+
+// Tilt the orbital plane; neighbouring lanes differ slightly in inclination.
+float tilt = -.28 + .004*Seconds;
+float2 q = float2(p.x*cos(tilt)+p.y*sin(tilt), -p.x*sin(tilt)+p.y*cos(tilt));
+float r = length(p);
+float radius = .075;
+float d = max(0.,r-radius);
+float2 dir = q / max(r,.0001);
+float prominences = S.Clouds(dir * 5. + r*15. + Seconds*.12);
+float glow = exp(-d*29.) + .41*exp(-d*9.) + .07*exp(-d*3.);
+col *= smoothstep(.07,.215,r);
+col += float3(1.,.31,.062) * glow * (.63 + .77*prominences);
+col += float3(1.,.52,.17)*exp(-d*58.)*prominences*1.65;
+col += float3(.87,.29,.085) * exp(-abs(p.y)*160.-abs(p.x)*4.2)*.44;
+col += float3(1.,.72,.26)*exp(-d*190.)*2.2;
+if (r<radius)
+{
+    float3 n = float3(p/radius, sqrt(saturate(1.-r*r/(radius*radius))));
+    float cells = S.Clouds(n.xy*11. + n.z*3. + Seconds*.21);
+    col = float3(2.4,1.22,.46) * (.71+cells*.6) * (.72+.55*n.z);
+}
+
+float belt = length(q/float2(1.,.49));
+float particles = S.Noise(float2(belt*650.,dir.x*400.+Seconds*4.));
+col += float3(.52,.38,.22) * exp(-abs(belt-.369)*44.) * (pow(particles,8.)*.58+.028);
+float4 orbit = float4(.176,.294,.45,.618);
+float4 size = float4(.046,.034,.049,.083);
+float4 phase = float4(3.52, 5.57, 2.49, .84) + (Seconds - 8.) * float4(.077,.051,.035,.023);
+float4 slope = float4(.55,.58,.47,.51);
+[unroll] for (int i=0; i<4; ++i)
+{
+    float2 plane = q / float2(1.,slope[i]);
+    float distanceToPath = abs(length(plane) - orbit[i]);
+    float pulse = .25+.75*pow(saturate(.5+.5*dot(plane/max(.0001,length(plane)),float2(cos(phase[i]-.56),sin(phase[i]-.56)))),10.);
+    float trace = exp(-distanceToPath*distanceToPath/(px*px*1.48));
+    col += float3(.48,.72,.86)*pulse*(trace*.61+.065*exp(-distanceToPath*180.))*smoothstep(.07,.13,r);
+}
+
+[unroll] for (int j=0; j<4; ++j)
+{
+    float3 pos = orbit[j]*float3(cos(phase[j]),slope[j]*sin(phase[j]),sqrt(1.-slope[j]*slope[j])*sin(phase[j]));
+    float2 uv = (q-pos.xy)/size[j];
+    float dist = length(uv);
+    float3 rock = j==0 ? float3(.82,.33,.14) : j==1 ? float3(.26,.20,.18) :
+                  j==2 ? float3(.57,.40,.31) : float3(.14,.35,.61);
+    float3 air = j==0 ? float3(.86,.28,.06) : j==1 ? float3(.64,.21,.13) :
+                 j==2 ? float3(.23,.60,1.) : float3(.16,.55,1.);
+    float3 light = -normalize(pos);
+    float crescent = saturate(dot(uv,light.xy)+.1);
+    col += air * exp(-abs(dist-1.)*11.) * (.09+ .74*crescent);
+    [branch] if (dist<1.+px/size[j])
+    {
+        float3 n = float3(uv,sqrt(saturate(1.-dot(uv,uv))));
+        float3 sphere = S.Planet(n,light,rock,air,Seconds*(.068+.013*j),j);
+        col = lerp(col,sphere,1.-smoothstep(1.-px/size[j],1.+px/size[j],dist));
+    }
+}
+return lerp(haze, saturate(col), Dissolve / max(Coverage, .0001));

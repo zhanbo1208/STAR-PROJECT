@@ -9,6 +9,7 @@
 #include "QuantumSight.h"
 #include "SurveyFlightDynamics.h"
 #include "SurveyGravity.h"
+#include "SurveyVessel.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
@@ -30,6 +31,14 @@ class ASurveyPort;
 class ASurveyRover;
 class ASurveySettlement;
 
+// A temporary HUD waypoint. The journal keeps the selected survey record.
+struct FSurveyRouteLeg
+{
+    FVector Target = FVector::ZeroVector;
+    FString Label;
+    FString Hint;
+};
+
 UCLASS()
 class ASurveyPawn : public APawn
 {
@@ -38,6 +47,7 @@ public:
     ASurveyPawn();
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     static constexpr int CityBeacon=15, StationBeacon=16, CommsBeacon=17;
     static bool IsOrbitalBeacon(int Id) { return Id==StationBeacon || Id==CommsBeacon; }
@@ -61,6 +71,7 @@ public:
     TArray<FSurveyMark> Marks;
     FVector TargetPosition() const;
     FString TargetLabel(int Index) const;
+    FSurveyRouteLeg RouteLeg() const;
     bool PadGuidance(int& Pad,double& Lateral) const;
     double VerticalSpeed=0.;
     bool Scan();
@@ -90,6 +101,10 @@ public:
     void CloseNavigation();
     FString Notice;
     double NoticeUntil=0.;
+    bool IsSurveyLaunch() const { return Launch!=nullptr; }
+    const SurveyVessel::FCabin& Cabin() const { return IsSurveyLaunch()?SurveyVessel::Launch:SurveyVessel::Original; }
+    bool CanChangeVessel() const;
+    bool ChangeVessel();
     bool InCabin() const { return bInCabin; }
     bool IsShipLanded() const { return DeckStatus==EDeckStatus::Landed; }
     bool IsFlying() const { return bFlying; }
@@ -98,22 +113,28 @@ public:
     bool StartInteriorTrip(int Index);
     void OpenTransitPanel(int Origin);
     void AdvanceInteriorTrip(float Dt);
-    FString TransitHint() const;
+    FString TransitHint() const { return TransitHint(RouteLeg()); }
     bool SelectStationStop(int Stop);
-    int StationRegion() const { return WheelRegion; } // -1 fixed world, 0 car, 1/2 residential sectors
+    int StationRegion() const { return WheelRegion; } // -1 fixed, 0 lift, 1/2 residential sectors, 3 Crossline
     bool UseSurveyDesk();
     double Altitude() const;
     double SurfaceClearance() const;
     FVector ShipPosition() const { return Ship->GetActorLocation(); }
 private:
     friend struct FSurveyFlightFixture;
+    friend class ASurveyLaunch;
+    friend class FSurveyLaunchTest;
+    friend class FDispatchRouteLegs;
     friend class FPersonalGravityTest;
     friend class FHabitatStabilityTest;
     friend class FHabitatNearViewTest;
     friend class FStationCitySave;
+    friend class FStationMachineVisit;
     friend class FStationBerthingTest;
     friend class FStationCityRestart;
     friend class ASurveyHUD;
+    friend struct FSurveyFieldMap;
+    friend class FSurveyFieldMapTest;
     friend class SCockpitProjection;
     friend class SFlightConsole;
     friend class FQuantumNetworkTest;
@@ -149,6 +170,12 @@ private:
     double NextSave=0.;
     bool bFirstTick=true;
     bool bCheckpointEnabled=true;
+    friend class FSurveyTitleTest;
+    USurveyJournal* FindCheckpoint(USurveyJournal*& Older) const;
+    void OpenTitle();
+    void CloseTitle();
+    bool bTitlePending = false;
+    TSharedPtr<struct FSurveyTitleScene> Title;
     TSharedPtr<class SWidget> NavigationPanel;
     FContractRuntime Delivery;
     int32 DeliveryTerminalAtPilot() const;
@@ -162,12 +189,15 @@ private:
     bool TickTransitDeck(APlayerController& PC,float Dt);
     bool UseTransferLift(int Stop);
     void OpenLiftDirectory();
+    FString TransitHint(const FSurveyRouteLeg& Leg) const;
     FString TransferHint(int Stop) const;
     FVector TransitSavePosition() const;
 
     double TravelTime=0.;
 
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+    void AssembleVessel(bool UseLaunch);
+    UPROPERTY() TObjectPtr<class ASurveyLaunch> Launch;
     UPROPERTY() TObjectPtr<AActor> Ship;
     UPROPERTY() TObjectPtr<ASurveyRover> Rover;
     bool bDrivingRover = false;
@@ -196,6 +226,11 @@ private:
     void ClearBerth();
     void PositionDockPilot(const FTransform& Pose,FVector Velocity=FVector::ZeroVector);
     int WheelRegion=INDEX_NONE;
+    int WestCoach=INDEX_NONE;
+    bool bCoachSeatInReach=false;
+    FVector CoachEye=FVector::ZeroVector,CoachFacing=FVector::XAxisVector;
+    void SyncLocalPassenger();
+    void WalkLocalCoach(APlayerController& PC,FVector Move,double Dt,bool Controls);
     FVector WheelEye=FVector::ZeroVector,WheelHeading=FVector::XAxisVector,PublishedStationEye=FVector::ZeroVector;
     bool bShaftView=false;
     bool bBootPlanted=false;
@@ -269,6 +304,13 @@ public:
     void DrawAtmosphereInstruments(const ASurveyPawn& Pilot);
     void DrawBerthing(const ASurveyPawn& Pilot);
 private:
+    void DrawRailPrompts(const ASurveyPawn& Pilot);
+    void DrawRoverInstruments(const ASurveyPawn& Pilot);
+    TSharedPtr<struct FSurveyFieldMap> FieldMap;
+    void DrawFieldMap(const ASurveyPawn& Pilot, const FVector* Target = nullptr);
+    void DrawFieldGuidance(const FString& Label, const FString& Course, const FString& Status);
+    void DrawFieldPrompts(const ASurveyPawn& Pilot, const FString& Hint, const FString& Action,
+        const FString& Objective = {}, float Pressure = -1.f);
     void DrawReadoutFrame(float X,float Y,float Width,float Height);
     void DrawReadoutText(const FString& Value,FLinearColor Ink,float X,float Y);
 };

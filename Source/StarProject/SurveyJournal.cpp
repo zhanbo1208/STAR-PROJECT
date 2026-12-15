@@ -1,4 +1,5 @@
 #include "SurveyJournal.h"
+#include "GinkgoStreet.h"
 #include "SurveyMode.h"
 #include "SurveyTerrain.h"
 #include "SurveyVessel.h"
@@ -30,6 +31,7 @@ bool USurveyJournal::Valid() const
     if(HullVelocity.ContainsNaN() || SuitDrift.ContainsNaN() || PersonalUp.ContainsNaN() ||
         !FMath::IsFinite(InteriorVerticalSpeed) || !FMath::IsFinite(RollRate) ||
         (ExteriorSuit && (InCabin || Flying || !FMath::IsFinite(CabinYaw)))) return false;
+    if(WestStop<0 || WestStop>=GinkgoStreet::Stops || (WestDirection!=1 && WestDirection!=-1))return false;
     if(WheelRegion==3 && CrosslineStop!=TEXT("GARDEN.A") && CrosslineStop!=TEXT("MARKET.B"))return false;
     if((AxialPort!=INDEX_NONE && !MeridianBerth::ValidPort(AxialPort)) || !FMath::IsFinite(AirlockPressurePa) ||
         AirlockPressurePa<0. || AirlockPressurePa>MeridianBerth::CabinPa)return false;
@@ -37,8 +39,9 @@ bool USurveyJournal::Valid() const
        (Flying || InCabin || ExteriorSuit || StationLanding<0 || StationLanding>=MeridianHabitat::StopCount || WheelEye.ContainsNaN() ||
         WheelHeading.ContainsNaN() || !WheelHeading.IsNormalized()))) return false;
     if(InCabin && (Flying || CabinEye.ContainsNaN() || !FMath::IsFinite(CabinYaw) ||
+        (SurveyLaunch ? !SurveyVessel::Launch.ContainsEye(CabinEye) :
         CabinEye.X<129. || CabinEye.X>461. || CabinEye.Y<SurveyVessel::AirlockSillY-1. || CabinEye.Y>112. ||
-        CabinEye.Z<SurveyVessel::AisleEye.Z-1. || CabinEye.Z>SurveyVessel::MaxEyeZ+1.)) return false;
+        CabinEye.Z<SurveyVessel::AisleEye.Z-1. || CabinEye.Z>SurveyVessel::MaxEyeZ+1.))) return false;
     for(const auto& M:Marks) if(!M.Fix.Valid() || M.Name.IsEmpty() || M.Name.Len()>64) return false;
     return FreightEconomy.Valid() && (FreightEconomy.Schema != 0 || Logistics.Valid());
 }

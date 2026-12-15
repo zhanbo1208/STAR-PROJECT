@@ -4,7 +4,7 @@
 class UProceduralMeshComponent;
 namespace MeridianCity
 {
-    enum class EModule : uint8 { Central, Court, Park, Platform, Train, Leaf, Market, Yard, Hull, Guideway, Hoist };
+    enum class EModule : uint8 { Central, Court, Park, Platform, Train, Leaf, Market, Yard, Hull, Guideway, Hoist, GardenPlatform, TransferRamp, WestSills };
     enum class ERailPhase : uint8 { Open, Closing, Running, Opening };
     enum class ELight : uint8 { Lantern, Garden, Stall, Terrace };
     // Leave the X=101 m pedestrian lane clear between the garden and station.
@@ -42,6 +42,19 @@ namespace MeridianCity
     };
     constexpr int PassengerRegion=3;
     constexpr double RailAzimuth=1.75, YardAzimuth=4.5, RailX=116., RideSeconds=58., GateSeconds=1.1, DwellSeconds=22.;
+    // North side of each boarding vestibule opens onto a glazed public gallery.
+    constexpr double WingStart=2.32, WingEnd=24.5, WingBack=-11.43, WingScreen=-2.36;
+    inline bool InPlatformWing(FVector P) {
+        return P.X>=WingBack-.07 && P.X<=WingScreen+.02 && P.Y>=WingStart-.04 &&
+               P.Y<=WingEnd && P.Z>-.03 && P.Z<10.;
+    }
+    // Include both the coach and platform door, plus the walking capsule.
+    inline bool InCrosslineDoor(FVector L) {
+        return L.X>=-2.77 && L.X<=-1.65 && FMath::Abs(L.Y)<1.72 && L.Z>.15 && L.Z<3.17;
+    }
+    inline bool AtPlatform(FVector P) {
+        return P.Z>.12 && P.Z<3.6 && ((P.X>=-12. && P.X<=-2.12 && FMath::Abs(P.Y)<WingStart) || InPlatformWing(P));
+    }
     inline FTransform RailFrame(double Fraction) {
         return MeridianHabitat::DeckFrame(RailX,RailAzimuth+180.*Fraction);
     }

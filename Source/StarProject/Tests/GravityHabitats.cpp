@@ -166,7 +166,7 @@ class FResidenceVisit final : public IAutomationLatentCommand
     ASurveyOrbitalStation& Station;
     APlayerController& PC;
     EVisit Step=EVisit::Gallery;
-    int From=0,To=1;
+    int From=0,To=1,WalkPoint=0;
     double Age=0.,Dt=0.,WatchAngle=0.,Peak=0.,MinOnTrip=DBL_MAX,RouteLength=0.;
     FVector LocalEye,PreviousCar;
     FQuat LocalView;
@@ -177,7 +177,7 @@ class FResidenceVisit final : public IAutomationLatentCommand
     FViews Views;
     void Next(EVisit S) {
         UE_LOG(LogTemp,Display,TEXT("Habitat route %d -> %d stop %d region %d after %.2fs"),int(Step),int(S),From,Pawn.StationRegion(),Age);
-        Step=S;Age=0.;
+        Step=S;Age=0.;WalkPoint=0;
     }
     void Key(FKey K,bool Down) {
         if(PC.IsInputKeyDown(K)!=Down)
@@ -200,6 +200,19 @@ class FResidenceVisit final : public IAutomationLatentCommand
     FVector Deck(double X,double Angle=0.,double Along=0.,double Z=EyeM) const {
         const double Center=From==1?0.:180.;
         return (DeckFrame(X,Center+Angle)*Station.WheelFrame()).TransformPosition(FVector(0,Along,Z)*100.);
+    }
+    // The glass garden has two solid tree beds and a filter cabinet between
+    // the lift and the window. Follow the same public aisle as the city walk.
+    bool WalkToGlass(bool Out) {
+        if(From==HabitatA) {
+            const FVector Aisle[]={Deck(92.),Deck(92.,1.75),Deck(94.7,1.75)};
+            const int N=UE_ARRAY_COUNT(Aisle);
+            if(WalkPoint<N) {
+                if(Go(Aisle[Out?WalkPoint:N-1-WalkPoint]))++WalkPoint;
+                return false;
+            }
+        }
+        return Go(Out?Deck(96.5,3.08):Deck(96.5));
     }
     FVector InWheel() const {return Station.WheelFrame().InverseTransformPosition(Pawn.GetActorLocation())*.01;}
     double BootHeight() const {const FVector P=InWheel();return FloorRadius-FMath::Sqrt(P.Y*P.Y+P.Z*P.Z)-EyeM;}
@@ -312,7 +325,7 @@ public:
                 Next(From==0?EVisit::ReturnGallery:EVisit::Promenade);
             }break;
         case EVisit::Promenade: if(Go(Deck(94.7))) Next(EVisit::Window);break;
-        case EVisit::Window: if(Go(Deck(96.5,3.08))) Next(EVisit::Aim);break;
+        case EVisit::Window: if(WalkToGlass(true)) Next(EVisit::Aim);break;
         case EVisit::Aim: {
             const auto Bay=DeckFrame(96.5,(From==1?0.:180.)+3.08)*Station.WheelFrame();
             if(Look(Bay.TransformVectorNoScale({1.,-.38,.21}),false) && Age>.7) Next(EVisit::Settle);
@@ -345,7 +358,7 @@ public:
                     Peak>.97 && Peak<1.09 && FMath::Abs(BootHeight())<.035);
                 Next(EVisit::ReturnAlongGlass);
             }break;
-        case EVisit::ReturnAlongGlass: if(Go(Deck(96.5))) Next(EVisit::Quarters);break;
+        case EVisit::ReturnAlongGlass: if(WalkToGlass(false)) Next(EVisit::Quarters);break;
         case EVisit::Quarters: if(Go(Deck(94.6,0.,7.6))) Next(EVisit::SeeQuarters);break;
         case EVisit::SeeQuarters:
             if(Look(Deck(86.15,0.,11.,1.40)-Pawn.GetActorLocation(),false) && Age>.8) {

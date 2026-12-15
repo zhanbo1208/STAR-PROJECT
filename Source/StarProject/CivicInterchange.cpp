@@ -166,7 +166,7 @@ struct FKit
         // and its short glass porch remain outside the back face at Y=110.
         Box("CivicGraphite",0,38.,-Depth*.5-1.8,32.,144.,Depth);
         Box("CivicPearl",0,108.,-Depth*.5,27.,3.2,Depth);
-        Box("Solar",0,109.75,-Depth*.5,18.,.36,Depth-.8);
+        Box("FacadeTeal",0,109.75,-Depth*.5,18.,.36,Depth-.8);
         Box("Steel",0,34.,-3.52,90.6,133.,1.15);
         Box("CivicWarm",0,-32.61,-3.35,89.,.19,.14);
         // Rail canopy, faired fascia and a deep weather sill in front of the
@@ -190,11 +190,11 @@ struct FKit
             Box("CivicGraphite",H*28.,35.,-Depth*.5-2.,27.,136.,Depth);
             // Recessed blue curtain walls and ribs meet the terrace below the
             // observation tower. The ground portal remains open on the north.
-            Box("Solar",H*41.76,35.,-Depth*.5-1.7,.58,135.6,Depth-4.);
-            Box("Solar",H*28.,-33.4,-Depth*.5-1.4,26.84,.90,Depth-4.);
-            Box("Solar",H*28.,103.42,-Depth*.5-1.4,26.84,.90,Depth-4.);
+            Box("FacadeTeal",H*41.76,35.,-Depth*.5-1.7,.58,135.6,Depth-4.);
+            Box("FacadeTeal",H*28.,-33.4,-Depth*.5-1.4,26.84,.90,Depth-4.);
+            Box("FacadeTeal",H*28.,103.42,-Depth*.5-1.4,26.84,.90,Depth-4.);
             for(double Y:{-29.,-5.,19.,43.,67.,91.}){
-                Box("CivicPearl",H*42.32,Y,-Depth*.5,1.57,3.24,Depth);
+                Box("FacadeOxide",H*42.32,Y,-Depth*.5,1.57,3.24,Depth);
                 Box("Steel",H*43.18,Y,-Depth*.5,.21,1.22,Depth-8.);
                 Box(L,H*43.37,Y,-13.,.18,.25,14.);
             }
@@ -216,7 +216,7 @@ struct FKit
             Box(L,H*59.63,78.,23.33,.18,140.,.21);
             for(double Y:{17.,139.}){
                 Box("CivicGraphite",H*51.,Y,-Depth*.5+10.,13.2,13.,Depth+24.);
-                Box("Solar",H*57.7,Y,-Depth*.5+10.,.45,9.,Depth+18.);
+                Box("FacadeTeal",H*57.7,Y,-Depth*.5+10.,.45,9.,Depth+18.);
                 Box("CivicPearl",H*51.,Y-6.87,-Depth*.5+10.,13.55,1.26,Depth+24.);
                 Box("Steel",H*51.,Y-7.65,-Depth*.5+10.,5.4,.61,Depth+24.);
                 Box(L,H*51.,Y-8.02,3.,.45,.18,35.4);

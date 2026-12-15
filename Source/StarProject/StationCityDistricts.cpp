@@ -1,77 +1,64 @@
 #include "StationCity.h"
+#include "MeridianDistricts.h"
 #include "SurveyOrbitalStation.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
 void UStationCity::BuildDistricts(USceneComponent* Wheel)
 {
-    using namespace MeridianHabitat;
-    const TCHAR* Names[]={TEXT("CourtHouse"),TEXT("StoreHall"),TEXT("WindowLoggia")};
-    UStaticMesh* Models[3];
-    for(int I=0;I<3;++I)Models[I]=LoadObject<UStaticMesh>(nullptr,*(FString(TEXT("/Game/Survey/OrbitalStation/City/SM_"))+Names[I]));
-    // Six strips with open parallel streets. Bay boundaries and the centre of
-    // each block have wider cross-streets. The addresses along the two legacy
-    // shopfronts retain their original doors, furniture and window-side path.
-    const FVector2D Strips[]={{-103.7,-81.1},{-79.6,-42.4},{-40.7,-2.5},{2.5,40.7},{42.4,79.6},{81.1,103.7}};
+    using namespace MeridianDistricts;
+    UStaticMesh* Models[Count*2]={};
+    for(int I=0;I<UE_ARRAY_COUNT(Models);++I) {
+        const FString Path=FString::Printf(TEXT("/Game/Survey/OrbitalStation/City/Blocks/SM_%s%d"),Buildings[I/2].Asset,I%2);
+        Models[I]=LoadObject<UStaticMesh>(nullptr,*Path);
+    }
     TMap<int,UHierarchicalInstancedStaticMeshComponent*> Batches;
-    for(int Stop:{1,2})for(int Bay=-22;Bay<=22;++Bay) {
-        const double Centre=3.*Bay,Lo=FMath::Max(-HalfArc,Centre-1.5),Hi=FMath::Min(HalfArc,Centre+1.5);
-        for(int Half:{0,1}) {
-            const double CrossStreet=Bay==0?.245:.048;
-            const double Left=Half?Centre+CrossStreet:Lo+.048,Right=Half?Hi-.048:Centre-CrossStreet;
-            if(Right<=Left)continue;
-            const double Bearing=(Stop==1?0.:180.)+(Left+Right)*.5;
-            // A tangent rectangle subtends this exact angle. Use the chord's
-            // (shorter) length when reporting area on the cylindrical deck.
-            const double Length=2.*FloorRadius*FMath::Sin(FMath::DegreesToRadians((Right-Left)*.5));
-            for(int Band=0;Band<UE_ARRAY_COUNT(Strips);++Band) {
-                if(Band>=4 && Bay>=0 && Bay<=(Stop==1?1:2))continue;
-                const bool Loggia=Band==0 || Band==5;
-                const int Model=Loggia?2:Stop==1?0:1;
-                if(!Models[Model])continue;
-                const auto Strip=Strips[Band];
-                const double Width=Strip.Y-Strip.X;
-                const auto Deck=DeckFrame((Strip.X+Strip.Y)*.5,Bearing);
-                const FVector Offset(0.,0.,-3.);
-                const FBox Bounds=Models[Model]->GetBoundingBox();
-                const FVector Size=Bounds.GetSize()*.01;
-                if(Size.X<=0. || Size.Y<=0.)continue;
-                const int Chunk=(Bay+22)/2;
-                // Keep the instance buffer close to the rendered shopfront. Six bays previously
-                // put the corner of a nearby window hundreds of metres from its batch origin.
-                const auto GroupFrame=DeckFrame((Strip.X+Strip.Y)*.5,(Stop==1?0.:180.)-66.+6.*Chunk+1.5);
-                const int Key=Stop*1000+Band*32+Chunk;
-                auto*& Group=Batches.FindOrAdd(Key);
-                if(!Group) {
-                    Group=NewObject<UHierarchicalInstancedStaticMeshComponent>(Station);
-                    Group->SetupAttachment(Wheel);Group->SetRelativeTransform(GroupFrame);Group->SetStaticMesh(Models[Model]);
-                    Group->SetMobility(EComponentMobility::Movable);Group->SetCanEverAffectNavigation(false);
-                    Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                    Group->SetCullDistances(52000,66000);Group->bAutoRebuildTreeOnInstanceChanges=false;
-                    Group->SetCastShadow(false);Districts.Add(Group);
-                }
-                const FVector Scale(Width/Size.X,Length/Size.Y,1.);
-                // Mirror the inboard bench on the western glass promenade.
-                const FQuat Orientation=Loggia && Band==0?FQuat(FVector::ZAxisVector,UE_DOUBLE_PI):FQuat::Identity;
-                FTransform Lot=FTransform(Orientation,Offset,Scale)*Deck;
-                if(Group->AddInstance(Lot.GetRelativeTransform(GroupFrame))==INDEX_NONE)continue;
-                Parcels.Add({Models[Model],Lot});
-                DistrictFootprint+=Size.X*Scale.X*Size.Y*Scale.Y;
-                auto Fixture=[&](FVector At,FVector Aim,EParcelLamp Type) {
-                    const auto Q=Lot.GetRotation()*FRotationMatrix::MakeFromXY(Aim,FVector::YAxisVector).ToQuat();
-                    const auto Location=Lot.TransformPosition(At*100.);
-                    LampCells.FindOrAdd(LampCell(Location*.01)).Add(DistrictLamps.Add({FTransform(Q,Location),Type}));
-                };
-                if(Loggia) {
-                    for(double Y:{-14.,12.})Fixture({-9.59,Y,2.01},{.72,0,-.69},EParcelLamp::Loggia);
-                } else {
-                    for(double Y:{-13.,13.})Fixture({0,Y,Model==0?10.17:8.77},-FVector::ZAxisVector,EParcelLamp::Street);
-                    for(double Side:{-1.,1.})for(double Y:{-10.8,10.8})
-                        Fixture({Side*16.36,Y,2.55},{Side*.08,0,-1.},EParcelLamp::Entrance);
+    ForEachPlot([&](int Stop,int Bay,int Half,int Band,const FLot& Plot,const FTransform& Lot) {
+        auto* Mesh=Models[Plot.Model()];
+        if(!Mesh)return;
+        // Batch identical models locally. Keep a nearby origin for the
+        // rotating instance buffer, especially at the two window galleries.
+        const int Chunk=(Bay+22)/2;
+        const int Key=(Stop*32+Chunk)*UE_ARRAY_COUNT(Models)+Plot.Model();
+        auto*& Group=Batches.FindOrAdd(Key);
+        if(!Group) {
+            Group=NewObject<UHierarchicalInstancedStaticMeshComponent>(Station);
+            Group->SetupAttachment(Wheel);
+            Group->SetRelativeTransform(FTransform(Lot.GetRotation(),Lot.GetLocation()));
+            Group->SetStaticMesh(Mesh);
+            Group->SetMobility(EComponentMobility::Movable);Group->SetCanEverAffectNavigation(false);
+            Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Group->SetCullDistances(52000,66000);Group->bAutoRebuildTreeOnInstanceChanges=false;
+            Group->SetCastShadow(true);Districts.Add(Group);
+        }
+        if(Group->AddInstance(Lot.GetRelativeTransform(Group->GetRelativeTransform()))==INDEX_NONE)return;
+        Parcels.Add({Mesh,Lot});
+        const bool Window=Plot.Use>=Reading;
+        const FVector Scale=Lot.GetScale3D();
+        DistrictFootprint+=(Window?22.:36.)*46.*Scale.X*Scale.Y;
+        auto Fixture=[&](FVector At,FVector Aim,EParcelLamp Type) {
+            const auto Q=Lot.GetRotation()*FRotationMatrix::MakeFromXY(Aim,FVector::YAxisVector).ToQuat();
+            const auto Location=Lot.TransformPosition(At*100.);
+            LampCells.FindOrAdd(LampCell(Location*.01)).Add(DistrictLamps.Add({FTransform(Q,Location),Type}));
+        };
+        if(Window) {
+            for(double Y:{-14.,12.})Fixture({-9.59,Y,2.01},{.72,0,-.69},EParcelLamp::Loggia);
+        } else {
+            // Match the two lines of recessed lighting below each room roof.
+            if(Plot.Use!=Grove && Plot.Use!=Farm && Plot.Use!=Gym && Plot.Use!=Observatory) {
+                const bool Utility=Plot.Use==Water || Plot.Use==Depot || Plot.Use==Workshop;
+                const double Ceiling=Plot.Use==Water?7.58:Plot.Use==Archive || Plot.Use==Homes?5.97:
+                    FMath::Min(Plot.Height()-1.43,Utility?6.63:4.66);
+                for(double Sign:{-1.,1.})for(double Y:{-17.395,0.,17.395})for(double X:{4.90,11.88}) {
+                    const double Z=Ceiling-(Y!=0. && Plot.Variant && Plot.Use!=Water?.34:0.);
+                    Fixture({Sign*X,Y,Z-.32},-FVector::ZAxisVector,EParcelLamp::Room);
                 }
             }
+            for(double Y:{-13.,13.})Fixture({0,Y,Plot.Height()-.67},-FVector::ZAxisVector,EParcelLamp::Street);
+            for(double Side:{-1.,1.})for(double Y:{-10.8,10.8})
+                Fixture({Side*16.36,Y,2.55},{Side*.08,0,-1.},EParcelLamp::Entrance);
         }
-    }
+    });
     for(auto& G:Districts){G->RegisterComponent();G->BuildTreeIfOutdated(false,true);}
 }
 

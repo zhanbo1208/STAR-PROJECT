@@ -14,7 +14,8 @@ const colors=['background','surface','secondary','elevated','line','ink','muted'
 document.documentElement.lang=language==='zh'?'zh-CN':'en';
 document.getElementById('masthead').innerHTML=`<a class="brand" href="./">${icon('brand',34)}<span><strong>STAR-PROJECT</strong><small>${t('terminal')}</small></span></a>
   <a href="./">← ${t('title')}</a><a href="?lang=${language==='en'?'zh':'en'}">${language==='en'?'中文':'EN'}</a>`;
-document.getElementById('examples').innerHTML=`<h1>${t('design')}</h1>
+document.getElementById('examples').innerHTML=`<h1>${t('design')}
+  <a class="catalogue-link" href="../FreightRD/design/index.html?lang=${language}">${label('Interface catalogue','界面组件库')} ↗</a></h1>
   ${caption('Color and state','颜色与状态',`<div class="swatches">${colors.map(key=>`<div><i style="background:var(--${key})"></i><code>--${key}</code></div>`).join('')}</div>
     <div class="specimen-row">${states.map(status).join('')}</div>`)}
   ${caption('Typography and spacing','字体和间距',`<p class="type-title">${t('inspector')}</p><p>${t('requirements')} · ${t('rationale')}</p>

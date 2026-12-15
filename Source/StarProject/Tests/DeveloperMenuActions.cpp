@@ -2,6 +2,8 @@
 #if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 #include "../SurveyMode.h"
 #include "../SurveyPort.h"
+#include "../SurveyOrbitalStation.h"
+#include "../SurveyGravity.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "InputKeyEventArgs.h"
@@ -68,6 +70,33 @@ bool FDeveloperMenuActions::RunTest(const FString&)
         const FVector Concourse=Port->GetActorTransform().InverseTransformPosition(Pilot->GetActorLocation())*.01;
         TestTrue(TEXT("Concourse visit faces the two district banks"),Concourse.Equals({Port->CityStation,29.,Port->RailPoint(Port->Spans).Z+1.45},.02)
             && Pilot->GetActorForwardVector().Dot(Port->GetActorRightVector())>.999);
+        TActorIterator<ASurveyOrbitalStation> Station(W);
+        if(!Station){AddError(TEXT("Missing orbital station"));return;}
+        FCollisionQueryParams Params;
+        Params.AddIgnoredActor(Pilot);
+        struct FSite {const TCHAR* Name;int Region;};
+        const FSite Visits[]={
+            {TEXT("L02 Meridian Observatory"),1},{TEXT("L03 Orchard Court"),1},
+            {TEXT("L04 Tidal Pools"),1},{TEXT("L05 Stillwater Bay"),1},
+            {TEXT("A Glass Garden"),1},{TEXT("B Kiln Market"),2},{TEXT("Lantern Court"),1},
+            {TEXT("Keel Yard"),2},{TEXT("Central Hall"),INDEX_NONE},{TEXT("Dock 01 gallery"),INDEX_NONE}
+        };
+        for(const auto& Visit:Visits) {
+            Pilot->OpenDeveloperMenu();
+            const FString Label=FString(TEXT("Orbital station / Tideport / "))+Visit.Name;
+            if(!Click(Label))return;
+            const FVector Eye=Pilot->GetActorLocation();
+            const auto Field=Station->GravityAt(Eye);
+            TestTrue(Label+TEXT(" intended deck"),Field.Region==Visit.Region &&
+                Field.Zone==(Visit.Region==INDEX_NONE?ESurveyGravity::Dock:ESurveyGravity::Habitat));
+            TestFalse(Label+TEXT(" clear of fixtures"),W->OverlapBlockingTestByChannel(
+                Eye-Field.Up*66.,FQuat::FindBetweenNormals(FVector::ZAxisVector,Field.Up),
+                ECC_GameTraceChannel1,FCollisionShape::MakeCapsule(32.,75.),Params));
+            FHitResult Floor;
+            TestTrue(Label+TEXT(" floor at standing height"),W->LineTraceSingleByChannel(
+                Floor,Eye,Eye-Field.Up*194.,ECC_GameTraceChannel1,Params) && Floor.Distance>159.);
+            AddInfo(Label+FString::Printf(TEXT(" support %.1f cm"),Floor.Distance));
+        }
         Pilot->ResetDeveloperPosition();
     },.2f));
     return true;

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-9 -14 414 164" width="1242" height="492" role="img" aria-labelledby="title">
+  <title id="title">远星 · FARSTAR</title>
+  <defs>
+    <path id="star" d="M0 -1C0 -.6095 .4632 0 .76 0C.4632 0 0 .6095 0 1C0 .6095 -.4632 0 -.76 0C-.4632 0 0 -.6095 0 -1Z"/>
+    <path id="a" d="M0 14L9 0H11L20 14M6 10H16"/>
+    <path id="r" d="M0 14V0H15L17 2V6L15 8H1M10 8L18 14"/>
+    <g id="emblem">
+      <path fill="none" stroke="#f5faff" stroke-width="3.6" d="M20.951 -50.853A55 55 0 0 1 18.383 51.837M-20.870 50.887A55 55 0 0 1 -18.983 -51.620"/>
+      <path fill="none" stroke="#65ebfc" stroke-width="3" transform="rotate(-32.086)" d="M37.033 16.202A85 18 0 0 1 -61.117 -12.510M20.007 -17.494A85 18 0 0 1 48.971 14.712"/>
+      <use xlink:href="#star" transform="scale(72)" fill="#f5faff"/>
+      <use xlink:href="#star" transform="scale(29)" fill="#0a1d30"/>
+      <use xlink:href="#star" transform="scale(11)" fill="#65ebfc"/>
+      <use xlink:href="#star" transform="translate(62.96 -47.33) scale(12)" fill="#ffc76f"/>
+    </g>
+  </defs>
+  <use xlink:href="#emblem" transform="translate(73 68)"/>
+  <g id="wordmark" transform="translate(179 6)" fill="none" stroke-linejoin="bevel">
+    <g id="yuanxing" stroke="#f5faff" transform="matrix(1 0 -.092 1 8.648 0)">
+      <path stroke-width="9" d="M2 5L20 19M18 75L1 91M34 8H91M28 30H98M49 31L48 54L29 72M72 30V65L77 70H94L98 59"/>
+      <path stroke-width="10" d="M0 37H17V76L32 88H101"/>
+      <path stroke-width="8" d="M126 37V5H198V37H122M134 45L117 66M128 55H208"/>
+      <path stroke-width="6" d="M128 21H194"/>
+      <path stroke-width="7" d="M129 72H203"/>
+      <path stroke-width="9" d="M164 44V89"/>
+      <path stroke-width="10" d="M113 89H212"/>
+    </g>
+    <g id="farstar" transform="translate(1 117)" stroke="#65ebfc" stroke-width="2.8">
+      <path d="M0 14V0H17M1 7H14"/>
+      <use xlink:href="#a" x="32.5"/>
+      <use xlink:href="#r" x="65"/>
+      <path transform="translate(97.5)" d="M17 0H3L0 2V5L3 7H14L17 9V12L14 14H0"/>
+      <path transform="translate(130)" d="M0 0H19M9.5 0V14"/>
+      <use xlink:href="#a" x="162.5"/>
+      <use xlink:href="#r" x="195"/>
+    </g>
+  </g>
+</svg>

@@ -45,6 +45,7 @@ public:
     UPROPERTY() double MouseBank=0.;
     UPROPERTY() FRotator VesselTilt=FRotator::ZeroRotator;
     UPROPERTY() bool Flying=false;
+    UPROPERTY() bool SurveyLaunch=false;
     UPROPERTY() bool InCabin=false;
     UPROPERTY() bool ExteriorSuit=false;
     UPROPERTY() FVector HullVelocity=FVector::ZeroVector;
@@ -65,6 +66,8 @@ public:
     UPROPERTY() bool AirlockToInterior=false;
     UPROPERTY() double AirlockPressurePa=0.;
     UPROPERTY() FName CrosslineStop;
+    UPROPERTY() int32 WestStop=0;
+    UPROPERTY() int32 WestDirection=1;
     UPROPERTY() FStationLifeState Residence;
     UPROPERTY() FVector WheelEye=FVector::ZeroVector;
     UPROPERTY() FVector WheelHeading=FVector::XAxisVector;

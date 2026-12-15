@@ -14,7 +14,7 @@ void ASurveyHUD::DrawBerthing(const ASurveyPawn& P)
     const FLinearColor Mint(.42,.94,.81),Amber(1.,.71,.34),White(.88,.94,.95),Muted(.47,.62,.68);
     const float W=Canvas->ClipX,H=Canvas->ClipY,S=FMath::Clamp(FMath::Min(W/1120.f,H/680.f),.61f,1.35f);
     if(Port==INDEX_NONE || P.IsShipLanded()) {
-        const FVector Target=Fixed.TransformPosition(ShipCentre(0)+FVector(0,3200,0));
+        const FVector Target=Fixed.TransformPosition(ShipCentre(0,P.IsSurveyLaunch())+FVector(0,3200,0));
         const double M=FVector::Dist(Target,Hull.GetLocation())*.01;
         if(P.IsShipLanded() || M>5000. || !GetOwningPlayerController())return;
         FVector2D At;
@@ -25,7 +25,7 @@ void ASurveyHUD::DrawBerthing(const ASurveyPawn& P)
         }
         return;
     }
-    const auto A=Measure(Port,Fixed,Hull,P.HullVelocity);
+    const auto A=Measure(Port,Fixed,Hull,P.HullVelocity,P.IsSurveyLaunch());
     const bool Docked=P.ClampedPort!=INDEX_NONE;
     const float X=W-350*S,Y=25*S;
     auto Caption=[&](const FString& Msg,float U,float V,FLinearColor Color) {
@@ -34,7 +34,10 @@ void ASurveyHUD::DrawBerthing(const ASurveyPawn& P)
     auto Stroke=[&](float U,float V,float U2,float V2,FLinearColor Color,float Width=1.f) {
         DrawLine(X+U*S,Y+V*S,X+U2*S,Y+V2*S,Color,Width*S);
     };
-    DrawRect({.012,.032,.045,.94},X,Y,336*S,(Docked?86:192)*S);
+    const float PanelHeight=Docked?86.f:192.f;
+    Stroke(0,0,0,PanelHeight,Muted);
+    Stroke(336,0,336,PanelHeight,Muted);
+    Stroke(0,PanelHeight,336,PanelHeight,Muted);
     Stroke(0,0,336,0,Mint,2);
     if(P.bDockKeyPending && !P.bDockKeyConsumed)Stroke(0,0,336*FMath::Min(1.,P.DockKeyTime/.8),0,Amber,4);
     Caption(PortName(Port),12,8,Mint);
@@ -46,7 +49,9 @@ void ASurveyHUD::DrawBerthing(const ASurveyPawn& P)
     }
     const bool Aligned=A.AxesReady();
     const bool TooFast=A.Velocity.Size()>22.;
-    // Looking sideways at the station from the port hatch, nose is screen RIGHT and up is UP.
+    // The hatch camera faces the station on either vessel. Fore/aft and
+    // strafe controls reverse in this view when docking on the starboard side.
+    const bool Starboard=P.IsSurveyLaunch();
     constexpr float CX=58,CY=81,R=38;
     Stroke(CX-R,CY,CX+R,CY,Muted);Stroke(CX,CY-R,CX,CY+R,Muted);
     for(float U:{-1.f,1.f})for(float V:{-1.f,1.f}) {
@@ -59,14 +64,16 @@ void ASurveyHUD::DrawBerthing(const ASurveyPawn& P)
     Stroke(DX+5,DY,DX,DY+5,Aligned?Mint:Amber,2);Stroke(DX,DY+5,DX-5,DY,Aligned?Mint:Amber,2);
     Caption(TEXT("HATCH VIEW"),17,127,Muted);
     Caption(FString::Printf(TEXT("Gap %.2f m    In %+.2f m/s"),A.Error.Y,-A.Velocity.Y),110,33,White);
-    Caption(FString::Printf(TEXT("%s %.2f m   %s %.2f m"),A.Error.X>0?TEXT("S aft"):TEXT("W fwd"),FMath::Abs(A.Error.X),
+    Caption(FString::Printf(TEXT("%s %.2f m   %s %.2f m"),(Starboard?A.Error.X<0:A.Error.X>0)?TEXT("S aft"):TEXT("W fwd"),FMath::Abs(A.Error.X),
         A.Error.Z>0?TEXT("Ctrl down"):TEXT("Space up"),FMath::Abs(A.Error.Z)),110,54,Aligned?Mint:Amber);
     Caption(FString::Printf(TEXT("Yaw %+.1f   Pitch %+.1f"),A.Attitude.Yaw,A.Attitude.Pitch),110,76,White);
     Caption(FString::Printf(TEXT("Roll %+.1f   Drift %.2f m/s"),A.Attitude.Roll,FVector2D(A.Velocity.X,A.Velocity.Z).Size()),110,97,White);
     Caption(P.AutoPort!=INDEX_NONE?(P.bOnFinal?TEXT("AUTO / FINAL APPROACH"):TEXT("AUTO / ALIGNING")):
         TooFast?TEXT("SLOW TO 22 m/s BEFORE AUTO DOCK"):
+        Starboard && P.bHatchOpen?TEXT("H  Close starboard hatch"):
         P.bHatchOpen || P.bWingsExtended?TEXT("K  Stow wings    H  Close hatch"):
         Aligned?TEXT("ALIGNED / CLOSE BELOW 0.75 m/s"):TEXT("Mouse  Yaw / pitch    Q / E  Roll"),12,148,
         Aligned && !TooFast && !P.bHatchOpen && !P.bWingsExtended?Mint:Amber);
-    Caption(P.AutoPort!=INDEX_NONE?TEXT("Flight input or hold N to cancel"):TEXT("Alt  Fine thrust    A  Close    Hold N  Auto"),12,170,White);
+    Caption(P.AutoPort!=INDEX_NONE?TEXT("Flight input or hold N to cancel"):
+        Starboard?TEXT("Alt  Fine thrust    D  Close    Hold N  Auto"):TEXT("Alt  Fine thrust    A  Close    Hold N  Auto"),12,170,White);
 }

@@ -1,5 +1,7 @@
 #include "MeridianStationMesh.h"
 #include "MeridianHabitat.h"
+#include "GinkgoStreet.h"
+#include "GinkgoExchange.h"
 #include "MeridianCity.h"
 #include "MeridianBerth.h"
 #include "StationLifePlan.h"
@@ -13,7 +15,8 @@ namespace
 const FLinearColor Blue(.30f,.43f,.49f), Pale(.70f,.76f,.75f), Slate(.15f,.21f,.24f),
     Iron(.065f,.085f,.091f), Gold(.91f,.43f,.055f), Ochre(.47f,.22f,.042f),
     Ivory(.87f,.83f,.69f), Rubber(.031f,.04f,.043f), Cyan(.18f,.78f,.86f);
-enum ELayer { Shell, Trim, Lamps, Signs, Service, Waymarks, ReceivingSigns, AmberLamps, Fabric, LayerCount };
+enum ELayer { Shell, Trim, Lamps, Signs, Service, Waymarks, ReceivingSigns, AmberLamps, Fabric,
+              HullSkin, HullTrim, LayerCount };
 struct FSection
 {
     TArray<FVector> Vertices, Normals;
@@ -37,6 +40,13 @@ struct FBuilder
     FSection* Batch=nullptr;
     FVector BeamOrigin, BeamAxis;
     double TileMetres=85.;
+    bool Exterior=false;
+
+    ELayer Surface(ELayer Layer) const {
+        if(Exterior && Layer==Shell)return HullSkin;
+        if(Exterior && Layer==Trim)return HullTrim;
+        return Layer;
+    }
 
     void StartDetail(FVector A,FVector B,double Thickness)
     {
@@ -47,7 +57,8 @@ struct FBuilder
     void Face(ELayer Layer,FLinearColor Tint,FVector A,FVector B,FVector C,FVector D,
         bool Triangle=false)
     {
-        auto& M=Batch?*Batch:Layers[Layer];
+        auto& M=Batch?*Batch:Layers[Surface(Layer)];
+        const double Unit=Exterior?1.:TileMetres;
         const int Base=M.Vertices.Num();
         const FVector N=((B-A)^(C-A)).GetSafeNormal();
         const FVector U=(B-A).GetSafeNormal(), V=N^U;
@@ -57,7 +68,7 @@ struct FBuilder
                 M.OffsetXY.Add({ToAxis.X,ToAxis.Y}); M.OffsetZ.Add({ToAxis.Z,0});
             }
             M.Vertices.Add(P*100.); M.Normals.Add(N); M.Colors.Add(Tint);
-            M.UV.Add({((P-A)|U)/TileMetres,((P-A)|V)/TileMetres});
+            M.UV.Add({((P-A)|U)/Unit,((P-A)|V)/Unit});
         }
         M.Indices.Append({Base,Base+2,Base+1});
         if(!Triangle) M.Indices.Append({Base,Base+3,Base+2});
@@ -116,17 +127,48 @@ struct FBuilder
 
     // Annular sector with bevelled edges, end bulkheads and an empty interior.
     void Arc(double X,double R0,double R1,double Width,double Start,double Sweep,
-             int Steps,FLinearColor Tint,ELayer Layer=Shell)
+             int Steps,FLinearColor Tint,ELayer Layer=Shell,bool Utilities=false)
     {
         const double W=Width*.5,Bevel=FMath::Min3(Width*.12,(R1-R0)*.18,22.);
-        const FVector2D Profile[]={{-W+Bevel,R1},{W-Bevel,R1},{W,R1-Bevel},{W,R0+Bevel},
-            {W-Bevel,R0},{-W+Bevel,R0},{-W,R0+Bevel},{-W,R1-Bevel}};
-        auto P=[&](int J,double A){return Polar(X+Profile[J].X,Profile[J].Y,A);};
+        // Quarter-round shoulders share the analytical radial normal with
+        // their two tangent flats. The end bulkheads retain their hard edge.
+        constexpr int Sides=16;
+        FVector2D Profile[Sides],Normal[Sides];
+        double Run[Sides+1]={};
+        for(int J=0;J<Sides;++J) {
+            const int Corner=J/4;
+            const double Angle=FMath::DegreesToRadians(90.-90.*Corner-30.*(J%4));
+            Normal[J]={FMath::Cos(Angle),FMath::Sin(Angle)};
+            Profile[J]=FVector2D((Corner<2?1.:-1.)*(W-Bevel),
+                Corner==0 || Corner==3?R1-Bevel:R0+Bevel)+Normal[J]*Bevel;
+        }
+        for(int J=0;J<Sides;++J)Run[J+1]=Run[J]+(Profile[(J+1)%Sides]-Profile[J]).Size();
+        Steps=FMath::Max(Steps,FMath::CeilToInt(Sweep/(R1>1000.?.8:R1>300.?1.8:3.)));
+        const double MetresPerDegree=26.*FMath::RoundToDouble(UE_DOUBLE_PI*(R0+R1)/26.)/360.;
+        auto& M=Layers[Surface(Layer)];
+        auto P=[&](int J,double A) {
+            // Taper the inner skin around the utility gallery. Preserve the
+            // outer silhouette and continuity between adjacent arc samples.
+            double R=Profile[J].Y;
+            if(Utilities) {
+                const double Gap=FMath::Abs(A-FMath::Clamp(A,GinkgoStreet::Bearing,GinkgoStreet::Angle(GinkgoStreet::Stops-1)));
+                const double Recess=4.*(1.-FMath::SmoothStep(1.9,3.1,Gap));
+                R+=Recess*(R1-R)/(R1-R0);
+            }
+            return Polar(X+Profile[J].X,R,A);
+        };
         for(int I=0;I<Steps;++I) {
             const double A=Start+Sweep*I/Steps,B=Start+Sweep*(I+1)/Steps;
-            for(int J=0;J<8;++J) {
-                const int K=(J+1)%8;
+            for(int J=0;J<Sides;++J) {
+                const int K=(J+1)%Sides;
+                const int First=M.Vertices.Num();
                 Face(Layer,Tint,P(J,A),P(J,B),P(K,B),P(K,A));
+                for(int V=0;V<4;++V) {
+                    const auto& N=Normal[V<2?J:K];
+                    const double T=(V==0 || V==3)?A:B;
+                    M.Normals[First+V]=Polar(N.X,N.Y,T);
+                    M.UV[First+V]={T*MetresPerDegree,Run[J+(V>=2)]};
+                }
                 if(Sweep<359.999) {
                     if(I==0) Face(Layer,Tint,Polar(X,(R0+R1)*.5,A),P(J,A),P(K,A),P(K,A),true);
                     if(I==Steps-1) Face(Layer,Tint,Polar(X,(R0+R1)*.5,B),P(K,B),P(J,B),P(J,B),true);
@@ -135,6 +177,9 @@ struct FBuilder
         }
     }
 
+    void Loom(FVector A,FVector B,FVector Drop,double Radius,FLinearColor Tint);
+    void DiscServices();
+    void SpineServices();
     void Disc()
     {
         // Two opposed sectors leave the top and bottom completely open.
@@ -144,12 +189,12 @@ struct FBuilder
             // Split both armour skins around the habitable pressure envelope.
             // No opaque back plate or radial bay-cap crosses the observation decks.
             Arc(0,1120,1928,188,Start,132,66,Slate);
-            Arc(0,1950,1980,188,Start,132,66,Slate);
+            Arc(0,1950,1980,188,Start,132,66,Slate,Shell,Side==0.);
             for(int Bay=0;Bay<22;++Bay) {
                 const double A=Start+6.*Bay;
                 const FLinearColor Armor=Bay%5==1 ? Blue*.80f : Blue;
                 Arc(0,1486,1928,209,A+.10,5.80,3,Armor);
-                Arc(0,1950,1958,209,A+.10,5.80,3,Armor);
+                Arc(0,1950,1958,209,A+.10,5.80,3,Armor,Shell,Side==0.);
                 Arc(0,1961,DiscRadius,194,A+.05,5.9,3,Bay%6<2?Gold:Pale);
                 Arc(0,1125,1280,221,A+.12,5.76,3,Armor);
                 for(double FaceX : {-1.,1.}) {
@@ -447,7 +492,13 @@ struct FBuilder
         // Set the flank walls apart to create a real 20 m-wide axial access socket.
         // The inner fit-out shares this structural shell and the apron datum.
         for(double S : {-1.,1.}) {
-            Slab(S*11,110,6,{2,110,12},Pale);
+            if(S>0)Slab(S*11,110,6,{2,110,12},Pale);
+            else {
+                // Cut the outer workshop wall to let the auxiliary tender berth open onto space.
+                Slab(-11,(55.+ShuttleStart)*.5,6,{2,ShuttleStart-55.,12},Pale);
+                Slab(-11,(165.+ShuttleEnd)*.5,6,{2,165.-ShuttleEnd,12},Pale);
+                Slab(-11,(ShuttleStart+ShuttleEnd)*.5,10.,{2,ShuttleEnd-ShuttleStart,4},Pale);
+            }
             Slab(S*47,141,14,{70,15,28},Ochre);
             for(int J=0;J<3;++J) {
                 const double X=S*(23+J*22.);
@@ -622,7 +673,12 @@ void FBuilder::TransferInterior()
     Block(0,RoomY,-.335,{2*R+.4,RoomLength,.72},Deck);
     Block(0,Mid,4.34,{2*W+.4,Length,.38},Slate);
     for(double S : {-1.,1.}) {
-        Block(S*(W+.10),Mid,2.1,{.20,Length,4.2},Slate);
+        if(S<0) {
+            for(const auto Span:{FVector2D(ReceivingDoorY,ShuttleStart),FVector2D(ShuttleEnd,OuterDoorY)})
+                Block(-W-.10,(Span.X+Span.Y)*.5,2.1,{.20,Span.Y-Span.X,4.2},Slate);
+            for(const auto Span:{FVector2D(0.,.76),FVector2D(3.58,4.2)})
+                Block(-W-.10,(ShuttleStart+ShuttleEnd)*.5,(Span.X+Span.Y)*.5,{.20,ShuttleEnd-ShuttleStart,Span.Y-Span.X},Slate);
+        } else Block(S*(W+.10),Mid,2.1,{.20,Length,4.2},Slate);
         Block(S*(W-.11),Mid,.29,{.24,Length,.52},Iron);
         Pipe(P(S*(W-.24),ReceivingDoorY+.8,.98),P(S*(W-.24),OuterDoorY-.8,.98),.065,Pale);
     }
@@ -637,6 +693,11 @@ void FBuilder::TransferInterior()
     for(int I=0;I<GalleryBays;++I) {
         const double Y=GalleryBayCenter(I), Bay=GalleryBayLength;
         for(double S : {-1.,1.}) {
+            if(S<0 && I>=ShuttleFirstBay && I<ShuttleEndBay) {
+                for(double J:{-1.,1.})Block(-W,Y+J*Bay*.5,2.13,{.34,.19,3.17},Petrol);
+                for(double H:{.763,3.58})Block(-W,Y,H,{.32,Bay,.14},Ochre);
+                continue;
+            }
             // Recessed cable trays alternate with enamel access doors below
             // the angled shoulders of the pressure liner.
             Block(S*(W-.06),Y,2.03,{.15,Bay-.50,1.72},Enamel);
@@ -764,7 +825,7 @@ void FBuilder::Publish(UProceduralMeshComponent& Hull) const
     Hull.ClearAllMeshSections();
     for(int I=0;I<LayerCount;++I) {
         const FSection& M=Layers[I];
-        Hull.CreateMeshSection_LinearColor(I,M.Vertices,M.Indices,M.Normals,M.UV,M.Colors,{},I==Shell || I==Fabric,false);
+        Hull.CreateMeshSection_LinearColor(I,M.Vertices,M.Indices,M.Normals,M.UV,M.Colors,{},I==Shell || I==Fabric || I==HullSkin,false);
     }
     static_assert(LayerCount==FirstDetailSection);
     for(int I=0;I<UE_ARRAY_COUNT(Detail);++I) {
@@ -774,6 +835,7 @@ void FBuilder::Publish(UProceduralMeshComponent& Hull) const
                 M.OffsetXY,M.OffsetZ,{},M.Colors,{},false,false);
     }
 }
+#include "MeridianServiceGeometry.inl"
 #include "MeridianHabitatGeometry.inl"
 #include "MeridianBerthGeometry.inl"
 #include "MeridianCityGeometry.inl"
@@ -782,10 +844,16 @@ void FBuilder::Publish(UProceduralMeshComponent& Hull) const
 void BuildHull(UProceduralMeshComponent& Hull,UProceduralMeshComponent& Rotor,UProceduralMeshComponent& Glass)
 {
     FBuilder Fixed,Wheel,Panes;
-    Fixed.Spine(); Fixed.Dock(); Fixed.TransferInterior();
+    Fixed.Exterior=true;
+    Fixed.Spine();Fixed.SpineServices();
+    Fixed.Exterior=false;
+    Fixed.Dock(); Fixed.TransferInterior();
     LiftLanding(Fixed,MeridianHabitat::Landing(0));
     BuildApronLock(Fixed);
-    Wheel.Disc(); Wheel.Habitat(Panes);
+    Wheel.Exterior=true;
+    Wheel.Disc();Wheel.DiscServices();
+    Wheel.Exterior=false;
+    Wheel.Habitat(Panes);
     Fixed.Publish(Hull); Wheel.Publish(Rotor);
     const FSection& M=Panes.Layers[Shell];
     Glass.CreateMeshSection_LinearColor(0,M.Vertices,M.Indices,M.Normals,M.UV,M.Colors,{},true,false);

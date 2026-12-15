@@ -23,6 +23,7 @@ FString UStationResidence::Prompt(const FDevice& D) const
     case EAction::Curtain:return On?TEXT("F  Draw curtain back"):TEXT("F  Close privacy curtain");
     case EAction::Reading:return On?TEXT("F  Reading light on"):TEXT("F  Reading light off");
     case EAction::Rest:return TEXT("F  Rest / rise");
+    case EAction::FlatDoor:return On?TEXT("F  Shut apartment door"):TEXT("F  Open apartment door");
     case EAction::Door:return On?TEXT("F  Close stall"):TEXT("F  Open stall");
     case EAction::Shower:return State.Shower==D.Id?TEXT("F  Stop shower"):TEXT("F  Start shower");
     case EAction::Toilet:return TEXT("F  Use WC");
@@ -44,7 +45,9 @@ FString UStationResidence::Prompt(const FDevice& D) const
     case EAction::Filter:return TEXT("F  Service drinking-water filter");
     case EAction::Recycle:return TEXT("F  Sort used cartridge");
     case EAction::Mineral:return TEXT("F  Inspect Meridian basalt");
-    case EAction::ToolBench:return TEXT("F  Run tool diagnostic");
+    case EAction::ToolBench:return State.SpareSeals>0?TEXT("F  Fit printed seal"):TEXT("F  Run tool diagnostic");
+    case EAction::Fabricate:case EAction::Analyse:case EAction::Dispatch:case EAction::Claim:case EAction::Purify:
+        return MachinePrompt(D);
     }
     return {};
 }
@@ -65,9 +68,22 @@ bool UStationResidence::Use(const FDevice& D,FVector Eye,FString& Reply)
     }
     switch(D.Action) {
     case EAction::Mineral:Reply=TEXT("M-04  /  Meridian surface basalt  /  Dock 01 to Kiln Market");break;
-    case EAction::ToolBench:Reply=TEXT("Service rig  /  continuity and seal test passed");break;
+    case EAction::ToolBench:
+        if(State.SpareSeals>0) {
+            --State.SpareSeals;++State.FittedSeals;
+            Reply=TEXT("New seal installed  /  leak test passed");
+        } else Reply=TEXT("Service rig  /  continuity and seal test passed");
+        break;
+    case EAction::Fabricate:case EAction::Analyse:case EAction::Dispatch:case EAction::Claim:case EAction::Purify:
+        return Operate(D,Reply);
     case EAction::Locker:case EAction::Drawer:case EAction::Fold:case EAction::Charge:
-    case EAction::Curtain:case EAction::Reading:case EAction::Door: {
+    case EAction::Curtain:case EAction::Reading:case EAction::Door:case EAction::FlatDoor: {
+        if(D.Action==EAction::FlatDoor && Setting(D.Id)) {
+            const FVector Delta=Eye-D.Touch;
+            if(FMath::Abs(Delta.Dot(D.Facing))<63. && Delta.Size()<171.) {
+                Reply=TEXT("Step clear of the doorway");return false;
+            }
+        }
         const bool On=!Setting(D.Id);
         if(On)State.Settings.Add(D.Id,true);else State.Settings.Remove(D.Id);
         RefreshProps(D.Id,true);
@@ -127,5 +143,6 @@ void UStationResidence::Restore(const FStationLifeState& Saved)
     if(uint8(State.Tray)>uint8(EStationTray::Used) || !Plan.Find(State.TraySource))State.Tray=EStationTray::None;
     if(State.Tray==EStationTray::None)State.TraySource=NAME_None;
     for(auto It=State.Settings.CreateIterator();It;++It)if(!It.Value() || !Plan.Find(It.Key()))It.RemoveCurrent();
+    RestoreMachines();
     Animation.Reset();PreviousShift=Shift();LastMinute=INDEX_NONE;++LightRevision;RefreshProps();
 }

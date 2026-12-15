@@ -4,52 +4,7 @@
 // berth in metres. The midships port side is deliberately open at frames 6–9.
 void AssemblyShip(FBuilder& M)
 {
-    constexpr int Frames=14,Sides=12;
-    const double Width[]={5.6,7.3,8.2,10.2,12.1,12.3,12.3,12.3,12.1,11.7,10.8,9.5,7.6,4.6,1.25};
-    const double Depth[]={5.0,5.3,5.2,5.8,6.7,7.,7.,7.,6.9,6.7,6.6,6.,4.9,3.2,.9};
-    auto Skin=[&](int Frame,double Angle,double Inset=0.) {
-        const double A=2.*UE_DOUBLE_PI*Angle/Sides;
-        return FVector((Width[Frame]-Inset)*FMath::Cos(A),-65.+Frame*9.1,6.+(Depth[Frame]-Inset*.6)*FMath::Sin(A));
-    };
-    M.Beam({0,-68.,2.8},{0,64.,3.15},2.35,3.16,Ochre);
-    for(int I=0;I<=Frames;++I)for(int J=0;J<Sides;++J) {
-        const FVector A=Skin(I,J),B=Skin(I,J+1);
-        M.Beam(A,B,.50,.56,I>=5 && I<=9?Gold:Pale);
-        if(I==Frames)continue;
-        const FVector C=Skin(I+1,J),D=Skin(I+1,J+1);
-        M.Beam(A,C,.29,.34,Slate);
-        const bool Open=I>=6 && I<=8 && J>=2 && J<=8;
-        if(Open) {
-            if((I+J)%2==0)M.Beam(Skin(I,J,.55),Skin(I+1,J+1,.55),.17,.20,Ochre);
-            continue;
-        }
-        const FLinearColor Ink=J==5 || J==6?(I==2 || I==10?Gold:Ivory):I%4==0?Pale:J<6?Blue:Slate;
-        const FVector AC=(C-A)*.025,BD=(D-B)*.025,AB=(B-A)*.025,CD=(D-C)*.025;
-        M.Face(Shell,Ink,A+AC+AB,C-AC+CD,D-BD-CD,B+BD-AB);
-        if(J==5 && I>1 && I<12) {
-            const FVector S=(B-A)*.61,T=(D-C)*.61;
-            M.Beam(A+S+(C-A)*.11-FVector(.08,0,0),C+T-(C-A)*.29-FVector(.08,0,0),.25,.32,
-                I%3?Ivory:Gold,I%3?Lamps:AmberLamps);
-        }
-    }
-    // Deck beams, cable carriers, a pressure drum and a matching module on
-    // the lift table make the order of assembly visible from the near gallery.
-    for(int I=5;I<=9;++I) {
-        const double Y=Skin(I,0).Y;
-        M.Beam({-9.5,Y,3.5},{9.5,Y,3.5},.4,.51,Pale);
-        M.Box({2.4,Y+2.6,4.30},{8.60,4.6,1.3},Blue);
-        M.Box({4.5,Y+2.5,5.03},{3.8,3.5,.12},Ivory);
-        M.Beam({-8.8,Y,3.15},{-8.8,Y+7.4,3.15},.15,.16,Ivory,Lamps);
-    }
-    for(double X:{-4.,0.,4.})M.Beam({X,-14.,4.95},{X,23.,4.95},.24,.29,X==0?Gold:Blue);
-    // Recessed stern bells, raised bridge and instrument windows.
-    for(double X:{-4.3,4.3})for(double Z:{3.5,8.3}) {
-        M.Beam({X,-69.,Z},{X,-60.5,Z},4.35,4.20,Pale);
-        M.Beam({X,-71.,Z},{X,-68.8,Z},3.90,3.76,Iron);
-        M.Beam({X,-71.25,Z},{X,-71.,Z},2.60,2.5,Blue);
-    }
-    M.Beam({0,28.,12.1},{0,49.,10.2},7.,3.2,Pale);
-    for(int I=0;I<5;++I)M.Box({-3.54,29.8+I*2.7,12.10-I*.21},{.13,1.9,.59},Cyan,Lamps);
+    // The ribbed pressure hull, open decks and power lines are authored in SM_GinkgoLiner.
     // Four independent assembly portals leave space beside the observation deck.
     for(double Y:{-50.,-12.,10.,48.}) {
         for(double X:{-16.4,16.4}) {
@@ -171,13 +126,6 @@ void CityModule(FBuilder& M,MeridianCity::EModule Kind)
         for(double Y:{-6.42,-4.54})M.Beam({78.19,Y,4.10},{78.19,Y,3.55},.065,.08,Iron);
         Box({64.,6.8,.90},{6.4,1.65,.15},Cream);
         for(double X:{61.35,66.65})Box({X,6.8,.42},{.23,1.17,.84},Green);
-        for(int I=0;I<7;++I) {
-            const double X=54.+I*3.4;
-            M.Face(Fabric,I%2?FLinearColor(.68,.36,.18):FLinearColor(.84,.68,.43),
-                {X,-7.8,4.42},{X+2.8,-7.8,4.42},{X+2.38,15.6,5.60},{X+.42,15.6,5.60});
-            M.Face(Fabric,I%2?FLinearColor(.68,.36,.18):FLinearColor(.84,.68,.43),
-                {X+.42,15.6,5.60},{X+2.38,15.6,5.60},{X+2.8,-7.8,4.42},{X,-7.8,4.42});
-        }
         break;
     case Park:
         // Bolt the garden directory to the back of a floor-mounted stanchion.
@@ -185,13 +133,108 @@ void CityModule(FBuilder& M,MeridianCity::EModule Kind)
         Box({97.,4.99,.075},{.48,.40,.15},Iron);
         for(double Y:{-15.,11.})Box({MeridianCity::PlanterX,Y,.32},{3.35,3.2,.64},Green);
         Box({MeridianCity::IrrigationX,7.6,.62},{2.5,1.2,1.24},Blue);break;
+    case WestSills: {
+        // The platform datum sits 19 cm below the carriage deck. Give each
+        // entrance a physical bevel up to the sill, including the sliding gap.
+        using namespace GinkgoStreet;
+        for(double CarY:{FirstCarY,SecondCarY})for(double D:{-DoorOffset,DoorOffset}) {
+            const double Y=CarY+D;
+            const FVector A(SillStart,Y,0.),B(SillEnd,Y,SillHeight),W(0.,.996,0.);
+            M.Face(Shell,Slate,A-W,B-W,B+W,A+W);
+            const FVector Edge(.024,0.,0.);
+            M.Face(Shell,Slate,B-W,B-W+Edge,B+W+Edge,B+W);
+            for(double S:{-1.,1.}) {
+                FVector L(0,S*.913,.004);
+                M.Beam(A+L,B+L,.053,.008,Gold,AmberLamps);
+            }
+            for(int J=1;J<7;++J) {
+                FVector Bar=FMath::Lerp(A,B,J/7.)+FVector(0,0,.004);
+                M.Beam(Bar-W*.851,Bar+W*.851,.021,.009,J==6?Ivory:Iron,J==6?Lamps:Trim,FVector::ZAxisVector,true);
+            }
+        }
+        break;
+    }
+    case TransferRamp: {
+        // Crossline A's south side passage rises from the west line datum.
+        // Keep the reduced floor collision continuous across the two landings.
+        namespace Link=GinkgoExchange;
+        constexpr double X=Link::X,H=Link::Half;
+        const auto& Turn=Link::Bend();
+        const double Left=X-H,Right=X+H;
+        const double Start=Turn.Y-H,Low=Link::Bottom();
+        Box({X,Start-.095,Turn.Z+1.62},{2*H+.36,.19,3.61},Green);
+        Box({X+H+.09,Turn.Y,Turn.Z+1.62},{.18,2*H,3.61},Green);
+        Box({X+H-.008,Turn.Y,Turn.Z+1.1},{.025,2.9,.072},Gold,AmberLamps);
+        for(double S:{-1.,1.})
+            Box({X+H-.01,Turn.Y+1.4*S,Turn.Z+1.67},{.03,.043,2.89},Ivory,Lamps);
+        auto Section=[&](double A,double B) {
+            const double U=Link::Floor(A),V=Link::Floor(B);
+            auto Ribbon=[&](double L,double R,double Z,FLinearColor C,ELayer Layer) {
+                M.Face(Layer,C,{L,A,U+Z},{R,A,U+Z},{R,B,V+Z},{L,B,V+Z});
+            };
+            Ribbon(Left,Right,0.,Slate,Shell);
+            Ribbon(Right,Left,-.19,Blue,Shell);
+            Ribbon(Right,Left,3.23,Blue,Shell);
+            Ribbon(Left,Right,3.39,Green,Shell);
+            for(double S:{-1.,1.}) {
+                if(S<0 && A==Start)continue; // gallery throat
+                const double Edge=X+H*S;
+                auto Wall=[&](double Side,double D,FLinearColor C) {
+                    const double T=Edge+S*D;
+                    M.Face(Shell,C,{T,A,U+1.60+Side*1.80},{T,B,V+1.60+Side*1.80},
+                        {T,B,V+1.60-Side*1.80},{T,A,U+1.60-Side*1.80});
+                };
+                Wall(S,0.,Pale);Wall(-S,.18,Green);
+                auto Strip=[&](double Offset,double Z,double W,double D,FLinearColor C,ELayer Layer) {
+                    const double T=Edge-S*Offset;
+                    M.Beam({T,A,U+Z},{T,B,V+Z},W,D,C,Layer,FVector::ZAxisVector,true);
+                };
+                Strip(.05,.45,.115,.9,Green,Trim);
+                Strip(.16,.95,.086,.092,Ochre,Shell);
+                Strip(.115,.18,.03,.041,Ivory,AmberLamps);
+                Strip(.12,3.06,.28,.32,Green,Trim);
+                Strip(.29,3.,.06,.068,Ivory,Lamps);
+            }
+            Ribbon(X-.23,X-.14,.009,Gold,AmberLamps);
+            Ribbon(X+.14,X+.23,.009,Cyan,Lamps);
+        };
+        Section(Start,Turn.Y+H);Section(Turn.Y+H,Low);Section(Low,Link::Top);Section(Link::Top,Link::Lip);
+        for(int I=0;I<9;++I) {
+            const double Y=FMath::Lerp(Low,Link::Top,I/8.),Z=Link::Floor(Y);
+            for(double S:{-1.,1.}) {
+                Box({X+S*1.56,Y,Z+1.97},{.13,.126,2.18},Green,Trim);
+                Box({X+S*1.474,Y,Z+2.03},{.05,.075,1.42},Gold,AmberLamps);
+            }
+            Box({X,Y,Z+3.16},{3.,.24,.14},Green,Trim);
+            Box({X,Y,Z+3.074},{1.63,.076,.04},Ivory,Lamps);
+        }
+        break;
+    }
+    case GardenPlatform:
     case Platform:
         // Coach coordinates; the negative X edge is inside the pressure hull.
         Box({-7.05,0.,-.18},{9.78,4.65,.36},Slate);
         Box({-7.05,0.,3.70},{9.8,4.65,.23},Blue);
         for(double Y:{-2.29,2.29}) {
-            Box({-7.05,Y,.48},{9.8,.14,.96},Green);
+            if(Y>0.) {
+                // Continuous screen between the sliding leaves and the new platform wing.
+                Box({-2.38,1.86,1.69},{.12,.91,3.38},Green);
+                continue;
+            }
+            if(Kind==GardenPlatform && Y<0.) {
+                for(auto Ends:{FVector2D(-11.95,GinkgoExchange::X-GinkgoExchange::Half),
+                               FVector2D(GinkgoExchange::X+GinkgoExchange::Half,-2.15)})
+                    Box({(Ends.X+Ends.Y)/2.,Y,.48},{Ends.Y-Ends.X,.14,.96},Green);
+            }else Box({-7.05,Y,.48},{9.8,.14,.96},Green);
             for(double X:{-10.7,-6.5,-2.45})Post(X,Y,3.7,Cream);
+        }
+        if(Kind==GardenPlatform) {
+            for(double S:{-1.,1.}){
+                Box({GinkgoExchange::X+S*1.59,-2.29,1.77},{.109,.22,3.54},Green);
+                Box({GinkgoExchange::X+S*1.59,-2.163,1.77},{.055,.035,2.89},Gold,AmberLamps);
+            }
+            Box({GinkgoExchange::X,-1.165,.009},{.09,2.32,.018},Gold,AmberLamps);
+            Box({-6.,0.,.009},{5.1,.09,.018},Gold,AmberLamps);
         }
         Box({-2.33,0,.015},{.26,4.22,.028},Ochre,Trim);
         Box({-6.6,1.94,1.18},{.65,.22,1.37},Blue);
@@ -221,19 +264,11 @@ void CityModule(FBuilder& M,MeridianCity::EModule Kind)
         Box({-.054,0,1.5},{.018,1.17,.78},Blue,Trim);
         Box({0,0,.26},{.103,1.4,.19},Ochre,Trim);break;
     case Market:
-        // The market directory spans the public aisle on a bracket from the stall canopy.
-        Box({90.02,-26.75,3.94},{5.06,.15,.16},Ochre);
-        Box({87.54,-26.75,1.96},{.15,.19,3.92},Green);
-        for(double X:{89.6,92.4})Box({X,-26.75,3.77},{.075,.085,.33},Iron);
-        for(int I=0;I<6;++I) {
-            double Y=-33.+I*11.5;
-            const double H=I<2?2.:1.02;
-            Box({87.,Y,H*.5},{2.45,5.5,H},I<2?Green:Plum);
-            if(I>=2)Box({87.,Y,.96},{2.85,5.7,.12},Cream);
-            Box({87.7,Y,3.0},{4.4,6.2,.28},I%2?Plum:Ochre);
-            for(double End:{-2.9,2.9})Post(85.75,Y+End,3.02,Green);
-            for(int Stripe=0;Stripe<8;++Stripe)Box({89.76,Y-2.67+Stripe*.76,2.78},{.19,.73,.39},Stripe%2?Cream:Plum,Fabric);
-        }
+        // The market directory spans the public aisle on a bracket from the receiving hall.
+        Box({93.96,-26.75,3.94},{5.28,.15,.16},Ochre);
+        M.Beam({91.43,-26.75,5.21},{94.62,-26.75,3.98},.14,.15,Green);
+        for(double X:{92.75,95.55})Box({X,-26.75,3.77},{.075,.085,.33},Iron);
+        // The workshops, dining room and pipe galleries are part of SM_KilnMarket.
         // At 43 m along this tangent the curved deck is already about 0.48 m higher.
         Box({100.6,43.12,1.27},{1.14,1.55,.16},Cream);
         Box({100.6,43.12,.823},{.25,.57,.735},Green);

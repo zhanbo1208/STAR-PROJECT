@@ -13,8 +13,11 @@ namespace MeridianStation
     constexpr double GalleryHalfWidth = 3.6;
     constexpr int GalleryBays = 8;
     constexpr double GalleryBayLength = (GalleryEntryY-2.-ReceivingDoorY)/GalleryBays;
+    constexpr int ShuttleFirstBay=4, ShuttleEndBay=7;
+    constexpr double ShuttleStart=ReceivingDoorY+ShuttleFirstBay*GalleryBayLength;
+    constexpr double ShuttleEnd=ReceivingDoorY+ShuttleEndBay*GalleryBayLength;
     constexpr double GalleryBayCenter(int Bay) { return ReceivingDoorY+(Bay+.5)*GalleryBayLength; }
-    constexpr int FirstDetailSection=9;
+    constexpr int FirstDetailSection=11;
     // Fine fittings and secondary webs fade over the last third of each range.
     inline double DetailRangeM(int Section) { return ((Section-FirstDetailSection)%2)==0 ? 1350. : 6800.; }
     void BuildHull(UProceduralMeshComponent& Hull,UProceduralMeshComponent& Rotor,UProceduralMeshComponent& Glass);

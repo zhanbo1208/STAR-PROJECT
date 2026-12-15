@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Game,
     [Parameter(Mandatory)][string]$OutputDir,
-    [ValidateSet('Functional','Perf','Film')][string]$Group='Functional'
+    [ValidateSet('Functional','Perf','Film','ProcessFilm')][string]$Group='Functional'
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -25,12 +25,19 @@ switch($Group){
         Run 'HabitatStability' 'Walk18' 1280 720 18
         Run 'HabitatLighting' 'Lighting' 1600 900 30
         Run 'HabitatGlazing' 'Glazing' 1280 720 30
+        Run 'StationMachineAudit' 'MachineAudit' 1280 720 30
+        Run 'StationProcessAccess' 'ProcessAccess' 1280 720 30
+        Run 'StationWorksWalk' 'WorksWalk' 1280 720 30 @('-SurveyTestProfile=WorksWalk',"-UserDir=$dest/Profile-WorksWalk")
+        Run 'StationMachineUse' 'MachineUse' 1280 720 30 @() $true
         Run 'StationCitySystems' 'CitySystems' 1280 720 30
+        Run 'GinkgoConcourse' 'TransferClearance' 1280 720 30
+        Run 'GinkgoOperations' 'WestDoors' 1280 720 30
+        Run 'GinkgoExchange' 'Interchange' 1440 810 24 @('-WestHUD','-SurveyTestProfile=Interchange',"-UserDir=$dest/Profile-Interchange")
         Run 'StationCityWalk' 'CityWalk' 1280 720 30 @('-SurveyTestProfile=CityWalk',"-UserDir=$dest/Profile-CityWalk")
         Run 'StationLifeWalk' 'LifeWalk' 1280 720 30 @('-SurveyTestProfile=LifeWalk',"-UserDir=$dest/Profile-LifeWalk")
         $legacy=Get-ChildItem (Join-Path $root 'Build/GravityHabitats/Windows/StarProject/Saved/SaveGames') -Filter 'SurveyTest_Hab_*.sav' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -First 1
         if($legacy){Run 'StationLifeSystems' 'Legacy' 1280 720 30 @("-ResidenceLegacy=$($legacy.FullName)")}
-        foreach($site in @('Garden','Train','Yard')){
+        foreach($site in @('Garden','Train','Yard','Works')){
             $profile=Join-Path $dest ("Profile-"+$site)
             $state=Join-Path $dest ($site+'.pose')
             $flags=@("-UserDir=$profile","-SurveyTestProfile=City$site","-CityStateFile=$state","-CitySave=$site")
@@ -46,6 +53,7 @@ switch($Group){
         Run 'StationCitySurvey' 'Perf-1080' 1920 1080 0
         Run 'StationCitySurvey' 'Perf-1440' 2560 1440 0
     }
+    'ProcessFilm' {Run 'StationMachineUse' 'ProcessFilm' 1600 900 30 @('-ProcessFilm') $true}
     'Film' {Run 'StationCityVoyage' 'Voyage' 1600 900 24 @('-CityFilm') $true}
 }
 if($script:failed.Count){Write-Output ("Failed: "+($script:failed -join ', '));exit 1}

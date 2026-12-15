@@ -1,8 +1,27 @@
 # 子午港主城表面
 
-核心路线从子午快线经主城总站、枢纽、玻璃天桥到商贸圆顶的 Geological Exchange。项目以厘米建模，城市布局使用米。远处塔楼的白色包板、深蓝窗带和带冠塔顶与可步行的拱廊使用同一批表面。路标、灯条与交易屏有独立的发光面。
+核心路线从子午快线经主城总站、枢纽、玻璃天桥到商贸圆顶的 Geological Exchange。项目以厘米建模，城市布局使用米。主城、空港与沿街建筑采用浅色石材、深青色搪瓷和氧化红金属。交通线路沿用已有的站台、玻璃罩、端部屏蔽罩和灯带。
 
-## 从工程重新生成
+## 主城和空港
+
+地块测绘表及建筑资产选自 [PR #21 的 OrbitsAndFlight 子项目](https://github.com/zhanbo1208/STAR-PROJECT/tree/aebd391511003ef3ae0db8f7d11c21bbdc99b8ae/Playtests/OrbitsAndFlight)。已选用的 UE 资产和依赖随本工程保存。以下步骤使用本地资产。
+
+- `Content/SurveyData/MeridianDistricts.csv` 中的 P 行定义地块中心、宽深、朝向和用途，R 行定义道路端点与宽度。东西坐标相对主城基准点。更新地块时，保留地块编号可维持同一片区的立面变化。
+- `MeridianExterior.cpp` 按地块朝向采样坡度，给每幢建筑补水平基础。地块先避让可进入的街区，再按五条城区线的实际路径限制高度。外墙窗格用 `M_WorkroomWindows`，横向石材用 `M_LimeBand`。
+- `CityInteriors.cpp` 和 `CivicInterchange.cpp` 将窗框、基座与圆顶支撑配色对齐。有人活动的楼层保留 `M_CurtainGlass`，商贸穹顶保留 `M_ArcadeGlass`。模拟窗格仅覆盖不可进入的基座和背景楼。
+- `MeridianAirfield.cpp` 从 12 个原有机位读取坐标。后场维修库、辅助厅和地勤机坪属于场景布置，机位编号、登机口和换乘点不变。
+
+改动布局后，先编译编辑器，再用 UE 在原关卡内重建并重新加载检查。运行前关闭正在读取这张地图的试玩实例。
+
+```powershell
+$engine = 'E:/UNREAL ENGINE/UE_5.8'
+.\BuildEditor.ps1 -EngineRoot $engine
+& "$engine/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/StarProject.uproject" "-ExecutePythonScript=$PWD/Tools/BakeMeridianTransit.py" -NullRHI -unattended -NoP4 -NoSound -stdout
+```
+
+日志中应出现 `MERIDIAN_REFIT_RELOADED`。运行 `StarProject.Settlement.MeridianArchitecture` 可检查窗材、地块数据和机位净空。加上 `-DistrictViews="输出目录"` 和 `-RenderOffscreen` 可保存主城、空港及室内外视角。另用 `MeridianPort` 检查地块重叠、沿街距离和快线净空，用 `IndoorCity` 与 `CivicInteriorFinishes` 检查通行、圆顶支点和住宅窗带。
+
+## 重新生成站内和步行路线的表面
 
 在仓库根目录使用带 NumPy、Pillow 的 Python，UE 版本为 5.8.4。
 

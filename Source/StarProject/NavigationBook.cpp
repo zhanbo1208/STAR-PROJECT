@@ -37,6 +37,15 @@ public:
         Form->AddSlot().AutoHeight().Padding(0,6)[SAssignNew(Name,SEditableTextBox).HintText(FText::FromString(TEXT("Waypoint name")))];
         auto Row=SNew(SHorizontalBox);
         auto Button=[](const TCHAR* Label,TFunction<FReply()> Fn){return SNew(SButton).Text(FText::FromString(Label)).OnClicked_Lambda(MoveTemp(Fn));};
+        if (Pilot->CanChangeVessel())
+        {
+            const TCHAR* Change = Pilot->IsSurveyLaunch() ? TEXT("Hangar   /   Return to original ship") : TEXT("Hangar   /   Switch to Survey Launch");
+            Form->InsertSlot(1).AutoHeight().Padding(0,4)[Button(Change,[this]{
+                if (Pilot->ChangeVessel()) Pilot->CloseNavigation();
+                else Status->SetText(FText::FromString(TEXT("Stand beside your parked ship in the hangar.")));
+                return FReply::Handled();
+            })];
+        }
         Row->AddSlot().AutoWidth()[Button(TEXT("Mark here"),[this]{const bool OK=Pilot->MarkPosition(Name->GetText().ToString(),Pilot->GetActorLocation(),TEXT(""));Set(OK,TEXT("Marked"),TEXT("Enter a name"));return FReply::Handled();})];
         Row->AddSlot().AutoWidth()[Button(TEXT("Rename selected"),[this]{Set(Pilot->RenameSelected(Name->GetText().ToString()),TEXT("Renamed"),TEXT("Select a journal entry and enter a name"));return FReply::Handled();})];
         Form->AddSlot().AutoHeight()[Row];

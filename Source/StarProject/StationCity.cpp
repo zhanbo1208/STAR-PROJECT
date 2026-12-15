@@ -1,4 +1,6 @@
 #include "StationCity.h"
+#include "GinkgoStreet.h"
+#include "GinkgoExchange.h"
 #include "SurveyMode.h"
 #include "SurveyOrbitalStation.h"
 #include "MeridianStationMesh.h"
@@ -81,7 +83,7 @@ UProceduralMeshComponent* UStationCity::Mount(EModule Type,USceneComponent* Pare
     for(int I=MeridianStation::FirstDetailSection;I<Part->GetNumSections();++I)
         Part->SetMaterial(I,Station->RotorMesh()->GetMaterial(0));
     Part->RegisterComponent();
-    if(Type==EModule::Platform || Type==EModule::Train || Type==EModule::Yard) {
+    if(Type==EModule::Platform || Type==EModule::GardenPlatform || Type==EModule::Train || Type==EModule::Yard) {
         auto* G=NewObject<UHabitatRotorMesh>(Station);DeckMeshes.Add(G);G->SetupAttachment(Part);
         G->SetMobility(EComponentMobility::Movable);G->SetMaterial(0,Station->WindowMesh()->GetMaterial(0));
         G->SetCollisionEnabled(ECollisionEnabled::QueryOnly);G->SetCollisionResponseToAllChannels(ECR_Block);
@@ -96,21 +98,71 @@ UProceduralMeshComponent* UStationCity::Mount(EModule Type,USceneComponent* Pare
             for(double X:{-2.13,2.13})for(auto Y:{FVector2D(-6.78,-1.39),FVector2D(1.39,6.78)})
                 Pane({X,Y.X,.75},{X,Y.Y,.75},{X,Y.Y,2.68},{X,Y.X,2.68});
             for(double Y:{-6.75,6.75})Pane({-2.13,Y,1.18},{2.13,Y,1.18},{2.13,Y,2.55},{-2.13,Y,2.55});
-        } else if(Type==EModule::Platform){
-            for(double Y:{-2.27,2.27})Pane({-11.95,Y,.94},{-2.28,Y,.94},{-2.28,Y,3.60},{-11.95,Y,3.60});
+        } else if(Type==EModule::Platform || Type==EModule::GardenPlatform){
+            auto Side=[&](double Y,double A,double B){Pane({A,Y,.94},{B,Y,.94},{B,Y,3.60},{A,Y,3.60});};
+            // A full-height pressure envelope leaves the platform door and ramp untouched.
+            for(double X:{WingBack,WingScreen})
+                Pane({X,WingStart,.45},{X,WingEnd,.45},{X,WingEnd,9.98},{X,WingStart,9.98});
+            auto EndPane=[&](double Y,double Bottom) {
+                Pane({WingBack,Y,Bottom},{WingScreen,Y,Bottom},{WingScreen,Y,9.98},{WingBack,Y,9.98});
+            };
+            EndPane(WingEnd,.85);
+            EndPane(WingStart,3.63);
+            Pane({WingBack,WingStart,9.98},{WingScreen,WingStart,9.98},{WingScreen,WingEnd,9.98},{WingBack,WingEnd,9.98});
+            if(Type==EModule::GardenPlatform) {
+                Side(-2.27,-11.95,GinkgoExchange::X-GinkgoExchange::Half);
+                Side(-2.27,GinkgoExchange::X+GinkgoExchange::Half,-2.28);
+            }else Side(-2.27,-11.95,-2.28);
         } else {
             for(double Y:{-2.01,2.01})for(auto X:{FVector2D(104.5,110.4),FVector2D(115.6,173.7)})
                 Pane({X.X,Y,.03},{X.Y,Y,.03},{X.Y,Y,4.48},{X.X,Y,4.48});
             for(double X:{110.51,115.49})Pane({X,-30.1,0},{X,-2.1,0},{X,-2.1,4.4},{X,-30.1,4.4});
             Pane({179.96,-1.5,1.08},{179.96,17.4,1.08},{179.96,17.4,4.35},{179.96,-1.5,4.35});
         }
-        G->CreateMeshSection_LinearColor(0,V,Ids,N,UV,TArray<FLinearColor>(),TArray<FProcMeshTangent>(),true);G->RegisterComponent();
+        G->CreateMeshSection_LinearColor(0,V,Ids,N,UV,TArray<FLinearColor>(),TArray<FProcMeshTangent>(),true);
+        if(Type==EModule::GardenPlatform) {
+            V.Reset();N.Reset();UV.Reset();Ids.Reset();
+            auto* Dew=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/OrbitalStation/City/Ginkgo/M_TideportDew"));
+            G->SetMaterial(1,Dew?Dew:Station->WindowMesh()->GetMaterial(0));
+            for(int I=0;I<3;++I) {
+                // Match the bronze ribs in UpperGardens.greenhouse. Only omit
+                // panes facing an actual bridge. The same sections block the capsule.
+                const FVector Centre(-8.542,5.97+7.31*I,5.32);
+                auto Glass=[&](int J,double Height,double Radius=2.36){
+                    const double A=2.*UE_DOUBLE_PI*J/48.;
+                    return Centre+FVector(Radius*FMath::Cos(A),Radius*FMath::Sin(A),Height);
+                };
+                auto Cap=[&](int J,int K){
+                    const double T=K*UE_DOUBLE_PI/28.;
+                    return Glass(J,2.424+1.225*FMath::Sin(T),2.36*FMath::Cos(T));
+                };
+                for(int J=0;J<48;++J){
+                    if(!((I<2 && J>=8 && J<16) || (I>0 && J>=32 && J<40)))
+                        Pane(Glass(J,.0),Glass(J+1,.0),Glass(J+1,2.424),Glass(J,2.424));
+                    for(int K=0;K<12;K+=2)
+                        Pane(Cap(J,K),Cap(J+1,K),Cap(J+1,K+2),Cap(J,K+2));
+                    if(J%2==0)Pane(Cap(J,12),Cap(J+1,12),Cap(J+2,12),Centre+FVector(0,0,3.649));
+                }
+                if(I<2) {
+                    // Specimen cloches share the mist coating and sit over the potting benches.
+                    auto Bell=[&](int J,int K) {
+                        const double T=K*UE_DOUBLE_PI/20.,A=J*UE_DOUBLE_PI/16.;
+                        const double R=.192*FMath::Cos(T);
+                        return Centre+FVector(1.576+R*FMath::Cos(A),R*FMath::Sin(A),.966+.537*FMath::Sin(T));
+                    };
+                    for(int J=0;J<32;++J)for(int K=0;K<9;K++)
+                        Pane(Bell(J,K),Bell(J+1,K),Bell(J+1,K+1),Bell(J,K+1));
+                }
+            }
+            G->CreateMeshSection_LinearColor(1,V,Ids,N,UV,TArray<FLinearColor>(),TArray<FProcMeshTangent>(),true);
+        }
+        G->RegisterComponent();
     }
     return Part;
 }
 void UStationCity::SetViewAnchor(FVector WorldEye)
 {
-    if(Station)StreamBuildings();
+    if(Station){StreamBuildings();UpdateGinkgo(WorldEye);}
     for(auto& Mesh:DeckMeshes) {
         const FVector Eye=Mesh->GetComponentTransform().InverseTransformPosition(WorldEye);
         const bool NearbyGuide=Mesh.Get()==Guideway && FMath::Abs(Eye.X)<35000. &&
@@ -135,13 +187,34 @@ void UStationCity::BuildCity()
     InstallAtlas(H);
     for(double X:{19.,34.4,49.})Practical(Station,H,{X,6.,8.3},1850,22,{.75,.90,1.},5.);
     auto* C=Mount(EModule::Court,Wheel,MeridianHabitat::DeckFrame(0,0));
-    Board(Station,C,{78.23,-5.48,3.30},0,TEXT("LANTERN COURT\n22 EAST  /  TEA & HOMES  ^"),19,Mint,
+    Board(Station,C,{78.23,-5.48,3.30},0,TEXT("LANTERN COURT\n22 EAST  /  TEA & HOMES  ^\n22 WEST  /  GINKGO STREET  ^"),19,Mint,
         TEXT("LANTERN COURT\nLIFT 01  /  DOCK 01  ^"));
     Board(Station,C,{91.3,18.,2.84},-90,TEXT("GLASS GARDEN  ^\nCROSSLINE  A"),13,Mint);
     auto* P=Mount(EModule::Park,Wheel,MeridianHabitat::DeckFrame(0,1.2));
     Board(Station,P,{97.,4.9,2.6},-90,TEXT("GLASS GARDEN\nREADING  /  CROSSLINE  >"),15,Mint);
     auto* M=Mount(EModule::Market,Wheel,MeridianHabitat::DeckFrame(0,183.));
-    Board(Station,M,{91.,-26.8,3.50},-90,TEXT("KILN MARKET\nFREIGHT    /    FOOD    /    KEEL YARD  ^"),19,Amber,
+    // Each landmark shares its physical module's datum with the signs,
+    // equipment and lamps. Keep it in a single local frame as the wheel turns.
+    auto InstallLandmark=[&](USceneComponent* Parent,const TCHAR* Name,double X=0.,const TCHAR* Kit=TEXT("Blocks")) {
+        const FString Path=FString::Printf(TEXT("/Game/Survey/OrbitalStation/City/%s/SM_%s"),Kit,Name);
+        auto* Interior=NewObject<UStaticMeshComponent>(Station);
+        Interior->SetupAttachment(Parent);Interior->SetMobility(EComponentMobility::Movable);
+        Interior->SetRelativeLocation(FVector(X*100.,0,0));
+        Interior->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        Interior->SetCanEverAffectNavigation(false);Interior->SetCullDistance(48000.f);
+        Interior->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Interior->SetCollisionResponseToAllChannels(ECR_Block);
+        Interior->RegisterComponent();
+        return Interior;
+    };
+    InstallLandmark(P,TEXT("GlassGarden"));
+    InstallLandmark(M,TEXT("KilnMarket"));
+    const TCHAR* Trades[]={TEXT("01   /   GOODS IN"),TEXT("02   /   SORTING"),TEXT("03   /   MINERAL EXCHANGE"),
+        TEXT("04   /   SEAL REPAIR"),TEXT("05   /   KILN KITCHEN"),TEXT("06   /   TERRACE CAFE")};
+    const double DoorsY[]={-33.,-21.5,-10.,1.5,13.,23.16};
+    for(int I=0;I<6;++I)
+        Board(Station,M,{(I<2?91.47:I<4?91.05:91.73)+.427,DoorsY[I]+.46,3.67},0,Trades[I],16,I/2==1?Mint:Amber);
+    Board(Station,M,{94.15,-26.8,3.50},-90,TEXT("KILN MARKET\nFREIGHT    /    FOOD    /    KEEL YARD  ^"),19,Amber,
         TEXT("KILN MARKET\nCROSSLINE B  /  GLASS GARDEN  ^"));
     auto* Y=Mount(EModule::Yard,Wheel,YardFrame());
     Board(Station,Y,{111.,0.,3.15},180,TEXT("KEEL YARD   /   PUBLIC GALLERY\n<  PANORAMA        FINAL JOIN  >"),18,White);
@@ -163,9 +236,8 @@ void UStationCity::BuildCity()
     for(double X:ExhibitX)Practical(Station,Y,{X,0,4.24},300,15,{.83,.94,.95},2.8);
     Guideway=Mount(EModule::Guideway,Wheel,FTransform::Identity);
     Car=Mount(EModule::Train,Wheel,RailFrame(0));
-    Board(Station,Car,{1.85,0,1.96},180,TEXT("CROSSLINE\nF   DEPART"),14,Amber);
+    InstallRailDisplays(Car, 0);
     Board(Station,Car,{-2.04,2.51,2.67},0,TEXT("EXIT  /  PLATFORM"),12,Mint);
-    CabinStatus=Board(Station,Car,{1.99,-3.8,2.46},180,{},12,Mint);
     Practical(Station,Car,{0,0,2.88},240,9,{.86,.97,1.});
     for(const auto& F:LivingLights) {
         auto* Parent=F.Site==EModule::Court?C:F.Site==EModule::Park?P:M;
@@ -173,6 +245,7 @@ void UStationCity::BuildCity()
             F.Kind==ELight::Stall?FLinearColor(1.,.76,.49):FLinearColor(1.,.84,.61);
         auto* L=Practical(Station,Parent,F.At-FVector(0,0,.04),F.Lumens,F.Radius,Tint,F.Width);
         L->ComponentTags.Add(TEXT("LivingFixture"));L->SetSpecularScale(.035f);
+        L->SetCastShadows(F.Kind==ELight::Stall || F.Lumens>=490.f);
         L->MaxDrawDistance=(F.Radius+37.f)*100.f;L->MaxDistanceFadeRange=1000.f;
         if(F.Kind==ELight::Stall)ShopLights.Add(L);
     }
@@ -181,14 +254,48 @@ void UStationCity::BuildCity()
     Equipment.Add(Loop(Station,M,{87.,13.,1.},TEXT("KilnService"),34));
     Equipment.Add(Loop(Station,Y,{179.,8.,6.},TEXT("YardHoist"),90));
     BuildDistricts(Wheel);
+    BuildGinkgo(Wheel);
+    BuildLocal(Wheel);
+    BuildPassengerHalls(Wheel);
+    BuildPortHalls(H,C,Y,Ship);
+    BuildPromenades(P,M);
+    LocalMotor=Loop(Station,LocalCars,{GinkgoStreet::LocalRailX,3.,.33},TEXT("CrosslineMotor"),52);
     for(int Bank=0;Bank<3;++Bank) {
-        auto* Parent=Bank==0?Car.Get():Mount(EModule::Platform,Wheel,RailFrame(Bank-1));
+        auto* Parent=Bank==0?Car.Get():Mount(Bank==1?EModule::GardenPlatform:EModule::Platform,Wheel,RailFrame(Bank-1));
         for(int Side:{-1,1})Doors.Add(Mount(EModule::Leaf,Parent,FTransform::Identity));
         if(Bank) {
+            const bool Garden=Bank==1;
+            BuildPlatformWing(Parent,Garden);
+            auto* Lobby=InstallLandmark(Parent,Garden?TEXT("ReadingHall"):TEXT("BaggageHall"),-RailX);
+            const auto Name=Garden?TEXT("A    /    GARDEN READING HALL"):TEXT("B    /    BAGGAGE EXCHANGE");
+            for(double X:{48.6,76.7}) {
+                Board(Station,Lobby,{X-.324,0,4.12},180,TEXT("CROSSLINE   >   PLATFORM"),32,White);
+                Board(Station,Lobby,{X+.324,0,4.12},0,Name,32,Garden?Mint:Amber);
+            }
+            if(!Garden)for(double Side:{-1.,1.}) {
+                Board(Station,Lobby,{58.24,Side*3.43,3.69},-Side*90.,Side<0?TEXT("01  /  BAG DROP"):TEXT("02  /  BAG DROP"),18,Amber);
+                Board(Station,Lobby,{48.95,Side*3.48,2.91},-Side*90.,TEXT("FABRICATION    B23-S3   /   LAB    B22-N3"),10,Mint);
+            }
+            for(double Yd:{-7.8,7.8})for(double X:{55.,70.})
+                Practical(Station,Lobby,{X,Yd,5.54},520.f,14.f,Garden?FLinearColor(.93f,.89f,.74f):FLinearColor(.76f,.91f,1.f),4.9f);
             Board(Station,Parent,{-10.92,0,3.27},180,FString(TEXT("CROSSLINE   /   "))+StopName(Bank),16,Amber);
             Board(Station,Parent,{-6.6,1.79,1.76},-90,TEXT("F   CALL TRAIN"),9,Mint);
             PlatformStatus.Add(Board(Station,Parent,{-3.10,0,2.99},180,{},13,White));
-            Board(Station,Parent,{-10.75,-1.77,2.35},0,Bank==1?TEXT("LANTERN COURT   /   LIFT 01\nDOCK 01  >"):TEXT("KILN MARKET  >\nKEEL YARD  ^"),13,Mint);
+            if(Garden){
+                namespace Link=GinkgoExchange;
+                auto* Ramp=Mount(EModule::TransferRamp,Wheel,RailFrame(0.));
+                Board(Station,Parent,{Link::X,-2.143,2.81},90,TEXT("L01   /   WEST LINE\nGINKGO STREET    ^"),17,Amber,
+                    TEXT("<    CROSSLINE  A\nGLASS GARDEN    >"));
+                Board(Station,Parent,{-9.49,0,2.85},0,TEXT("L01   /   GINKGO    >"),15,Amber);
+                for(double Yd:{Link::Bend().Y,-24.,-18.,-12.,-6.})
+                    Practical(Station,Ramp,{Link::X,Yd,Link::Floor(Yd)+2.96},125.f,8.f,{1.f,.9f,.72f},1.8f);
+                Board(Station,Ramp,{Link::X+1.52,Link::Bend().Y,Link::Bend().Z+1.81},180,
+                    TEXT("CROSSLINE  A    >\nB   /   KILN MARKET"),17,Mint);
+                Board(Station,Ramp,{Link::X,Link::Bend().Y-1.51,Link::Bend().Z+1.81},90,
+                    TEXT("<    GINKGO STREET\nL01   /   WEST LINE"),17,Amber);
+                auto* Gate=InstallLandmark(Parent,TEXT("GinkgoGardenGate"),-RailX,TEXT("Ginkgo"));
+                Practical(Station,Gate,{GinkgoStreet::GardenX+.625,0,3.243},165,5.8,{1.,.819,.536},1.84f);
+            }else Board(Station,Parent,{-10.75,-1.77,2.35},0,TEXT("<   KILN MARKET\n<   KEEL YARD"),13,Mint);
             Practical(Station,Parent,{-6.7,0,3.48},245,13,{1.,.82,.58});
         }
     }
@@ -206,50 +313,116 @@ void UStationCity::PlaceDoors()
 }
 void UStationCity::UpdateBoards()
 {
-    if(CabinStatus)CabinStatus->SetText(FText::FromString(FString::Printf(TEXT("%s\n%s"),
-        Phase==ERailPhase::Running?TEXT("NEXT STOP"):Phase==ERailPhase::Closing?TEXT("DOORS CLOSING"):TEXT("PLATFORM"),
-        StopName(Destination()))));
     for(int Stop:{1,2})if(PlatformStatus.IsValidIndex(Stop-1)) {
         const FString Status=OpenAt(Stop)?TEXT("BOARD NOW"):Phase==ERailPhase::Running?TEXT("IN SERVICE"):TEXT("CALL / WAIT");
         PlatformStatus[Stop-1]->SetText(FText::FromString(FString::Printf(TEXT("%s   >   %s\n%s"),StopName(Stop),StopName(3-Stop),*Status)));
     }
 }
+double UStationCity::CrosslineSpeed() const
+{
+    if(Phase!=ERailPhase::Running)return 0.;
+    // Derivative of the fifth-order distance curve in metres per second.
+    const double U=Ride*(1.-Ride);
+    return MeridianHabitat::FloorRadius*UE_DOUBLE_PI*30.*U*U/RideSeconds;
+}
+
+int UStationCity::CrosslineSeconds() const
+{
+    if (Phase == ERailPhase::Open) return FMath::CeilToInt(DwellSeconds - Time);
+    if (Phase == ERailPhase::Running) return FMath::CeilToInt((1. - Ride) * RideSeconds);
+    return 0;
+}
+
+FString UStationCity::CrosslineInfo(int Stop) const
+{
+    const int Next=Destination();
+    const int ETA=CrosslineSeconds();
+    if(Stop) {
+        if(OpenAt(Stop))return FString::Printf(TEXT("Board for %s    /    Doors close in %d s"),
+            StopName(3-At),ETA);
+        if(Next!=Stop)return ReturnRequested?TEXT("Return requested    /    Wait behind the line"):
+            Phase==ERailPhase::Closing?TEXT("F    Reopen doors"):TEXT("F    Call Crossline");
+        if(Phase==ERailPhase::Running)return FString::Printf(TEXT("Arriving in %d s    /    Stand clear"),ETA);
+        return Phase==ERailPhase::Closing?TEXT("On its way    /    Wait behind the line"):TEXT("Doors opening");
+    }
+    if(Phase==ERailPhase::Running)return FString::Printf(TEXT("%s    /    %d s    /    %.0f km/h"),
+        StopName(Next),ETA,CrosslineSpeed()*3.6);
+    if(Phase==ERailPhase::Open)return FString::Printf(TEXT("%s    /    F  Depart for %s    /    %d s"),
+        StopName(At),StopName(3-At),ETA);
+    return FString(Phase==ERailPhase::Closing?TEXT("Closing    >    "):TEXT("Opening    /    "))+StopName(Next);
+}
+
 void UStationCity::Call(int Stop)
 {
     if(Stop<1||Stop>2)return;
-    if(Stop==At && Phase==ERailPhase::Running){ReturnRequested=true;return;}
-    if(Stop!=At && Phase==ERailPhase::Opening){ReturnRequested=true;return;}
-    if(Stop!=At && Phase==ERailPhase::Open){Depart();return;}
-    if(Stop==At && Phase==ERailPhase::Closing){Phase=ERailPhase::Opening;UpdateBoards();}
-    if(Stop==At)Time=0.;
+    if(Phase==ERailPhase::Running) {
+        if(Stop==At)ReturnRequested=true;
+        return;
+    }
+    if(Stop!=At) {
+        if(Phase==ERailPhase::Opening)ReturnRequested=true;
+        else if(Phase==ERailPhase::Open)Depart();
+        return;
+    }
+    Time=0.;ReturnRequested=false;
+    if(Phase==ERailPhase::Closing){Phase=ERailPhase::Opening;UpdateBoards();}
 }
-void UStationCity::Depart() { if(Phase==ERailPhase::Open){Phase=ERailPhase::Closing;Time=0.;UpdateBoards();} }
+void UStationCity::Depart()
+{
+    if(Phase==ERailPhase::Open){Phase=ERailPhase::Closing;Time=0.;Ride=0.;UpdateBoards();}
+}
+
+void UStationCity::AdvanceCrossline(double Seconds,bool Blocked)
+{
+    // Check before moving a leaf, including the tick dwell expires. Keep the
+    // aperture when reversing, so even a partial closure can be interrupted.
+    if(Phase==ERailPhase::Open) {
+        if(Blocked){Time=0.;return;}
+        Time+=Seconds;
+        if(Time<DwellSeconds)return;
+        Seconds=Time-DwellSeconds;
+        Depart();
+    }
+    if(Phase==ERailPhase::Closing && Blocked)Phase=ERailPhase::Opening;
+    if(Phase==ERailPhase::Closing) {
+        const double Left=Opening*GateSeconds;
+        if(Seconds<Left){Opening-=Seconds/GateSeconds;return;}
+        Seconds-=Left;Opening=0.;Ride=0.;Phase=ERailPhase::Running;
+    }
+    if(Phase==ERailPhase::Running) {
+        const double Left=(1.-Ride)*RideSeconds;
+        if(Seconds<Left) {
+            Ride+=Seconds/RideSeconds;
+            // Stationary velocity and acceleration at both berths.
+            const double T=Ride*Ride*Ride*(10.+Ride*(6.*Ride-15.));
+            Fraction=At==1?T:1.-T;
+            return;
+        }
+        Seconds-=Left;At=3-At;Fraction=At-1.;Ride=1.;Phase=ERailPhase::Opening;
+    }
+    if(Phase==ERailPhase::Opening) {
+        Opening=FMath::Min(1.,Opening+Seconds/GateSeconds);
+        if(Opening<1.)return;
+        // Guarantee one full, usable stop even after a long loading frame.
+        Phase=ERailPhase::Open;Time=ReturnRequested?DwellSeconds-14.:0.;ReturnRequested=false;
+    }
+}
 void UStationCity::Advance(double Dt)
 {
     if(!Ready())return;
+    AdvanceLocal(Dt);
     HoistTime=FMath::Fmod(HoistTime+Dt,52.);
     Hoist->SetRelativeLocation(FVector(-8.3-4.2*FMath::Cos(HoistTime*(2.*UE_DOUBLE_PI/52.)),10.,20.2)*100.);
-    UpdateFacilities();
     ChartDelay-=Dt;if(ChartDelay<=0.){ChartDelay=.45;UpdateAtlas();}
     const auto Previous=Phase;
-    if(Phase==ERailPhase::Open) {
-        Time+=Dt;if(Time>=DwellSeconds)Depart();
-    } else if(Phase==ERailPhase::Closing) {
-        const APawn* P=GetWorld()->GetFirstPlayerController()?GetWorld()->GetFirstPlayerController()->GetPawn():nullptr;
-        const FVector L=P?TrainFrame().InverseTransformPosition(P->GetActorLocation())*.01:FVector::ZeroVector;
-        if(P && FMath::Abs(L.X+2.21)<.55 && FMath::Abs(L.Y)<1.59 && L.Z>.3 && L.Z<2.95) {
-            Phase=ERailPhase::Opening;Time=0.;
-        } else if((Opening=FMath::Max(0.,Opening-Dt/GateSeconds))==0.) {Phase=ERailPhase::Running;Ride=0.;}
-    } else if(Phase==ERailPhase::Running) {
-        Ride=FMath::Min(1.,Ride+Dt/RideSeconds);
-        const double T=FMath::SmoothStep(0.,1.,Ride);
-        Fraction=At==1?T:1.-T;
-        if(Ride==1.) {At=3-At;Phase=ERailPhase::Opening;}
-    } else if((Opening=FMath::Min(1.,Opening+Dt/GateSeconds))==1.) {
-        Phase=ERailPhase::Open;Time=ReturnRequested?DwellSeconds-14.:0.;ReturnRequested=false;
-    }
+    const auto* PC=GetWorld()->GetFirstPlayerController();
+    const APawn* P=PC?PC->GetPawn():nullptr;
+    // Before the wheel rotates, pawn and doors still share last tick's pose.
+    const bool Blocked=P && InCrosslineDoor(TrainFrame().InverseTransformPosition(P->GetActorLocation())*.01);
+    AdvanceCrossline(Dt,Blocked);
     if(Previous!=ERailPhase::Open || Phase!=Previous)PlaceDoors();
     if(Phase!=Previous)UpdateBoards();
+    UpdateFacilities();
 }
 void UStationCity::UpdateFacilities()
 {
@@ -267,7 +440,7 @@ void UStationCity::UpdateFacilities()
     for(int I=0;I<Equipment.Num();++I) {
         auto* A=Equipment[I].Get();const bool Near=FVector::DistSquared(Listener,A->GetComponentLocation())<FMath::Square(I==3?13000.:6000.);
         if(!Near){if(A->IsPlaying())A->Stop();continue;}
-        const float Motor=Phase==ERailPhase::Running?float(FMath::Sin(UE_DOUBLE_PI*.5*Ride)):0.f;
+        const float Motor=float(CrosslineSpeed()/(MeridianHabitat::FloorRadius*UE_DOUBLE_PI*1.875/RideSeconds));
         const float Level=I==0?.34f:I==1?.12f+.62f*Motor:I==2?(StationLife::Serving(Shift)?.64f:.23f):.68f;
         A->SetVolumeMultiplier(Level);
         if(I==1)A->SetPitchMultiplier(.68f+Motor*.72f);
@@ -277,20 +450,8 @@ void UStationCity::UpdateFacilities()
 void UStationCity::RestoreTrain(FName Id)
 {
     BuildCity();
-    At=Id==StopId(2)?2:1;Fraction=double(At-1);Opening=1.;Time=0.;ReturnRequested=false;
+    At=Id==StopId(2)?2:1;Fraction=double(At-1);Opening=1.;Time=Ride=0.;ReturnRequested=false;
     Phase=ERailPhase::Open;PlaceDoors();UpdateBoards();
-}
-bool UStationCity::OnCallButton(int Zone,FVector Eye,FVector Look) const
-{
-    if(Zone!=1 && Zone!=2)return false;
-    const auto Stop=RailFrame(Zone-1);
-    const FVector Delta=Stop.TransformPosition(FVector(-6.6,1.79,1.36)*100.)-Eye;
-    return Delta.SizeSquared()<FMath::Square(225.) && Delta.GetSafeNormal().Dot(Look)>.68;
-}
-bool UStationCity::AtCabinButton(FVector Eye,FVector Look) const
-{
-    const auto Delta=FVector(187.,0.,143.)-Eye;
-    return Delta.SizeSquared()<FMath::Square(230.) && Delta.GetSafeNormal().Dot(Look)>.65;
 }
 
 void UStationCity::InstallAtlas(USceneComponent* Hall)
@@ -397,4 +558,115 @@ bool UStationCity::InspectAtlas(FVector WorldEye,FVector Look)
     const FVector To=Chart->GetComponentTransform().TransformPosition(FVector(30.64,6.,1.45)*100.)-WorldEye;
     if(To.SizeSquared()>FMath::Square(265.) || To.GetSafeNormal().Dot(Look)<.60)return false;
     SelectedBody=(SelectedBody+1)%AtlasCount;UpdateAtlas();return true;
+}
+
+void UStationCity::BuildLocal(USceneComponent* Wheel)
+{
+    using namespace GinkgoStreet;
+    auto Root=[&](const FTransform& T) {
+        auto* Node=NewObject<USceneComponent>(Station);
+        Node->SetupAttachment(Wheel);Node->SetRelativeTransform(T);Node->RegisterComponent();return Node;
+    };
+    auto Asset=[](const TCHAR* Name) {
+        return LoadObject<UStaticMesh>(nullptr,*(FString(TEXT("/Game/Survey/OrbitalStation/City/Ginkgo/SM_Ginkgo"))+Name));
+    };
+    auto Piece=[&](USceneComponent* Parent,const TCHAR* Name,FVector M=FVector::ZeroVector) {
+        auto* C=NewObject<UStaticMeshComponent>(Station);C->SetupAttachment(Parent);
+        C->SetMobility(EComponentMobility::Movable);C->SetRelativeLocation(M*100.);
+        C->SetStaticMesh(Asset(Name));C->SetLightingChannels(false,false,true);
+        C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);C->SetCollisionResponseToAllChannels(ECR_Block);
+        C->SetGenerateOverlapEvents(false);C->SetCanEverAffectNavigation(false);C->SetCullDistance(17000.);
+        C->RegisterComponent();return C;
+    };
+    auto Lamp=[&](USceneComponent* Parent,FVector M,FLinearColor Hue,float Power=72.f,float Radius=8.f,float Width=3.f) {
+        auto* L=Practical(Station,Parent,M,Power,Radius,Hue,Width);
+        L->SetLightingChannels(false,false,true);L->MaxDrawDistance=8500.;L->MaxDistanceFadeRange=1600.;
+    };
+    auto Leaves=[&](USceneComponent* Parent,bool Train) {
+        for(int I=0;I<8;++I)LocalLeaves.Add(Piece(Parent,TEXT("Shutter"),{Train?15.958:15.642,0.,Train?.183:0.}));
+    };
+    const FColor Gold(255,211,133),Ice(211,249,238);
+    const FLinearColor Warm(1.f,.876f,.682f);
+    const FColor Colors[]={Gold,{136,208,255},{216,245,146},{137,249,227},{221,194,255}};
+    const TCHAR* const Streets[]={TEXT("HOMES"),TEXT("STAR GALLERY"),TEXT("CITRUS COURT"),TEXT("WATER GARDEN"),TEXT("READING BAY")};
+    static_assert(UE_ARRAY_COUNT(Streets)==Stops && UE_ARRAY_COUNT(Colors)==Stops);
+    const TCHAR* Keys=TEXT("1  GINKGO     2  TRANSIT     3  ORCHARD     4  TIDAL     5  STILLWATER");
+    LocalCars=Root(WestLine.Pose());
+    Leaves(LocalCars,true);
+    for(int I=0;I<Stops;++I) {
+        auto* Base=Root(FTransform(FVector(0.,0.,-100.*ServiceDrop))*GinkgoStreet::Frame(I));
+        Mount(EModule::WestSills,Base,FTransform::Identity);
+        if(I)Piece(Base,TEXT("Wayside"));
+        BuildPlatformPlanting(Base,I);
+        if(I==Stops-1)Piece(Base,TEXT("EndStop"));
+        Piece(Base,TEXT("Screen"));Leaves(Base,false);
+        const FString Name=FString::Printf(TEXT("L%02d    /    %s"),I+1,GinkgoStreet::StopName(I));
+        const auto Tint=Colors[I];
+        for(double Y:{CommonsY,SecondCarY-DoorOffset})
+            LocalBoards.Add(Board(Station,Base,{15.49,Y,2.901},180,TEXT("WEST LINE    /    SELECT YOUR STOP"),11.f,Ice));
+        if(!I) {
+            Board(Station,Base,{8.816,3.35,1.908},0,Keys,12.f,Gold);
+            for(int Bay=0;Bay<LinkBays;++Bay) {
+                const double X=LinkStart+(Bay+.5)*BayLength;
+                Piece(Base,TEXT("Exchange"),{X,CrossingY,0})->SetCullDistance(24000.);
+                for(int J:{-1,0,1})
+                    Lamp(Base,{X+J*BayLength/3.,CrossingY,2.995},(Bay/2)%2?FLinearColor(.76f,.92f,1.f):Warm,170.f,9.f,2.1f);
+                const auto East=FString::Printf(TEXT("A   /   CROSSLINE   %d m   ^"),FMath::RoundToInt(LinkEnd-X+32.));
+                const auto West=FString::Printf(TEXT("L01   /   GINKGO   %d m   ^"),FMath::RoundToInt(X-3.));
+                Board(Station,Base,{X-.05,CrossingY,2.773},180,East,13.f,Ice,*West);
+            }
+            Board(Station,Base,{22.861,CrossingY,3.158},180,TEXT("CROSSLINE  A    /    TO  B    ^"),13.f,Ice,
+                TEXT("L01    ^   /   STREET    >"));
+            Board(Station,Base,{22.147,CrossingY-1.58,2.767},-90,TEXT("<    A + B    /    WEST LINE    >"),11.f,Gold);
+            Board(Station,Base,{12.459,CrossingY-1.55,2.71},90,TEXT("CROSSLINE  A    /    STREET    >"),13.f,Ice);
+            continue;
+        }
+        const FLinearColor Hue=FLinearColor::FromSRGBColor(Tint)*.64f+Warm*.36f;
+        for(double Y:{-25.2,-16.8,-8.4,0.,8.4,16.8,25.2}) {
+            Lamp(Base,{13.21,Y,3.32},Warm,93.,8.86,3.74);
+            if(Y> -21.)Lamp(Base,{9.307,Y,3.21},Hue,77.,7.54,2.69);
+        }
+        for(double Y:{-9.58,-1.72,8.58,16.44}) {
+            Board(Station,Base,{8.619,Y,1.96},0,Name,24.f,Tint);
+            Board(Station,Base,{8.62,Y,1.499},0,FString::Printf(TEXT("A%02d WEST    /    %s"),22+I*BayStep,Streets[I]),12.f,Ice);
+        }
+        for(double Y:{-14.35,2.981,14.927}) {
+            Board(Station,Base,{12.03,Y+.104,2.927},90,TEXT("EXIT    /    ")+Name+TEXT("    ^"),8.95f,Tint);
+            Board(Station,Base,{12.03,Y-.104,2.927},-90,TEXT("LOCAL    /    PLATFORM    ^"),8.95f,Ice);
+        }
+        Board(Station,Base,{9.032,-25.2,7.055},0,Name,23.f,Tint,TEXT("1 - 5    /    WEST LINE"));
+        Board(Station,Base,{4.584,-25.2,7.045},180,TEXT("WEST LINE    /    TRAINS"),21.f,Gold);
+        Board(Station,Base,{7.346,-19.864,7.87},90,Name+TEXT("    /    WEST LINE"),25.f,Tint);
+        Board(Station,Base,{7.346,-28.627,7.87},-90,Name+TEXT("    /    WEST LINE"),25.f,Tint);
+        Board(Station,Base,{11.72,-25.2,3.061},0,TEXT("EXIT   ^   ")+Name,14.f,Tint,TEXT("WEST LINE   /   PLATFORM   >"));
+        Lamp(Base,{7.,-25.16,7.39},Warm,248.f,9.6f,3.62f);
+        Lamp(Base,{11.,-25.16,3.293},Hue,71.f,6.8f,1.68f);
+    }
+    for(double Y:{FirstCarY,SecondCarY}) {
+        Piece(LocalCars,TEXT("Coach"),{LocalRailX,Y,0.});
+        InstallRailDisplays(LocalCars, Y == FirstCarY ? 1 : 2);
+        for(double D:{-DoorOffset,DoorOffset}) {
+            Lamp(LocalCars,{LocalRailX,Y+D,2.412},Warm,51.f,5.56f,1.66f);
+            Board(Station,LocalCars,{LocalRailX-1.684,Y+D,2.529},180,
+                Y==FirstCarY?TEXT("01    /    WEST LINE"):TEXT("02    /    WEST LINE"),9.f,Gold);
+        }
+        Lamp(LocalCars,{LocalRailX,Y,2.426},Warm,29.f,4.32f,1.62f);
+    }
+    // Overlapping chord ends close the bore. The rigid pair follows a smooth
+    // circular datum, independent of mesh tessellation and of the wheel spin.
+    auto* Bore=NewObject<UInstancedStaticMeshComponent>(Station);Bore->SetupAttachment(Wheel);
+    Bore->SetStaticMesh(Asset(TEXT("Bore")));Bore->SetLightingChannels(false,false,true);
+    Bore->SetCollisionEnabled(ECollisionEnabled::NoCollision);Bore->SetCanEverAffectNavigation(false);
+    Bore->SetCullDistances(11000,16400);Bore->SetCastShadow(false);Bore->RegisterComponent();
+    const double Edge=FMath::Atan2(29.33,TrackRadius);
+    const double Step=FMath::DegreesToRadians(AngleStep);
+    constexpr int Sections=38;
+    const double Arc=(Step-2.*Edge)/Sections;
+    for(int I=0;I<Stops-1;++I)for(int J=0;J<Sections;++J) {
+        const double Theta=Step*I+Edge+Arc*(J+.5);
+        const FTransform Section(FQuat::Identity,FVector(LocalRailX,0.,-ServiceDrop-.058)*100.,
+            FVector(1.,TrackRadius*Arc/12.,1.));
+        Bore->AddInstance(Section*GinkgoStreet::Frame()*FTransform(FQuat(FVector::XAxisVector,Theta)));
+    }
+    PlaceLocal();AdvanceLocal(0.);
 }

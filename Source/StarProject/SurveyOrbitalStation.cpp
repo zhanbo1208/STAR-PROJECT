@@ -40,12 +40,13 @@ ASurveyOrbitalStation::ASurveyOrbitalStation()
     Glazing->SetCastShadow(false);
     ConstructorHelpers::FObjectFinder<UMaterialInterface> Glass(TEXT("/Game/Survey/Vessel/M_PressureGlass"));
     Glazing->SetMaterial(0,Glass.Object);
-    ConstructorHelpers::FObjectFinder<UMaterialInterface> Detail(TEXT("/Game/Survey/OrbitalStation/M_StationDetail"));
+    ConstructorHelpers::FObjectFinder<UMaterialInterface> Detail(TEXT("/Game/Survey/OrbitalStation/City/Blocks/M_SatinDetail"));
     DetailMaterial=Detail.Object;
     const TCHAR* Names[]={TEXT("OrbitalStation/M_StationPlate"),TEXT("OrbitalStation/M_StationPlate"),
         TEXT("Port/M_IceLight"),TEXT("OrbitalStation/M_DockSign"),TEXT("OrbitalStation/M_DockService"),
         TEXT("OrbitalStation/M_DockWayfinding"),TEXT("OrbitalStation/M_ReceivingSigns"),TEXT("Port/M_AmberLight"),
-        TEXT("OrbitalStation/M_HabitatFabric")};
+        TEXT("OrbitalStation/M_HabitatFabric"),TEXT("OrbitalStation/City/Blocks/M_SatinHull"),
+        TEXT("OrbitalStation/City/Blocks/M_SatinHull")};
     static_assert(UE_ARRAY_COUNT(Names)==MeridianStation::FirstDetailSection);
     for (int I=0; I<UE_ARRAY_COUNT(Names); ++I) {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(*FString::Printf(TEXT("/Game/Survey/%s"),Names[I]));
@@ -53,6 +54,9 @@ ASurveyOrbitalStation::ASurveyOrbitalStation()
         Rotor->SetMaterial(I,Mat.Object);
         LiftCar->SetMaterial(I,Mat.Object);
     }
+    ConstructorHelpers::FObjectFinder<UMaterialInterface> Deck(TEXT("/Game/Survey/OrbitalStation/City/Blocks/M_DeckComposite"));
+    Rotor->SetMaterial(0,Deck.Object);
+    Rotor->SetMaterial(1,Deck.Object);
     // The task light sits under the right-hand lintel, grazing the enamel and
     // the physical bevel without spilling into the pilot's approach.
     auto* TaskLight=CreateDefaultSubobject<USpotLightComponent>(TEXT("DockInspectionLight"));

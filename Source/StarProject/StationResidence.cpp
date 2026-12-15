@@ -44,13 +44,36 @@ void UStationResidence::BeginPlay()
 {
     Super::BeginPlay();OwnerStation=CastChecked<ASurveyOrbitalStation>(GetOwner());
     Plan.Build();Instances.SetNum(Plan.Props.Num());
+#if UE_WITH_PSO_PRECACHING
+    TSet<TTuple<UMaterialInterface*,bool>> Prepared;
+#endif
     for(int I=0;I<Plan.Props.Num();++I) {
         const auto& P=Plan.Props[I];
         if(!Models.Contains(P.Mesh)) {
             const bool City=P.Mesh==TEXT("PlantBed") || P.Mesh==TEXT("BasaltSamples");
-            const FString Path=FString(City?TEXT("/Game/Survey/OrbitalStation/City/SM_"):TEXT("/Game/Survey/OrbitalStation/Residence/SM_"))+P.Mesh.ToString();
+            const FString Name=P.Mesh.ToString();
+            const TCHAR* Prefix=Name==TEXT("GinkgoDoor")?TEXT("/Game/Survey/OrbitalStation/City/Ginkgo/SM_"):
+                (Name.StartsWith(TEXT("Lining")) || Name.StartsWith(TEXT("Drive")))?TEXT("/Game/Survey/OrbitalStation/City/Blocks/SM_"):
+                City?TEXT("/Game/Survey/OrbitalStation/City/SM_"):TEXT("/Game/Survey/OrbitalStation/Residence/SM_");
+            const FString Path=FString(Prefix)+Name;
             Models.Add(P.Mesh,LoadObject<UStaticMesh>(nullptr,*Path));
         }
+#if UE_WITH_PSO_PRECACHING
+        // The visible groups stream in with the player. Prepare their render
+        // states earlier so a cold arrival need not wait for the bed lights,
+        // curtains and drawers to compile after the surrounding walls.
+        if(auto* Mesh=Models.FindRef(P.Mesh).Get()) {
+            const auto Key=MakeTuple(Mesh->GetMaterial(0),P.Solid);
+            if(!Prepared.Contains(Key)) {
+                Prepared.Add(Key);
+                auto* Preview=NewObject<UInstancedStaticMeshComponent>(OwnerStation,NAME_None,RF_Transient);
+                Preview->SetMobility(EComponentMobility::Movable);
+                Preview->SetCastShadow(P.Solid);
+                Preview->SetStaticMesh(Mesh);
+                Preview->PrecachePSOs();
+            }
+        }
+#endif
         FVector Centre;const int Key=ClusterAt(P.Zone,P.Closed.GetLocation(),Centre);
         auto& C=Clusters.FindOrAdd(Key);C.Zone=P.Zone;C.Centre=Centre;C.Props.Add(I);
         Instances[I].Cluster=Key;
@@ -63,7 +86,7 @@ void UStationResidence::BeginPlay()
     HandPlate->SetStaticMesh(Models.FindRef(TEXT("SignBoard")));HandPlate->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     HandPlate->SetCanEverAffectNavigation(false);HandPlate->SetCastShadow(false);HandPlate->SetRelativeLocation({-1.8,0,0});
     HandPlate->SetVisibility(false);HandPlate->RegisterComponent();
-    InstallDirectories();InstallAudio();
+    InstallDirectories();InstallAudio();InstallProcessAudio();
 }
 
 void UStationResidence::ClusterVisible(FResidenceCluster& C,bool Show)
@@ -85,6 +108,7 @@ void UStationResidence::ClusterVisible(FResidenceCluster& C,bool Show)
             Group=NewObject<UInstancedStaticMeshComponent>(OwnerStation);
             Group->SetMobility(EComponentMobility::Movable);Group->SetupAttachment(OwnerStation->ResidenceParent(C.Zone));
             Group->SetRelativeLocation(C.Centre);Group->SetStaticMesh(Mesh);
+            if(P.Mesh==TEXT("GinkgoDoor"))Group->SetLightingChannels(false,false,true);
             Group->SetCanEverAffectNavigation(false);
             Group->SetCollisionEnabled(P.Solid?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
             Group->SetCollisionResponseToAllChannels(ECR_Block);
@@ -114,7 +138,8 @@ FTransform UStationResidence::PropPose(int I,float Alpha) const
 {
     const auto& P=Plan.Props[I];
     FTransform T=P.Closed;
-    if(P.Motion==EMotion::Toggle)T.Blend(P.Closed,P.Open,FMath::SmoothStep(0.f,1.f,Alpha));
+    if(P.Motion==EMotion::Drive)T=DrivePose(P);
+    else if(P.Motion==EMotion::Toggle)T.Blend(P.Closed,P.Open,FMath::SmoothStep(0.f,1.f,Alpha));
     else if(P.Motion!=EMotion::None && Alpha<.5f)T.SetScale3D(FVector(.0001));
     T.AddToTranslation(-Clusters.FindChecked(Instances[I].Cluster).Centre);
     return T;
@@ -166,6 +191,7 @@ void UStationResidence::Advance(double Dt,FVector WorldEye)
         A=FMath::FInterpConstantTo(A,To,Dt,2.1f);SetProp(It.Key(),A);
         if(A==To)It.RemoveCurrent();
     }
+    AdvanceMachines(Dt,Zone,Eye);
     UpdateAudio(Zone,Eye,Dt,Moved);
     if(Zone==INDEX_NONE && Hand->IsVisible())Hand->SetVisibility(false,true);
 }

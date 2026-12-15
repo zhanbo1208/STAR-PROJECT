@@ -323,7 +323,7 @@ FVector Tangent(const FVector& Forward,const FVector& Up)
 }
 bool ASurveyPawn::WriteCheckpoint()
 {
-    if(!bCheckpointEnabled || bFirstTick || !IsValid(Ship) || bDrivingRover) return false;
+    if(!bCheckpointEnabled || bFirstTick || Title || !IsValid(Ship) || bDrivingRover) return false;
     auto* S=NewObject<USurveyJournal>();
     const FVector P=TransitSavePosition();
     S->Version=2;
@@ -339,7 +339,21 @@ bool ASurveyPawn::WriteCheckpoint()
     if(WheelRegion!=INDEX_NONE && OrbitalStation) {
         S->WheelRegion=WheelRegion; S->WheelEye=WheelEye; S->WheelHeading=WheelHeading;
         S->StationLanding=OrbitalStation->LiftDestination();
+        if(OrbitalStation->City->Ready()) {
+            const auto& Line=OrbitalStation->City->WestLine;
+            S->WestStop=Line.To;S->WestDirection=Line.To==Line.At?Line.Direction:(Line.To>Line.At?1:-1);
+            if(WestCoach!=INDEX_NONE) {
+                // Like Crossline, reopen at the destination. Keep the exact
+                // aisle/seat pose independent of save time and wheel phase.
+                const auto Arrival=FTransform(FVector(0.,0.,-100.*GinkgoStreet::ServiceDrop))*GinkgoStreet::Frame(Line.To);
+                S->WheelEye=Arrival.TransformPosition(CoachEye);
+                S->WheelHeading=Arrival.TransformVectorNoScale(CoachFacing);
+            }
+        }
         if(WheelRegion==MeridianCity::PassengerRegion)S->CrosslineStop=MeridianCity::StopId(OrbitalStation->City->Destination());
+        else if(WheelRegion>0 && OrbitalStation->City->OpenAt(WheelRegion) &&
+            MeridianCity::InCrosslineDoor(MeridianCity::RailFrame(WheelRegion-1).InverseTransformPosition(WheelEye)*.01))
+            S->CrosslineStop=MeridianCity::StopId(WheelRegion);
     }
     const FQuat Level=FRotationMatrix::MakeFromZX((ShipPosition()-PlanetCenterAt(ShipPosition())).GetSafeNormal(),S->ShipForward).ToQuat();
     S->VesselTilt=(Level.Inverse()*Ship->GetActorQuat()).Rotator();
@@ -356,9 +370,12 @@ bool ASurveyPawn::WriteCheckpoint()
         S->PersonalUp=P.GetSafeNormal();
     }
     S->Flying=bFlying;
+    S->SurveyLaunch=IsSurveyLaunch();
     S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding || LiftBank!=INDEX_NONE ||
         (bFlying ? DeckStatus==EDeckStatus::Landed : !S->ExteriorSuit && SurfaceClearance()<=176.);
-    S->PortHatchOpen=bHatchOpen; S->HatchTravel=AccessPose;
+    S->PortHatchOpen=!IsSurveyLaunch() && bHatchOpen;
+    S->StarboardHatchOpen=IsSurveyLaunch() && bHatchOpen;
+    S->HatchTravel=AccessPose;
     S->WingsExtended=bWingsExtended; S->WingDeployment=WingDeployment;
     S->VesselLanded=DeckStatus==EDeckStatus::Landed;
     if(bInCabin){
@@ -393,11 +410,11 @@ bool ASurveyPawn::SaveAndQuit()
     if(auto* PC=Cast<APlayerController>(GetController())) PC->ConsoleCommand(TEXT("quit"));
     return true;
 }
-bool ASurveyPawn::ContinueCheckpoint(bool Previous)
+USurveyJournal* ASurveyPawn::FindCheckpoint(USurveyJournal*& Older) const
 {
-    if(!bCheckpointEnabled) return false;
+    Older=nullptr;
+    if(!bCheckpointEnabled) return nullptr;
     USurveyJournal* Best=nullptr;
-    USurveyJournal* Older=nullptr;
     for(int I=0;I<2;++I){
         const FString Slot=Profile+FString::FromInt(I);
         if(!UGameplayStatics::DoesSaveGameExist(Slot,0)) continue;
@@ -406,6 +423,12 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         if(!Best || S->Generation>Best->Generation){Older=Best;Best=S;}
         else if(S->Generation<Best->Generation)Older=S;
     }
+    return Best;
+}
+bool ASurveyPawn::ContinueCheckpoint(bool Previous)
+{
+    USurveyJournal* Older=nullptr;
+    auto* Best=FindCheckpoint(Older);
     if(!Best || (Previous && !Older))return false;
     const int64 LatestGeneration=Best->Generation;
     if(Previous)Best=Older;
@@ -414,6 +437,7 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         Best->SystemSeconds<0.||Entry.Value==CommsArray?Best->CommsOrbitSeconds:Best->SystemSeconds);
     StopQuantum();
     CancelTransit();
+    if(Best->SurveyLaunch!=IsSurveyLaunch()) AssembleVessel(Best->SurveyLaunch);
     bRiding=false;bFlying=Best->Flying;JumpSpeed=0.;VerticalSpeed=0.;
     auto NearestHangar=[&](const FVector& Position){
         int Result=0;double Dist=TNumericLimits<double>::Max();
@@ -495,7 +519,7 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     const FQuat Level=FRotationMatrix::MakeFromZX(ShipUp,Tangent(VesselForward,ShipUp)).ToQuat();
     Ship->SetActorLocationAndRotation(V,Level*Best->VesselTilt.Quaternion());
     if(OrbitalStation && MeridianBerth::ValidPort(Best->AxialPort)) {
-        ClampedPort=Best->AxialPort;PositionDockPilot(FTransform(MeridianBerth::ShipCentre(ClampedPort))*OrbitalStation->GetActorTransform());
+        ClampedPort=Best->AxialPort;PositionDockPilot(MeridianBerth::DockedPose(ClampedPort,IsSurveyLaunch())*OrbitalStation->GetActorTransform());
     }
     if(bFlying) SetActorRotation(Ship->GetActorQuat());
     HullVelocity=Best->HullVelocity; RollRate=Best->RollRate;
@@ -518,10 +542,18 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
         const auto* Seat=OrbitalStation->Residence->Layout().Find(Best->Residence.Seat);
         if(Seat && Seat->Zone!=Best->WheelRegion)OrbitalStation->Residence->Stand();
     }
+    // A platform save can be loaded while riding another car. Discard the
+    // previous attachment before resolving the checkpoint's frame and seat.
+    WheelRegion=WestCoach=INDEX_NONE;bBootPlanted=false;
     if(Best->WheelRegion!=INDEX_NONE && OrbitalStation) {
         OrbitalStation->RestoreLanding(Best->StationLanding);
-        if(Best->WheelRegion==MeridianCity::PassengerRegion)OrbitalStation->City->RestoreTrain(Best->CrosslineStop);
+        OrbitalStation->City->RestoreLocal(Best->WestStop,Best->WestDirection);
+        if(Best->WheelRegion==MeridianCity::PassengerRegion ||
+            (Best->WheelRegion>0 && Best->CrosslineStop==MeridianCity::StopId(Best->WheelRegion) &&
+             MeridianCity::InCrosslineDoor(MeridianCity::RailFrame(Best->WheelRegion-1).InverseTransformPosition(Best->WheelEye)*.01)))
+            OrbitalStation->City->RestoreTrain(Best->CrosslineStop);
         WheelRegion=Best->WheelRegion; WheelEye=Best->WheelEye; WheelHeading=Best->WheelHeading;
+        SyncLocalPassenger();
         PublishStationEye();
     }
     JumpSpeed=Best->InteriorVerticalSpeed;

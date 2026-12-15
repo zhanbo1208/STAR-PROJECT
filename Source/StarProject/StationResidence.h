@@ -25,6 +25,7 @@ class UStationResidence : public UActorComponent
 public:
     virtual void BeginPlay() override;
     void Advance(double Dt,FVector WorldEye);
+    void MoveCoachSeats(FQuat DeltaFromHome);
     void Restore(const FStationLifeState& Saved);
     const StationLife::FDevice* Focus(int Zone,FVector Eye,FVector Direction) const;
     bool Use(const StationLife::FDevice& Device,FVector LocalEye,FString& Reply);
@@ -67,6 +68,20 @@ private:
     void ClusterVisible(FResidenceCluster& Cluster,bool Show);
     void RefreshSigns(int Zone,FVector Eye,bool MinuteChanged);
     void InstallAudio();
+    friend class FStationMachineVisit;
+    friend class FStationMachineAudit;
+    void InstallProcessAudio();
+    void AdvanceMachines(double Dt,int Zone,FVector Eye);
+    FTransform DrivePose(const StationLife::FProp& Prop) const;
+    FString MachinePrompt(const StationLife::FDevice& D) const;
+    bool Operate(const StationLife::FDevice& D,FString& Reply);
+    void RestoreMachines();
+    UPROPERTY() TArray<TObjectPtr<class USoundWave>> ProcessClips;
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> ProcessLights;
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Motors;
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Chimes;
+    TArray<FName> AudibleMachines;
+    int NextChime=0;
     void UpdateAudio(int Zone,FVector Eye,double Dt,bool Moved);
     void InstallDirectories();
 };

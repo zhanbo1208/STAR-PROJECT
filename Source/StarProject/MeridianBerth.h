@@ -20,7 +20,14 @@ namespace MeridianBerth
     // The mating datum is on the sill outside the port-side armour, in ship centimetres.
     inline const FVector ShipSill(220.,-390.,-96.);
     inline FVector Sill(int Port) {return FVector(PortX(Port),CollarY,HubFloor)*100.;}
-    inline FVector ShipCentre(int Port) {return Sill(Port)-ShipSill;}
+    // Face the opposite way to meet the same station bridge with a starboard hatch.
+    inline FVector ShipDatum(bool Launch) {return Launch?FVector(87.5,390.,-29.):ShipSill;}
+    inline FQuat BerthRotation(bool Launch) {return Launch?FQuat(FVector::ZAxisVector,UE_DOUBLE_PI):FQuat::Identity;}
+    inline FVector ShipCentre(int Port,bool Launch=false) {return Sill(Port)-BerthRotation(Launch).RotateVector(ShipDatum(Launch));}
+    inline FTransform DockedPose(int Port,bool Launch,double Release=0.)
+    {
+        return FTransform(BerthRotation(Launch),ShipCentre(Port,Launch)+FVector(0.,Release,0.));
+    }
     struct FAlignment {
         FVector Error; // metres in the berth frame, X along the hull, Y outward, Z up
         FVector Velocity; // m/s in the same frame
@@ -30,9 +37,9 @@ namespace MeridianBerth
             FMath::Abs(Attitude.Yaw)<=2.5 && FMath::Abs(Attitude.Pitch)<=2.5 && FMath::Abs(Attitude.Roll)<=2.5;}
         bool CanLatch() const {return AxesReady() && Error.Y>=-.18 && Error.Y<=.24 && Velocity.Size()<=.75 && Velocity.Y<=.08;}
     };
-    inline FAlignment Measure(int Port,const FTransform& Station,const FTransform& Ship,FVector WorldVelocity) {
-        return {(Station.InverseTransformPosition(Ship.TransformPosition(ShipSill))-Sill(Port))*.01,
+    inline FAlignment Measure(int Port,const FTransform& Station,const FTransform& Ship,FVector WorldVelocity,bool Launch=false) {
+        return {(Station.InverseTransformPosition(Ship.TransformPosition(ShipDatum(Launch)))-Sill(Port))*.01,
             Station.InverseTransformVectorNoScale(WorldVelocity)*.01,
-            (Station.GetRotation().Inverse()*Ship.GetRotation()).Rotator().GetNormalized()};
+            ((Station.GetRotation()*BerthRotation(Launch)).Inverse()*Ship.GetRotation()).Rotator().GetNormalized()};
     }
 }

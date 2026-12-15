@@ -1,5 +1,6 @@
 #include "StationLifePlan.h"
 #include "MeridianCity.h"
+#include "MeridianDistricts.h"
 
 namespace StationLife
 {
@@ -14,7 +15,7 @@ static_assert(UE_ARRAY_COUNT(Program)==2*MeridianHabitat::LastRoomBay+1);
 const FColor White(218,232,222),Mint(150,234,213),Gold(255,195,110),Blue(151,209,245);
 }
 FTransform FBay::Frame() const {
-    return MeridianHabitat::DeckFrame(Side*MeridianHabitat::RoomX,(Stop==1?0.:180.)+Index*3.);
+    return MeridianHabitat::DeckFrame(Side*RoomAxis(),(Stop==1?0.:180.)+Index*3.);
 }
 FString FBay::Address() const {
     return FString::Printf(TEXT("%c%02d%c"),Stop==1?'A':'B',Index+22,Side>0?'E':'W');
@@ -193,7 +194,13 @@ void FFit::Medical(double X,double Y) {
 }
 void FFit::Fit() {
     const double Y=MeridianHabitat::BayOffset(Bay.Index);
-    Sign({.26,Y+.57,2.96},Bay.Address()+TEXT("   /   ")+RoleName(Bay.Use()),16.f,0.,Gold);
+    static const TCHAR* Linings[]={TEXT("LiningLong"),TEXT("LiningShort"),TEXT("LiningTea"),TEXT("LiningGalley"),
+        TEXT("LiningDining"),TEXT("LiningLounge"),TEXT("LiningFitness"),TEXT("LiningPlant"),TEXT("LiningClinic"),TEXT("LiningStores")};
+    // The two central rooms are offset eleven metres along a tangent. Raise
+    // the finish by the rise of the deck at the offset, clear of its facets.
+    const double Rise=FMath::Square(Y)/(2.*MeridianHabitat::FloorRadius);
+    Prop(Linings[int(Bay.Use())],{0,Y,Rise},0.,false,145.f,{1.,double(Bay.Side),1.});
+    Sign({5.93,Y,3.64},Bay.Address()+TEXT("   /   ")+RoleName(Bay.Use()),16.f,0.,Gold);
     FBay WC=Bay;
     for(int Dist=1;!WC.HasWC() && Dist<=42;++Dist) for(int Direction:{-1,1}) {
         FBay Nearby{Bay.Stop,Bay.Index+Dist*Direction,Bay.Side};
@@ -226,12 +233,13 @@ void FFit::Fit() {
     const int Seats=Bay.WindowSeats();
     if(Seats>0) {
         const double WindowY=Bay.Index==-MeridianHabitat::LastRoomBay?4.65:-4.65;
-        Prop(Seats==1?TEXT("SeatOne"):TEXT("SeatPair"),{14.,WindowY,0});
+        const double SeatX=MeridianHabitat::WindowSeatX-Bay.RoomAxis();
+        Prop(Seats==1?TEXT("SeatOne"):TEXT("SeatPair"),{SeatX,WindowY,0});
         for(int I=0;I<Seats;++I) {
             const double V=WindowY+(Seats==1?0.:(I?.455:-.455));
-            Device(EAction::Sit,TEXT("WINDOW"),{14.05,V,.84},{15.25,V-.06,1.75},I,{14.02,V,1.62},FVector::XAxisVector);
+            Device(EAction::Sit,TEXT("WINDOW"),{SeatX+.05,V,.84},{SeatX+1.25,V-.06,1.75},I,{SeatX+.02,V,1.62},FVector::XAxisVector);
         }
-        Sign({13.59,WindowY,1.18},Seats==1?TEXT("READING   /   01"):TEXT("CONVERSATION   /   02"),7.f,180.,White);
+        Sign({SeatX-.41,WindowY,1.18},Seats==1?TEXT("READING   /   01"):TEXT("CONVERSATION   /   02"),7.f,180.,White);
     }
     if(Bay.Use()==EUse::Lounge) {
         Prop(TEXT("SeatPair"),{1.9,Y,0});Prop(TEXT("SeatPair"),{4.25,Y,0},180.);
@@ -331,10 +339,36 @@ void FLayout::Build() {
     Market.Counter(TEXT("Water"),EAction::Drink,TEXT("MARKETWATER"),88.52,20.8,TEXT("WATER / TERRACE   >"));
     Market.Sign({93.6,33.9,2.45},TEXT("^   TERRACE  /  KEEL YARD\n<   CROSSLINE TO GLASS GARDEN"),11.f,-90.);
     Market.Support(0.);
+    for(int Stop:{1,2}) {
+        const auto Deck=MeridianHabitat::DeckFrame(0,(Stop==1?0.:180.)+MeridianCity::RailAzimuth);
+        FFit Lobby{*this,{Stop,0,1},Deck};
+        for(int I=0;I<2;++I) {
+            const double V=I?7.8:-7.8;
+            Lobby.Prop(TEXT("SeatPair"),{70.21,V,0});
+            for(int J=0;J<2;++J) {
+                const double Y=V+(J?.455:-.455);
+                Lobby.Device(EAction::Sit,TEXT("WAIT"),{70.26,Y,.84},{71.46,Y,1.75},2*I+J,
+                    {70.23,Y,1.62},FVector::XAxisVector);
+            }
+        }
+    }
+    MeridianDistricts::ForEachPlot([&](int Stop,int Bay,int Half,int Band,const MeridianDistricts::FLot& Plot,const FTransform& Lot) {
+        if(Plot.Use>=MeridianDistricts::Reading)return;
+        const FString Label=FString::Printf(TEXT("%s   %02d-%c%d\n%s"),Plot.Quarter,FMath::Clamp(Bay+22,1,43),
+            MeridianDistricts::RowCode(Bay,Half),Band,MeridianDistricts::Buildings[Plot.Use].Front);
+        for(double Side:{-1.,1.}) {
+            const auto Facing=Lot.GetRotation()*FQuat(FVector::ZAxisVector,Side<0?UE_DOUBLE_PI:0.);
+            const FVector At=Lot.TransformPosition(FVector(Side*1686.,Side*1080.,307.));
+            Signs.Add({Stop,FTransform(Facing,At),Label,15.f,Stop==1?Mint:Gold,false});
+        }
+    });
+    InstallMachines();
+    InstallStreet();
     for(int I=0;I<Devices.Num();++I) {check(!DeviceIndex.Contains(Devices[I].Id));DeviceIndex.Add(Devices[I].Id,I);DeviceCells.FindOrAdd(Cell(Devices[I].Touch)).Add(I);}
     for(int I=0;I<Signs.Num();++I) {
         const auto& Sign=Signs[I];
         SignCells.FindOrAdd(Cell(Sign.Pose.GetLocation())).Add(I);
+        if(Sign.Integrated)continue;
         TArray<FString> Lines;Sign.Text.ParseIntoArrayLines(Lines);
         int Width=0;for(const FString& Line:Lines) Width=FMath::Max(Width,Line.Len());
         if(Sign.Clock) {Width=FMath::Max(Width,28);Lines.Add(FString());}

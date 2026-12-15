@@ -155,8 +155,10 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> CivicLightPool;
     TMap<FIntVector,TArray<int32>> CivicLightCells;
     TArray<int32> ActiveCivicLamps;
-    static bool InteriorParcel(double East,double North);
-    static double MetroRoofLimit(double East,double North);
+    void CreateExteriorLayers(class UStaticMesh* Cube);
+    void BuildExteriors(TFunctionRef<double(double,double)> Grade);
+    static bool InteriorParcel(double East,double North,double HalfEast,double HalfNorth);
+    static double MetroRoofLimit(double East,double North,double Radius=145.);
     void LabelInteriorStops();
     void RefreshPlatformBoards();
     struct FBoardFace {int Stop;UTextRenderComponent* Text;bool StatusOnly=false;};

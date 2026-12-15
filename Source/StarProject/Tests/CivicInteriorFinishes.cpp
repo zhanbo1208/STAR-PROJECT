@@ -111,7 +111,7 @@ bool FCivicInteriorFinishes::RunTest(const FString&)
     };
     const FVector Home=Stop(TEXT("Residence A / floor 40"));
     for(FVector Level:{Home,Stop(TEXT("Residence B / floor 72"))}){
-        Window(Level,.4,TEXT("M_Porcelain"));Window(Level,1.72,TEXT("M_CurtainGlass"));Window(Level,4.6,TEXT("M_Graphite"));
+        Window(Level,.4,TEXT("M_LimeBand"));Window(Level,1.72,TEXT("M_CurtainGlass"));Window(Level,4.6,TEXT("MI_GalleryTeal"));
     }
     const FVector Hall=Port->TradeHallLocal(),Hub=Hall-FVector(0,580.,0);
     const FVector Shops=Stop(TEXT("Life services / shopping gallery"));

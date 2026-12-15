@@ -1,4 +1,6 @@
 #include "SurveyGravity.h"
+#include "GinkgoStreet.h"
+#include "GinkgoExchange.h"
 #include "SurveyMode.h"
 #include "SurveyVessel.h"
 #include "SurveyOrbitSystem.h"
@@ -94,7 +96,15 @@ FSurveyGravity ASurveyOrbitalStation::GravityAt(FVector WorldEye) const
         Radius>=(FloorRadius-Ceiling)*100. && Radius<=FloorRadius*100.;
     const FVector Platform=MeridianCity::RailFrame(Sector-1).InverseTransformPosition(Local)*.01;
     const FVector Yard=MeridianCity::YardFrame().InverseTransformPosition(Local)*.01;
-    if(Promenade || InRoom(Platform,{-12.,-2.32,-.02},{-2.12,2.32,3.8}) ||
+    FVector LandingPoint;
+    const bool Lower=Sector==HabitatA && (FGinkgoLine::Platform(Local,LandingPoint)!=INDEX_NONE ||
+        GinkgoExchange::Gallery(Local,LandingPoint) || GinkgoExchange::OnRamp(Platform));
+    if(City && City->Ready() && Sector==HabitatA && Local.X< -7800. && Radius>FloorRadius*100.) {
+        const auto Train=City->WestLine.Pose();
+        if(FGinkgoLine::Coach(Train.InverseTransformPosition(Local)*.01)!=INDEX_NONE)
+            return {ESurveyGravity::Train,Wheel.TransformVectorNoScale(Train.GetUnitAxis(EAxis::Z)),FSurveyGravity::Standard,HabitatA};
+    }
+    if(Promenade || Lower || MeridianCity::InPlatformWing(Platform) || InRoom(Platform,{-12.,-2.325,-.02},{-2.12,2.325,3.8}) ||
        InRoom(Yard,{104.,-2.06,-.02},{180.1,2.06,4.6}) ||
        InRoom(Yard,{110.5,-35.,-.02},{115.5,1.,5.}) ||
        InRoom(Yard,{107.,-36.5,-.02},{119.,-29.5,5.}) ||
@@ -107,14 +117,14 @@ FSurveyGravity ASurveyOrbitalStation::GravityAt(FVector WorldEye) const
 FSurveyGravity ASurveyPawn::GravityAt(FVector Eye) const
 {
     if(bFlying && Ship && (Eye.Equals(GetActorLocation(),.01) ||
-        Eye.Equals(Ship->GetActorTransform().TransformPosition(SurveyVessel::SeatEye),.01)))
+        Eye.Equals(Ship->GetActorTransform().TransformPosition(Cabin().Seat),.01)))
         return {ESurveyGravity::Cabin,Ship->GetActorUpVector(),FSurveyGravity::Standard};
     return GravityAt(Eye,Ship?Ship->GetActorTransform():FTransform::Identity);
 }
 
 FSurveyGravity ASurveyPawn::GravityAt(FVector Eye,const FTransform& Hull) const
 {
-    if(Ship && SurveyVessel::ContainsEye(Hull.InverseTransformPosition(Eye)))
+    if(Ship && Cabin().ContainsEye(Hull.InverseTransformPosition(Eye)))
         return {ESurveyGravity::Cabin,Hull.GetUnitAxis(EAxis::Z),FSurveyGravity::Standard};
     if(OrbitalStation) {
         const auto Field=OrbitalStation->GravityAt(Eye);

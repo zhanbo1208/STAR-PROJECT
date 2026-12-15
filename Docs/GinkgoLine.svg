@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="740" viewBox="0 0 1360 740" font-family="Segoe UI,Microsoft YaHei UI,Microsoft YaHei,sans-serif">
+<title>子午线站 · 西窗线与跨区列车换乘图</title>
+<desc>在 L01 银杏水街站过横道直行，经换乘廊步行至玻璃花园 A 站，在此乘 Crossline 到窑市 B 站。</desc>
+<rect width="1360" height="740" fill="#0c2023"/>
+<rect x="18" y="18" width="1324" height="704" rx="24" fill="#102629" stroke="#395153"/>
+<path d="M68 146H1292M68 640H1292" stroke="#405251"/>
+<path d="M161 258H1200" fill="none" stroke="#f3c57d" stroke-width="10" stroke-linecap="round"/>
+<path d="M161 258V449H418" stroke="#8ce0d1" fill="none" stroke-width="5" stroke-dasharray="7 8"/>
+<path d="M418 449H938" stroke="#60d9c5" stroke-width="10"/>
+<path d="M938 449H1200M938 449V569M161 569V516L406 452" stroke="#9eaeaf" fill="none" stroke-width="3" stroke-dasharray="5 8"/>
+<path d="M161 569H938" stroke="#a9beec" stroke-width="5" />
+<path d="M297 441L309 449 297 457M252 441L240 449 252 457" stroke="#8ce0d1" stroke-width="3" fill="none"/>
+
+<text x="68" y="69" font-size="17" font-weight="600" text-anchor="start" fill="#88d2c3">MERIDIAN     /     HABITAT TRANSIT</text>
+<text x="66" y="118" font-size="36" font-weight="700" text-anchor="start" fill="#f8f4e7">银杏水街  ·  跨区换乘</text>
+<text x="1291" y="73" font-size="19" font-weight="600" text-anchor="end" fill="#ffd293">L　  西窗线　  /　  2.04 km</text>
+<text x="1291" y="112" font-size="18" font-weight="400" text-anchor="end" fill="#adbfbd">数字键 1–5 选站　 ·　 时间从银杏发车算起</text>
+<text x="161.0" y="196" font-size="25" font-weight="600" text-anchor="middle" fill="#ffcc84">银杏水街</text>
+<text x="161.0" y="225" font-size="15" font-weight="600" text-anchor="middle" fill="#c3d7cf">L01   GINKGO</text>
+<circle cx="161.0" cy="258" r="20" stroke="#ffcc84" stroke-width="4" fill="#102629"/>
+<text x="161.0" y="265" font-size="20" font-weight="700" text-anchor="middle" fill="#ffcc84">1</text>
+<text x="291.0" y="245" font-size="14" font-weight="400" text-anchor="middle" fill="#8faaa8">511 m</text>
+<text x="420.75" y="196" font-size="25" font-weight="600" text-anchor="middle" fill="#9ed5ff">子午仪</text>
+<text x="420.75" y="225" font-size="15" font-weight="600" text-anchor="middle" fill="#c3d7cf">L02   TRANSIT</text>
+<circle cx="420.75" cy="258" r="20" stroke="#9ed5ff" stroke-width="4" fill="#102629"/>
+<text x="420.75" y="265" font-size="20" font-weight="700" text-anchor="middle" fill="#9ed5ff">2</text>
+<text x="420.75" y="313" font-size="18" font-weight="400" text-anchor="middle" fill="#c2d2cf">30 秒</text>
+<text x="550.75" y="245" font-size="14" font-weight="400" text-anchor="middle" fill="#8faaa8">511 m</text>
+<text x="680.5" y="196" font-size="25" font-weight="600" text-anchor="middle" fill="#daeb9c">果庭</text>
+<text x="680.5" y="225" font-size="15" font-weight="600" text-anchor="middle" fill="#c3d7cf">L03   ORCHARD</text>
+<circle cx="680.5" cy="258" r="20" stroke="#daeb9c" stroke-width="4" fill="#102629"/>
+<text x="680.5" y="265" font-size="20" font-weight="700" text-anchor="middle" fill="#daeb9c">3</text>
+<text x="680.5" y="313" font-size="18" font-weight="400" text-anchor="middle" fill="#c2d2cf">45 秒</text>
+<text x="810.5" y="245" font-size="14" font-weight="400" text-anchor="middle" fill="#8faaa8">511 m</text>
+<text x="940.25" y="196" font-size="25" font-weight="600" text-anchor="middle" fill="#8ee4d6">潮池</text>
+<text x="940.25" y="225" font-size="15" font-weight="600" text-anchor="middle" fill="#c3d7cf">L04   TIDAL</text>
+<circle cx="940.25" cy="258" r="20" stroke="#8ee4d6" stroke-width="4" fill="#102629"/>
+<text x="940.25" y="265" font-size="20" font-weight="700" text-anchor="middle" fill="#8ee4d6">4</text>
+<text x="940.25" y="313" font-size="18" font-weight="400" text-anchor="middle" fill="#c2d2cf">60 秒</text>
+<text x="1070.25" y="245" font-size="14" font-weight="400" text-anchor="middle" fill="#8faaa8">511 m</text>
+<text x="1200.0" y="196" font-size="25" font-weight="600" text-anchor="middle" fill="#d2bcfc">静湾</text>
+<text x="1200.0" y="225" font-size="15" font-weight="600" text-anchor="middle" fill="#c3d7cf">L05   STILLWATER</text>
+<circle cx="1200.0" cy="258" r="20" stroke="#d2bcfc" stroke-width="4" fill="#102629"/>
+<text x="1200.0" y="265" font-size="20" font-weight="700" text-anchor="middle" fill="#d2bcfc">5</text>
+<text x="1200.0" y="313" font-size="18" font-weight="400" text-anchor="middle" fill="#c2d2cf">75 秒</text>
+<text x="181" y="322" font-size="17" font-weight="600" text-anchor="start" fill="#a2d9cb">过横道直行</text>
+<text x="181" y="355" font-size="18" font-weight="600" text-anchor="start" fill="#94ebda">下层换乘廊</text>
+<text x="181" y="383" font-size="16" font-weight="400" text-anchor="start" fill="#bfd4cd">步行约 235 米</text>
+<text x="181" y="410" font-size="16" font-weight="400" text-anchor="start" fill="#bfd4cd">廊尾右转上坡</text>
+<circle cx="418" cy="449" r="21" stroke="#70dcca" stroke-width="4" fill="#102629"/>
+<text x="418" y="456" font-size="20" font-weight="700" text-anchor="middle" fill="#a5f1e3">A</text>
+<text x="418" y="388" font-size="25" font-weight="600" text-anchor="middle" fill="#91e9d6">玻璃花园</text>
+<text x="418" y="414" font-size="15" font-weight="500" text-anchor="middle" fill="#bbd0ca">GLASS GARDEN</text>
+<circle cx="938" cy="449" r="21" stroke="#70dcca" stroke-width="4" fill="#102629"/>
+<text x="938" y="456" font-size="20" font-weight="700" text-anchor="middle" fill="#a5f1e3">B</text>
+<text x="938" y="388" font-size="25" font-weight="600" text-anchor="middle" fill="#91e9d6">窑市</text>
+<text x="938" y="414" font-size="15" font-weight="500" text-anchor="middle" fill="#bbd0ca">KILN MARKET</text>
+<text x="678" y="411" font-size="20" font-weight="600" text-anchor="middle" fill="#acecde">Crossline   ·   跨区列车</text>
+<text x="678" y="483" font-size="17" font-weight="400" text-anchor="middle" fill="#b9ddd5">单程 58 秒　 /　 进车后按 F 发车</text>
+<text x="1200" y="390" font-size="22" font-weight="600" text-anchor="middle" fill="#d0dbd9">总装船坞</text>
+<text x="1200" y="415" font-size="15" font-weight="400" text-anchor="middle" fill="#bbd0ca">KEEL YARD</text>
+<circle cx="1200" cy="449" r="11" stroke="#a0b9b7" stroke-width="4" fill="#102629"/>
+<circle cx="161" cy="569" r="10" stroke="#adc2f5" stroke-width="4" fill="#102629"/>
+<circle cx="938" cy="569" r="10" stroke="#adc2f5" stroke-width="4" fill="#102629"/>
+<text x="161" y="610" font-size="19" font-weight="600" text-anchor="middle" fill="#cbdbff">灯庭</text>
+<text x="938" y="610" font-size="19" font-weight="600" text-anchor="middle" fill="#cbdbff">窑市</text>
+<text x="547" y="554" font-size="18" font-weight="400" text-anchor="middle" fill="#c4d5ff">Lift 01   ·   电梯另停主轴大厅和 Dock 01</text>
+<text x="68" y="688" font-size="19" font-weight="500" text-anchor="start" fill="#eddec1">返程在 A 站下车，沿金线右转进 L01，下坡后左转回银杏。</text>
+<text x="1290" y="688" font-size="16" font-weight="400" text-anchor="end" fill="#a3beba">虚线为步行通道　 /　 示意图不按比例</text></svg>

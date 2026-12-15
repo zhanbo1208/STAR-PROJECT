@@ -1,6 +1,7 @@
 #include "SurveyMode.h"
 #include "SurveyOrbitalStation.h"
 #include "StationResidence.h"
+#include "StationCity.h"
 
 bool ASurveyPawn::UseResidence(APlayerController& PC,int Zone,FVector Eye,FVector Look)
 {
@@ -10,7 +11,11 @@ bool ASurveyPawn::UseResidence(APlayerController& PC,int Zone,FVector Eye,FVecto
     const auto* Seat=R.Layout().Find(R.SavedState().Seat);
     if(Seat && Seat->Zone==Zone && Zone>0) {
         WheelEye=Seat->Seated;
-        const FVector Up=-FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal();
+        // The 36 m consist has one flat floor. Reprojecting a seated
+        // passenger onto the local ring tangent here and the car tangent
+        // during camera publication slowly rotates any off-axis gaze.
+        const FVector Up=WestCoach!=INDEX_NONE?OrbitalStation->City->WestLine.Pose().GetUnitAxis(EAxis::Z):
+            -FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal();
         const FVector Forward=FVector::VectorPlaneProject(Seat->Facing,Up).GetSafeNormal();
         const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(WheelHeading.Dot(Up^Forward),WheelHeading.Dot(Forward)));
         WheelHeading=Forward.RotateAngleAxis(FMath::Clamp(Yaw,-118.,118.),Up);
@@ -32,17 +37,22 @@ bool ASurveyPawn::UseResidence(APlayerController& PC,int Zone,FVector Eye,FVecto
         } else if(PC.WasInputKeyJustPressed(EKeys::E)) {
             FString Reply;R.Eat(Reply);Report(Reply);
         }
-        R.HandLabel(Zone,R.SavedState().Seat.IsNone()?nullptr:Seat,WheelEye,{});
+        R.HandLabel(Zone,WestCoach!=INDEX_NONE || R.SavedState().Seat.IsNone()?nullptr:Seat,WheelEye,{});
         PublishStationEye();return true;
     }
     auto* D=R.Focus(Zone,Eye,Look);
     if(D && Use) {
         FString Reply;R.Use(*D,Eye,Reply);Report(Reply);
-        HandControl=D->Id;HandNotice=Reply;HandNoticeUntil=GetWorld()->GetTimeSeconds()+1.3;
+        HandControl=D->Id;HandNotice=Reply;
+        const bool LiveDrive=!D->Machine.IsNone() && R.SavedState().Cycles.Contains(D->Machine);
+        HandNoticeUntil=GetWorld()->GetTimeSeconds()+(LiveDrive?0.:1.3);
         if(R.SavedState().Seat==D->Id) {
             WheelEye=D->Seated;WheelHeading=D->Facing;Pitch=0.;JumpSpeed=0.;PersonVelocity=FVector::ZeroVector;bBootPlanted=false;PublishStationEye();
         }
     }
-    R.HandLabel(Zone,D,Eye,D && D->Id==HandControl && GetWorld()->GetTimeSeconds()<HandNoticeUntil?HandNotice:FString());
+    // The coach uses a compact key hint. Reuse this frame's actual interaction
+    // target so a distant seat or one behind a closed door never shows "Sit".
+    bCoachSeatInReach=WestCoach!=INDEX_NONE && D && D->Action==StationLife::EAction::Sit;
+    R.HandLabel(Zone,bCoachSeatInReach?nullptr:D,Eye,D && D->Id==HandControl && GetWorld()->GetTimeSeconds()<HandNoticeUntil?HandNotice:FString());
     return D && Use;
 }

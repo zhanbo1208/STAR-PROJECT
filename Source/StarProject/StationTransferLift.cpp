@@ -14,7 +14,7 @@ namespace Habitat = MeridianHabitat;
 
 namespace
 {
-enum class ELamp { Overhead, Berth, Mess, Reading, Canopy, Concourse, Washroom, Galley, Medical, Street, Loggia, Entrance, Aisle, Lounge };
+enum class ELamp { Overhead, Berth, Mess, Reading, Canopy, Concourse, Washroom, Galley, Medical, Street, Loggia, Entrance, Aisle, Lounge, Room };
 constexpr int LightCapacity=48;
 struct FLampSpec
 {
@@ -37,7 +37,8 @@ const FLampSpec& LampSpec(ELamp Kind)
         {185.f,8.f,3.85f,.10f,24.f,{1.f,.84f,.66f}},
         {290.f,9.5f,.78f,.09f,22.f,{.79f,.93f,1.f}},
         {128.f,9.5f,5.64f,.12f,39.f,{1.f,.77f,.51f}},
-        {198.f,12.f,3.52f,.13f,48.f,{.76f,.92f,1.f}}
+        {198.f,12.f,3.52f,.13f,48.f,{.76f,.92f,1.f}},
+        {465.f,12.f,.29f,4.56f,31.f,{.82f,.94f,1.f}}
     };
     return Lamps[static_cast<int>(Kind)];
 }
@@ -150,22 +151,22 @@ void ASurveyOrbitalStation::UpdatePromenadeLights(FVector Eye)
                     const auto Shift=Residence?Residence->Shift():StationLife::EShift::Lunch;
                     const bool Quiet=Shift==StationLife::EShift::Quiet;
                     const FVector Down=-FVector::ZAxisVector;
-                    Add(A.Bunks()?ELamp::Berth:ELamp::Mess,{S*(RoomX+3.),Y,RoomLightZ-.03},Down,Quiet?.55f:1.f);
-                    Add(ELamp::Aisle,{S*(RoomX+AisleLightX),Y,AisleLightZ-.035},{S*.38,0,-1.},Quiet?.32f:1.f);
+                    Add(A.Bunks()?ELamp::Berth:ELamp::Mess,{S*(A.RoomAxis()+3.),Y,RoomLightZ-.03},Down,Quiet?.55f:1.f);
+                    Add(ELamp::Aisle,{S*(A.RoomAxis()+AisleLightX),Y,AisleLightZ-.035},{S*.38,0,-1.},Quiet?.32f:1.f);
                     if(A.Bunks()) for(int Bed=0;Bed<2;++Bed) {
                         const bool Off=Residence && Residence->Setting(A.Key(TEXT("LAMP"),Bed));
-                        Add(ELamp::Reading,{S*(RoomX+.415),Y+(Bed?.66:-2.22),ReadingLightZ},{S*.72,0,-.69},Off?0.f:1.f);
+                        Add(ELamp::Reading,{S*(A.RoomAxis()+.415),Y+(Bed?.66:-2.22),ReadingLightZ},{S*.72,0,-.69},Off?0.f:1.f);
                     }
                     if(HasCanopy(Bay) && A.WindowSeats()>0) {
                         Add(ELamp::Canopy,{S*(WindowSeatX+.65),0,CanopyLightZ-.02},Down,Quiet?.64f:1.f);
                         for(double V:{-LoungeLightY,LoungeLightY})
                             Add(ELamp::Lounge,{S*(WindowSeatX-LoungeLightX),V,LoungeLightZ-.025},Down,Quiet?.46f:1.f);
                     }
-                    if(A.HasWC())for(double V:{-18.1,-12.1})Add(ELamp::Washroom,{S*(RoomX+3.),V,3.082},Down,Quiet?.78f:1.f);
-                    if(A.Dining())for(double V:{-40.6,-33.6})Add(ELamp::Galley,{S*(RoomX+2.6),V,3.082},Down,
+                    if(A.HasWC())for(double V:{-18.1,-12.1})Add(ELamp::Washroom,{S*(A.RoomAxis()+3.),V,3.082},Down,Quiet?.78f:1.f);
+                    if(A.Dining())for(double V:{-40.6,-33.6})Add(ELamp::Galley,{S*(A.RoomAxis()+2.6),V,3.082},Down,
                         StationLife::Serving(Shift)?1.f:Shift==StationLife::EShift::Cleaning?1.18f:.54f);
                     if(A.Use()==StationLife::EUse::Clinic || (Bay==0 && S>0.))
-                        Add(ELamp::Medical,{S*(RoomX-11.9),15.,3.082});
+                        Add(ELamp::Medical,{S*(A.RoomAxis()-11.9),15.,3.082});
                 }
             }
             if(Row==0) for(int C=-HallSpan;C<=HallSpan;++C)
@@ -179,6 +180,7 @@ void ASurveyOrbitalStation::UpdatePromenadeLights(FVector Eye)
                 for(int I:*Ids) {
                     const auto& F=City->DistrictLamps[I];
                     const ELamp Kind=F.Kind==UStationCity::EParcelLamp::Loggia?ELamp::Loggia:
+                        F.Kind==UStationCity::EParcelLamp::Room?ELamp::Room:
                         F.Kind==UStationCity::EParcelLamp::Entrance?ELamp::Entrance:ELamp::Street;
                     if(FVector::DistSquared(P,F.Pose.GetLocation()*.01)<FMath::Square(LampSpec(Kind).DrawM+2.))
                         Wanted.Add({30000+I,Kind,F.Pose,1.f});
@@ -219,7 +221,8 @@ void ASurveyOrbitalStation::UpdatePromenadeLights(FVector Eye)
         const bool Across=F.Kind==ELamp::Lounge;
         Light->SetSourceWidth((Across?Spec.HeightM:Spec.WidthM)*100.f);
         Light->SetSourceHeight((Across?Spec.WidthM:Spec.HeightM)*100.f);
-        Light->SetCastShadows(F.Kind==ELamp::Berth || F.Kind==ELamp::Mess || F.Kind==ELamp::Canopy || F.Kind==ELamp::Washroom || F.Kind==ELamp::Galley);
+        Light->SetCastShadows(F.Kind==ELamp::Berth || F.Kind==ELamp::Mess || F.Kind==ELamp::Canopy ||
+            F.Kind==ELamp::Washroom || F.Kind==ELamp::Galley || F.Kind==ELamp::Street);
         Light->MaxDrawDistance=Spec.DrawM*100.f; Light->MaxDistanceFadeRange=1400.f;
         Light->SetVisibility(true);
     }

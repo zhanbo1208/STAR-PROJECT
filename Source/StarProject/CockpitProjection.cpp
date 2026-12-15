@@ -19,6 +19,12 @@ namespace
 using namespace QuantumSight;
 const FLinearColor Ice(.60f,.96f,1.f), Cyan(.12f,.86f,1.f), Trace(.14f,.8f,.92f,.55f);
 
+FString SurfaceRange(double Metres)
+{
+    return Metres >= 1000. ? FString::Printf(TEXT("%.2f km"), Metres / 1000.)
+        : FString::Printf(TEXT("%.0f m"), Metres);
+}
+
 // Intersect the actual beacon sightline with the same plane used by the ship's projector.
 FVector2D SightPoint(FVector Local,bool ClampToGlass)
 {
@@ -51,7 +57,7 @@ void ASurveyPawn::QuantumMarkers(TArray<QuantumSight::FMarker>& MarksOnGlass) co
     {
         if(!BeaconVisible(B.Id))continue;
         const FVector Fix=BeaconPosition(B.Id);
-        const FVector Ray=Frame.InverseTransformPosition(Fix)-SurveyVessel::SeatEye;
+        const FVector Ray=Frame.InverseTransformPosition(Fix)-Cabin().Seat;
         if(Ray.X<=0.) continue;
         const FVector2D Anchor=SightPoint(Ray,false);
         if(!OnWindshield(Anchor,0.)) continue;
@@ -139,6 +145,12 @@ public:
             const TArray<FVector2f> Corners={{X,Y+8},{X+8,Y},{X+W,Y},{X+W,Y+H},{X,Y+H},{X,Y+8}};
             FSlateDrawElement::MakeLines(Out,Layer+1,G.ToPaintGeometry(),Corners,ESlateDrawEffect::None,Ice,true,1.5f);
         };
+        if(P->IsSurveyLaunch() && P->ClampedPort==INDEX_NONE)
+        {
+            if(P->IsShipLanded()) Text(470,325,TEXT("LANDED"),16,Ice);
+            else if(P->DeckStatus==EDeckStatus::Landing) Text(451,325,TEXT("DESCENDING"),16,Ice);
+            else if(P->DeckStatus==EDeckStatus::AlignGear) Text(453,325,TEXT("ALIGN GEAR"),16,FLinearColor(1.f,.72f,.3f));
+        }
         const FVector Pos=P->ShipPosition(),Up=(Pos-P->PlanetCenterAt(Pos)).GetSafeNormal();
         const double Alt=P->GroundClearanceAt(Pos)*.01;
         const bool Air=P->ExteriorSample(Pos).PressurePa>0.;
@@ -207,11 +219,7 @@ public:
             }
             if(P->DrivePhase==EQuantumPhase::Idle)
                 Text(292,271,FString::Printf(TEXT("P %+.0f°   R %+.0f°"),Pitch,FMath::RadiansToDegrees(Roll)),12,Ice);
-            FVector East=FVector::CrossProduct(FVector::UpVector,Up).GetSafeNormal();
-            if(East.IsNearlyZero()) East=FVector::YAxisVector;
-            const FVector North=FVector::CrossProduct(Up,East);
-            const FVector Course=FMath::Abs(Forward.Dot(Up))>.9999?FVector::CrossProduct(Up,Right):Forward;
-            const double Heading=FMath::Fmod(360.+FMath::RadiansToDegrees(FMath::Atan2(Course.Dot(East),Course.Dot(North))),360.);
+            const double Heading=SurveyVessel::Heading(Forward,Right,Up);
             const int Nearest=FMath::RoundToInt(Heading/5.);
             for(int I=Nearest-5;I<=Nearest+5;++I)
             {
@@ -226,7 +234,7 @@ public:
         const FVector2D CursorCue=Centre+P->MouseCue*70.;
         Line(CursorCue-FVector2D(2,0),CursorCue+FVector2D(2,0),FLinearColor::White,4.f);
         const FTransform Hull=P->Ship->GetActorTransform();
-        const auto LocalSight=[&](FVector Target){return Hull.InverseTransformPosition(Target)-SurveyVessel::SeatEye;};
+        const auto LocalSight=[&](FVector Target){return Hull.InverseTransformPosition(Target)-P->Cabin().Seat;};
         if(P->DrivePhase!=EQuantumPhase::Idle)
         {
             const bool Travel=P->DrivePhase==EQuantumPhase::Travelling, Ready=P->DrivePhase==EQuantumPhase::Ready;
@@ -364,6 +372,13 @@ public:
         }
         else if(Air)
         {
+            auto Bracket = [&](FVector2D Mark) {
+                for (int Side : {-1, 1})
+                {
+                    const FVector2D A = Mark + FVector2D(Side*17,-12), B = Mark + FVector2D(Side*17,12);
+                    Line(A,B,Cyan); Line(A,A-FVector2D(Side*7,0),Cyan); Line(B,B-FVector2D(Side*7,0),Cyan);
+                }
+            };
             int Pad=0; double Offset=0.;
             if(P->PadGuidance(Pad,Offset))
             {
@@ -381,13 +396,20 @@ public:
                 const FVector2D M=SightPoint(Sight,false);
                 if(!Landed && Sight.X>0 && M.X>18 && M.X<Width-110 && M.Y>18 && M.Y<Height-25)
                 {
-                    for(int Side : {-1,1})
-                    {
-                        const FVector2D A=M+FVector2D(Side*17,-12),B=A+FVector2D(0,24);
-                        Line(A,B,Cyan);Line(A,A-FVector2D(Side*7,0),Cyan);Line(B,B-FVector2D(Side*7,0),Cyan);
-                    }
+                    Bracket(M);
                     Text(M.X+23,M.Y-10,FString::Printf(TEXT("%02d / %.0f m"),Pad,H),12,Cyan);
                 }
+            }
+            else if (const auto Leg = P->RouteLeg(); !Leg.Label.IsEmpty())
+            {
+                // Mark the counter's bearing. There is no landing pad at this site.
+                const double Distance = FVector::Dist(Pos, Leg.Target) * .01;
+                Outline(12,3,355,77);
+                Text(24,7,Leg.Label + TEXT("    /    ") + SurfaceRange(Distance),18,Ice);
+                const TCHAR* Instruction = Distance >= 400. ? TEXT("Fly to the sample counter") :
+                    P->IsShipLanded() ? TEXT("F to leave seat") : TEXT("Land clear of the sample counter");
+                Text(24,44,Instruction,14,Cyan);
+                Bracket(SightPoint(LocalSight(Leg.Target), true));
             }
         }
         return Layer+2;
@@ -427,6 +449,11 @@ public:
         {
             FSlateDrawElement::MakeLines(Out,Layer+1,G.ToPaintGeometry(),{FVector2f(A),FVector2f(B)},ESlateDrawEffect::None,Ink,true,Weight);
         };
+        // A journal dispatch has no quantum beacon. Only override the idle console's fallback.
+        const bool Active=P->DrivePhase!=EQuantumPhase::Idle;
+        const FSurveyRouteLeg Leg = !Active && P->IsFlying() && Page != EConsolePage::Attitude
+            ? P->RouteLeg() : FSurveyRouteLeg{};
+        const bool Guided = !Leg.Label.IsEmpty();
         if(Page==EConsolePage::Bearing)
         {
             const FVector2D C(128,128);
@@ -449,7 +476,7 @@ public:
             }
             Line(C+FVector2D(-8,7),C-FVector2D(0,12),Pale);
             Line(C-FVector2D(0,12),C+FVector2D(8,7),Pale);
-            const FVector Fix=P->BeaconPosition(P->DisplayBeacon());
+            const FVector Fix=Guided?Leg.Target:P->BeaconPosition(P->DisplayBeacon());
             if(!Fix.IsNearlyZero())
             {
                 const FVector Ray=P->Ship->GetActorQuat().UnrotateVector((Fix-P->ShipPosition()).GetSafeNormal());
@@ -505,11 +532,20 @@ public:
         }
         else
         {
-            const bool Active=P->DrivePhase!=EQuantumPhase::Idle;
-            const int Beacon=P->DisplayBeacon();
-            const FVector Fix=P->BeaconPosition(Beacon);
+            const int Beacon=Guided?INDEX_NONE:P->DisplayBeacon();
+            const FVector Fix=Guided?Leg.Target:P->BeaconPosition(Beacon);
             const double Range=FVector::Dist(P->ShipPosition(),Fix);
             Line({18,99},{579,99},Blue,1.4);
+            if (Guided)
+            {
+                Text(21,61,P->TargetLabel(P->Destination),23,Pale);
+                Text(21,110,SurfaceRange(Range*.01),36,Cyan);
+                Text(22,204,TEXT("EXCHANGE DISPATCH"),24,Gold);
+                Line({19,266},{581,266},Blue,2);
+                Text(22,294,TEXT("SURFACE ROUTE"),17,Pale);
+                Text(403,294,TEXT("N / JOURNAL"),17,Cyan);
+                return Layer+2;
+            }
             Text(21,61,P->TargetLabel(Beacon),23,Pale);
             Text(21,110,Fix.IsNearlyZero()?TEXT("SEARCHING"):FString::Printf(TEXT("%.1f km"),Range/1.e5),36,Cyan);
             double Fraction=Beacon==P->DriveTarget?P->CalibrationFraction():0.;
@@ -571,8 +607,10 @@ void ASurveyPawn::InstallCockpitProjection()
         Display->RegisterComponent();
         Display->SetSlateWidget(Page);
     };
-    Install(TEXT("CockpitHologram"),FTransform(FRotator(0,180,0),SurveyVessel::SeatEye+FVector(DepthCm,0,0)),
-        {Width,Height},PixelCm,SNew(SCockpitProjection,this));
+    const double DistanceScale=IsSurveyLaunch()?.5:1.;
+    Install(TEXT("CockpitHologram"),FTransform(FRotator(0,180,0),Cabin().Seat+FVector(DepthCm*DistanceScale,0,0)),
+        {Width,Height},PixelCm*DistanceScale,SNew(SCockpitProjection,this));
+    if(IsSurveyLaunch())return;
     auto Landing=SurveyVessel::LandingMount();
     Landing.AddToTranslation(Landing.GetUnitAxis(EAxis::X)*.35);
     Install(TEXT("LandingScreen"),Landing,{480,160},.07,

@@ -192,7 +192,7 @@ bool FIndoorCity::RunTest(const FString&)
             FHitResult Below;
             if(W->LineTraceSingleByChannel(Below,World(Mid-FVector(0,0,1.)),World(Mid-FVector(0,0,650.)),ECC_GameTraceChannel1)){
                 const FName Layer=Below.GetComponent()->GetFName();
-                if(Layer=="Shell" || Layer=="Dome" || Layer=="Alloy")UnderRail++;
+                if(Layer=="Shell" || Layer=="Dome" || Layer=="Alloy" || Layer=="DistrictCollision")UnderRail++;
             }
             FHitResult Roof;
             if(!W->LineTraceSingleByChannel(Roof,World(Mid+FVector(0,0,1.5)),World(Mid+FVector(0,0,7)),ECC_GameTraceChannel1) ||

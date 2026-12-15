@@ -14,25 +14,50 @@ namespace SurveyVessel
     // Exterior suit and cabin movement share this plane inside the open vestibule.
     inline constexpr double AirlockSillY=-142.;
     inline constexpr double MaxEyeZ=125.; // Head clearance below the overhead liner.
-    inline double AisleWidth(double X) { return X<332.?70.:86.; }
-    inline bool AtPortal(double X) { return FMath::Abs(X-220.)<36.; }
-    inline bool InHatchBore(FVector Eye)
+    // Positive outward distances let both hatches use the same threshold
+    // crossing, jump, deck movement, gravity and checkpoint rules.
+    struct FCabin
     {
-        // The outer collar ends at Y=-162. Keep shoulder clearance while the capsule passes its lip.
-        return FMath::Abs(Eye.X-220.)<65. && Eye.Y>=-200. && Eye.Y< -91. &&
-            Eye.Z>0. && Eye.Z<MaxEyeZ+1.;
+        FVector Seat, Aisle;
+        double Side, DoorX, Sill, MaxZ, MinX, MaxX, SeatReach;
+        double Width(double X) const { return Side>0. ? 53. : (X<332.?70.:86.); }
+        bool AtPortal(double X) const { return FMath::Abs(X-DoorX)<(Side>0.?29.:36.); }
+        bool AtSeat(FVector Eye) const { return Eye.X>=SeatReach && FMath::Abs(Eye.Y)<54.; }
+        bool AtDoor(FVector Eye) const { return FMath::Abs(Eye.X-DoorX)<75. && Side*Eye.Y>(Side>0.?36.:50.); }
+        bool InHatchBore(FVector Eye) const
+        {
+            return FMath::Abs(Eye.X-DoorX)<65. && Side*Eye.Y<=200. && Side*Eye.Y>91. &&
+                Eye.Z>Aisle.Z-79. && Eye.Z<MaxZ+1.;
+        }
+        bool ContainsEye(FVector Eye) const
+        {
+            const double W=Width(Eye.X);
+            return Eye.X>=MinX-.01 && Eye.X<=MaxX+.01 && Side*Eye.Y>=-W-.01 &&
+                Side*Eye.Y<=(AtPortal(Eye.X)?Sill:W)+.01 && Eye.Z>=Aisle.Z-1. && Eye.Z<=MaxZ+.01;
+        }
+        bool NearExteriorDoor(FVector Eye) const
+        {
+            return FMath::Abs(Eye.X-DoorX)<130. && Side*Eye.Y>=100. && Side*Eye.Y<(Side>0.?545.:425.) &&
+                Eye.Z>-100. && Eye.Z<MaxZ+15.;
+        }
+    };
+    inline const FCabin Original{SeatEye,AisleEye,-1.,220.,-AirlockSillY,MaxEyeZ,130.,460.,410.};
+    inline const FCabin Launch{{405.,0.,164.},{290.,0.,146.},1.,87.5,139.,163.,-38.,308.,251.};
+    inline double AisleWidth(double X) { return Original.Width(X); }
+    inline bool AtPortal(double X) { return Original.AtPortal(X); }
+    inline bool InHatchBore(FVector Eye) { return Original.InHatchBore(Eye); }
+    inline bool ContainsEye(FVector Eye) { return Original.ContainsEye(Eye); }
+    inline bool NearExteriorDoor(FVector Eye) { return Original.NearExteriorDoor(Eye); }
+    inline double Bearing(FVector Direction,FVector Up)
+    {
+        FVector East=FVector::CrossProduct(FVector::UpVector,Up).GetSafeNormal();
+        if(East.IsNearlyZero()) East=FVector::YAxisVector;
+        const FVector North=FVector::CrossProduct(Up,East);
+        return FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(Direction.Dot(East),Direction.Dot(North))));
     }
-    inline bool ContainsEye(FVector Eye)
+    inline double Heading(FVector Forward,FVector Right,FVector Up)
     {
-        const double Width=AisleWidth(Eye.X);
-        return Eye.X>=129.99 && Eye.X<=460.01 && Eye.Y<=Width+.01 &&
-            Eye.Y>=(AtPortal(Eye.X)?AirlockSillY:-Width)-.01 &&
-            Eye.Z>=AisleEye.Z-1. && Eye.Z<=MaxEyeZ+.01;
-    }
-    inline bool NearExteriorDoor(FVector Eye)
-    {
-        return FMath::Abs(Eye.X-220.)<130. && Eye.Y<=-100.
-            && Eye.Y>-425. && Eye.Z>-100. && Eye.Z<140.;
+        return Bearing(FMath::Abs(Forward.Dot(Up))>.9999?FVector::CrossProduct(Up,Right):Forward,Up);
     }
     inline FTransform InstrumentMount(int Side)
     {

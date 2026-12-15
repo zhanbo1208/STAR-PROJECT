@@ -47,6 +47,7 @@ namespace SurveyAtmosphere
         double DustExtinction; // Aerosol extinction amplitude in inverse km.
         double GasHeightKm, DustHeightKm;
         double TopKm() const { return 8. * GasHeightKm; }
+        double GreenExtinctionPerKm() const;
         double GreenTransmission(double DistanceKm) const;
     };
     FOptics SampleOptics(const FPlanet& Planet, double AltitudeM, double DustOpticalDepth);

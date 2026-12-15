@@ -1,6 +1,7 @@
 #include "SurveyMode.h"
 #include "SurveyOrbitalStation.h"
 #include "StationCity.h"
+#include "GinkgoExchange.h"
 #include "MeridianHabitat.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -27,13 +28,18 @@ void ASurveyPawn::BoardStationFrame(int Region)
     };
     const FVector WorldVelocity=WheelRegion==INDEX_NONE?PersonVelocity:
         Pose(WheelRegion).TransformVectorNoScale(PersonVelocity)+Carrier(WheelRegion);
-    WheelRegion=Region;
+    const bool Crossing=WheelRegion!=INDEX_NONE &&
+        (WheelRegion==MeridianCity::PassengerRegion || Region==MeridianCity::PassengerRegion);
+    WheelRegion=Region;WestCoach=INDEX_NONE;
     const FTransform Frame=Pose(Region);
     WheelEye=Frame.InverseTransformPosition(GetActorLocation());
     WheelHeading=Frame.InverseTransformVectorNoScale(GetActorForwardVector());
     PersonVelocity=Frame.InverseTransformVectorNoScale(WorldVelocity-Carrier(Region));
     const FVector Up=Region==Habitat::HabitatA || Region==Habitat::HabitatB?
         -FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal():FVector::ZAxisVector;
+    // A floor tangent changes slightly between a rotating deck and a rigid
+    // cabin. Don't turn transverse walking speed into a jump on handoff.
+    if(Crossing)PersonVelocity=FVector::VectorPlaneProject(PersonVelocity,Up)+Up*JumpSpeed;
     JumpSpeed=PersonVelocity.Dot(Up);
     PublishStationEye();
 }
@@ -43,7 +49,8 @@ void ASurveyPawn::PublishStationEye()
     const bool Train=WheelRegion==MeridianCity::PassengerRegion;
     const bool Car=WheelRegion==0 || Train;
     const FTransform Frame=Train?OrbitalStation->City->TrainFrame():Car?OrbitalStation->CarFrame():OrbitalStation->WheelFrame();
-    const FVector Up=Car?FVector::ZAxisVector:-FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal();
+    const FVector Up=WestCoach!=INDEX_NONE?OrbitalStation->City->WestLine.Pose().GetUnitAxis(EAxis::Z):
+        Car?FVector::ZAxisVector:-FVector(0,WheelEye.Y,WheelEye.Z).GetSafeNormal();
     WheelHeading=FVector::VectorPlaneProject(WheelHeading,Up).GetSafeNormal(UE_SMALL_NUMBER,FVector::XAxisVector);
     Heading=Frame.TransformVectorNoScale(WheelHeading);
     PublishedStationEye=Frame.TransformPosition(WheelEye);
@@ -70,8 +77,35 @@ void ASurveyPawn::SetShaftView(bool Sealed)
 FString ASurveyPawn::StationHint() const
 {
     if(!OrbitalStation || bFlying || bInCabin) return {};
-    if(WheelRegion==MeridianCity::PassengerRegion)
-        return FString::Printf(TEXT("CROSSLINE   /   %s"),MeridianCity::StopName(OrbitalStation->City->Destination()));
+    if(WheelRegion>0 && OrbitalStation->City->Ready()) {
+        const auto& City=*OrbitalStation->City;
+        if(WheelRegion==MeridianCity::PassengerRegion) {
+            if(MeridianCity::InCrosslineDoor(WheelEye*.01))return TEXT("Doorway    /    Step into the coach or onto the platform");
+            return City.CrosslineInfo();
+        }
+        const auto P=MeridianCity::RailFrame(WheelRegion-1).InverseTransformPosition(WheelEye)*.01;
+        if(MeridianCity::AtPlatform(P))return City.CrosslineInfo(WheelRegion);
+        if(WheelRegion==1) {
+            FVector A;
+            if(GinkgoExchange::Gallery(WheelEye,A))return FString::Printf(TEXT("L01  Ginkgo   %d m     /     Crossline A   %d m"),
+                FMath::RoundToInt(A.X-3.),FMath::RoundToInt(GinkgoStreet::LinkEnd-A.X+32.));
+            if(GinkgoExchange::OnRamp(P))return TEXT("Up    Crossline A to Kiln Market    /    Down    L01 Ginkgo");
+        }
+    }
+    if(WheelRegion==1 && OrbitalStation->City->Ready()) {
+        const auto& Line=OrbitalStation->City->WestLine;
+        if(WestCoach!=INDEX_NONE) {
+            if(Line.Open(Line.At))return Line.State()+TEXT("    /    1 - 5   Select destination");
+            return Line.State()+FString::Printf(TEXT("    /    %.0f km/h"),Line.Speed*3.6);
+        }
+        FVector P;
+        const int Stop=FGinkgoLine::Platform(WheelEye,P);
+        if(Stop!=INDEX_NONE && P.Z<3.2 && P.X<15.65) {
+            if(Line.Open(Stop))return Line.State()+TEXT("    /    Board at a lit doorway");
+            if(Line.To==Stop)return TEXT("West Line    /    ")+Line.State();
+            return Line.Waiting==Stop?TEXT("West Line    /    Train requested"):TEXT("F    Call West Line train");
+        }
+    }
     if(WheelRegion==0) {
         switch(OrbitalStation->LiftPhase()) {
         case EStationLiftPhase::Travelling: return FString::Printf(TEXT("In transit   /   %s"),Habitat::Name(OrbitalStation->LiftDestination()));

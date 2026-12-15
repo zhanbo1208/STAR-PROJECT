@@ -78,6 +78,13 @@ async function run() {
         await shot('09-chinese');
         await page.locator('#statusbar a').click();
         await check('h1','设计系统');
+        await page.locator('.catalogue-link').click();
+        await check('#title','界面组件库');
+        await check('#tab0','导航');
+        assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()),'#e0e7e9');
+        await shot('09-catalogue-zh');
+        await page.locator('#tools a').click();
+        await check('h1','设计系统');
         await page.locator('#masthead a').last().click();
         await check('h1','Design System');
         await shot('10-design-system');

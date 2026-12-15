@@ -2,6 +2,7 @@ body.specimen{display:block;height:auto;min-height:100dvh;overflow:auto}
 .specimen #masthead{gap:var(--s5);justify-content:flex-start}
 .examples{max-width:1150px;margin:auto;padding:var(--s6);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
 .examples h1{grid-column:1/-1;font-size:25px;padding-bottom:var(--s2);border-bottom:1px solid var(--line);font-weight:700}
+.catalogue-link{display:inline-block;margin-inline-start:var(--s4);font-size:14px;font-weight:400}
 .specimen-section{background:var(--surface);border:1px solid var(--line);min-width:0}
 .specimen-section h2{padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
 .specimen-body{padding:var(--s3)}

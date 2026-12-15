@@ -112,7 +112,19 @@ void FBuilder::Habitat(FBuilder& Glass)
             auto Axial=[&](double X0,double X1,double Z,ELayer Layer,FLinearColor Ink) {
                 Face(Layer,Ink,Point(X0,L,Z),Point(X1,L,Z),Point(X1,H,Z),Point(X0,H,Z));
             };
-            Axial(-WindowX,WindowX,0.,Shell,Floor);
+            const int LocalStop=FMath::RoundToInt((L-.5)/GinkgoStreet::AngleStep);
+            if(Stop==HabitatA && LocalStop>=0 && LocalStop<GinkgoStreet::Stops && L==.5+LocalStop*GinkgoStreet::AngleStep) {
+                // Keep the plate planar on both sides of the stair cut. Lerp
+                // chord endpoints, so no triangle bridges the opening.
+                const double X0=-WindowX+(LocalStop?GinkgoStreet::WestStair:GinkgoStreet::StairX0);
+                const double X1=X0+(GinkgoStreet::StairX1-GinkgoStreet::StairX0);
+                auto Along=[LocalStop](double Angle) {return FloorRadius*FMath::Sin(FMath::DegreesToRadians(Angle-GinkgoStreet::Angle(LocalStop)));};
+                const double Min=Along(L),SpanY=Along(H)-Min;
+                auto Cut=[&](double X,double Y) {return FMath::Lerp(Point(X,L,0.),Point(X,H,0.),(Y-Min)/SpanY);};
+                Axial(-WindowX,X0,0.,Shell,Floor);Axial(X1,WindowX,0.,Shell,Floor);
+                Face(Shell,Floor,Point(X0,L,0),Point(X1,L,0),Cut(X1,GinkgoStreet::StairY0),Cut(X0,GinkgoStreet::StairY0));
+                Face(Shell,Floor,Cut(X0,GinkgoStreet::StairY1),Cut(X1,GinkgoStreet::StairY1),Point(X1,H,0),Point(X0,H,0));
+            } else Axial(-WindowX,WindowX,0.,Shell,Floor);
             Axial(WindowX,-WindowX,Ceiling,Shell,Slate);
             for(double S : {-1.,1.}) {
                 const double X=S*WindowX;
@@ -186,7 +198,7 @@ void FBuilder::Habitat(FBuilder& Glass)
         for(int Bay=-LastRoomBay;Bay<=LastRoomBay;++Bay) for(double S : {-1.,1.}) {
             const StationLife::FBay Address{Stop,Bay,int(S)};
             const double Angle=Center+Bay*3.;
-            FRoomKit K{*this,DeckFrame(S*RoomX,Angle)};
+            FRoomKit K{*this,Address.Frame()};
             const double Y=BayOffset(Bay);
             K.Box({0,Y+.1,2.08},{.25,8.8,4.16},Enamel);
             K.Box({S*2.82,Y+4.38,2.08},{5.75,.18,4.16},Blue);
@@ -197,7 +209,26 @@ void FBuilder::Habitat(FBuilder& Glass)
             K.Box({S*AisleLightX,Y,4.015},{.28,5.88,.108},Petrol,Trim);
             K.Box({S*AisleLightX,Y,AisleLightZ},{.12,5.64,.044},Ivory,AmberLamps);
             K.Box({S*.15,Y,.31},{.11,8.57,.58},Petrol,Trim);
-            if(Bay==0) K.Box({S*.17,Y+.6,2.99},{.085,4.64,.54},Petrol,Trim);
+            K.Box({S*5.76,Y,3.70},{.19,4.64,.65},Petrol,Trim);
+            // A return wall for privacy, a transom and a recessed entrance.
+            // Keep the cross-aisle at -Y and the approach to both bunks clear.
+            const bool Private=Address.Bunks() || Address.Use()==StationLife::EUse::Clinic;
+            const FLinearColor FrameInk=Private?Petrol:Address.Dining()?Ochre:Blue;
+            const double Back=Private?3.45:2.32;
+            K.Box({S*Back*.5,Y-4.23,2.02},{Back,.16,4.13},Enamel);
+            K.Box({S*Back*.5,Y-4.32,1.11},{Back,.048,.14},FrameInk,Trim);
+            K.Box({S*Back,Y-4.23,2.02},{.175,.24,4.04},FrameInk);
+            K.Box({S*4.26,Y-4.23,3.67},{2.98,.21,.78},FrameInk);
+            for(double Edge:{-1.,1.}) {
+                const double Return=Edge>0.?1.63:.69;
+                const double Jamb=Y+Edge*(4.31-Return);
+                K.Box({S*5.67,Jamb+Edge*Return*.5,2.01},{.16,Return,4.08},Enamel);
+                K.Box({S*5.68,Jamb,2.01},{.24,.19,4.08},FrameInk);
+                K.Box({S*5.81,Jamb,1.9},{.037,.082,1.41},Ivory,Private?Lamps:AmberLamps);
+                K.Box({S*5.79,Jamb+Edge*Return*.52,.25},{.10,Return,.45},Petrol,Trim);
+            }
+            K.Box({S*5.67,Y,3.61},{.17,8.67,.94},FrameInk);
+            K.Box({S*5.67,Y-.4,3.105},{.26,5.94,.09},Ivory,Lamps);
             if(Address.Bunks()) {
                 for(double Dy : {-2.22,.66}) {
                     const double BedY=Y+Dy;
@@ -234,6 +265,24 @@ void FBuilder::Habitat(FBuilder& Glass)
                     K.Box({S*(X+1.),Mid,3.28},{4.75,Length,.16},Slate);
                     K.Box({S*(X+1.6),Mid,3.17},{.31,Length-.45,.08},Blue,Trim);
                     K.Box({S*(X+1.6),Mid,3.115},{.17,Length-.60,.03},Ivory,Lamps);
+                    // Separate service rooms share a shallow mechanical plenum.
+                    // End returns stay behind the longitudinal walking line.
+                    for(double Edge:{-1.,1.}) {
+                        const double End=Mid+Edge*(Length*.5+.89);
+                        K.Box({S*(X+.83),End,1.58},{4.32,.16,3.38},Wall);
+                        K.Box({S*(X+2.98),End,1.62},{.24,.31,3.34},Blue);
+                        K.Box({S*(X+3.11),End,1.61},{.036,.13,1.17},Ivory,Lamps);
+                    }
+                    K.Box({S*(X+.99),Mid,3.34},{4.78,Length+2.,.08},Slate);
+                    K.Box({S*(X+3.09),Mid,3.07},{.32,Length+2.,.54},Petrol);
+                    for(double A:{.34,.59}) {
+                        const FVector Start(S*(X+A),Mid-Length*.50,2.94);
+                        Pipe(K.P(Start),K.P(Start+FVector(0,Length,0)),.085,A<.4?Ochre:Blue);
+                        for(double Offset:{-1.,0.,1.}) {
+                            const FVector Midpoint(S*(X+A),Mid+Offset*(Length*.49),2.94);
+                            K.Box(Midpoint+FVector(0,0,.09),{.24,.08,.39},Iron,Trim);
+                        }
+                    }
                 };
                 if(Address.HasWC())ServiceBay(1.4,-15.1,12.45,Enamel);
                 if(Address.Dining())ServiceBay(1.,-37.1,14.8,Petrol);

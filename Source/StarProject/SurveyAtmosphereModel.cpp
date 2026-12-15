@@ -130,11 +130,16 @@ namespace SurveyAtmosphere
         return Optics;
     }
 
+    double FOptics::GreenExtinctionPerKm() const
+    {
+        return Green + DustExtinction * (.93 * .95 + .07);
+    }
+
     double FOptics::GreenTransmission(double DistanceKm) const
     {
         // Beer-Lambert along a local constant-altitude path. Green aerosol
         // scattering and absorption use the same spectral weights as the renderer.
-        return std::exp(-std::max(0., DistanceKm) * (Green + DustExtinction * (.93 * .95 + .07)));
+        return std::exp(-std::max(0., DistanceKm) * GreenExtinctionPerKm());
     }
 
     double PressureDifferencePa(double InteriorPressurePa, const FSample& Exterior)
