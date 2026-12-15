@@ -1,0 +1,17 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "BasaltBlock": "/Game/Survey/Geology/Scans/MI_BasaltBlock",
+  "BeddedLedge": "/Game/Survey/Geology/Scans/MI_BeddedLedge",
+  "BrokenSlab": "/Game/Survey/Geology/Scans/MI_BrokenSlab",
+  "Talus": "/Game/Survey/Geology/Scans/MI_Talus"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "CrushedToe.fbx": "none",
+  "ValleyScarp.fbx": "none",
+  "WashRidge.fbx": "none",
+  "WindShelf.fbx": "none"
+ },
+ "root": "."
+}

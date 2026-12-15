@@ -10,8 +10,25 @@ import bpy
 from mathutils import Vector
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parents[2]/"Production/Modeling/Shared"))
+sys.dont_write_bytecode=True
 from BlenderKit import Family
-K=Family(ROOT)
+refit='--upper-frame-only' in sys.argv
+if refit:
+    bpy.ops.wm.open_mainfile(filepath=str(ROOT/'SurveySites.blend'))
+    bpy.context.preferences.filepaths.save_version=0
+    K=Family.__new__(Family)
+    K.scene,K.root,K.parts,K.exports,K.export_objects=(
+        bpy.context.scene,ROOT,{},json.loads((ROOT/'Components.json').read_text()),{})
+    K.output=bpy.data.collections['Applied delivery meshes']
+    K.source=bpy.data.collections['ExpressUnderframe editable components']
+    original=K.output.objects['ExpressUnderframe']
+    original.data.calc_loop_triangles()
+    assert len(original.data.loop_triangles)==K.exports['ExpressUnderframe']['triangles']
+    for item in [*K.source.objects,original]:
+        assert len(item.users_collection)==1
+        bpy.data.objects.remove(item,do_unlink=True)
+else:
+    K=Family(ROOT)
 M={
     "CastStone":((.53,.482,.405),.74,0.),"Patina":((.31,.113,.049),.57,.52),
     "Brass":((.486,.322,.139),.40,.74),"Stainless":((.43,.464,.458),.35,.78),
@@ -22,8 +39,9 @@ M={
     "CloudyIce":((.485,.669,.695),.39,.03),"OldFlow":((.088,.084,.077),.81,.09),
     "NewFlow":((.141,.132,.12),.64,.13),"Vesicles":((.160,.091,.054),.82,.04),
 }
+if refit:K.finishes={name:dict(color=rgb,worn=rgb) for name,(rgb,_,_) in M.items()}
 for name,(rgb,rough,metal) in M.items():
-    K.material(name,rgb,rough,metal,tile=None,emission=.65 if name=="WarmLamp" else 0)
+    if not refit:K.material(name,rgb,rough,metal,tile=None,emission=.65 if name=="WarmLamp" else 0)
 def ue(p):return (p[0],-p[1],p[2])
 def box(name,p,size,mat,r=.02):
     return K.box(name,ue(p),size,mat,r)
@@ -57,7 +75,13 @@ def concourse():
     # Cast column/corbel. Broad where it enters the canopy and radiused on the inside of the knee.
     yz=[(2.94,0.),(3.44,0.),(3.48,4.12),(3.57,5.14),(3.64,6.18),(-2.60,6.18),(-2.60,5.98),
         (-.93,5.76),(.63,5.43),(1.66,5.03),(2.24,4.63),(2.62,4.12),(2.85,3.51),(2.94,2.81)]
-    loft("Cast transit canopy knee",[[(x,y,z) for y,z in yz] for x in (-.24,.24)],["CastStone"],smooth=34)
+    loft("Cast transit canopy knee",[[(x,y,z) for y,z in yz] for x in (-.199,.199)],["CastStone"],smooth=34)
+    box("Flared pier foot",(0,3.19,.21),(.733,.78,.42),"CastStone",.062)
+    box("Bearing plate",(0,3.19,.449),(.643,.74,.072),"Patina",.018)
+    box("Compression joint",(0,3.19,.495),(.471,.59,.037),"Graphite",.009)
+    for i in (-1,1):
+        for j in (-1,1):
+            tube("Anchor rod",(i*.264,3.19+j*.294,.474),(i*.264,3.19+j*.294,.538),.031,"Stainless",n=6)
     box("Galvanised column shoe",(0,3.18,.16),(.67,.78,.32),"Stainless",.035)
     for s in (-1,1):
         for off in (-.26,.26):tube("Anchor nut",(s*.265,3.18+off,.32),(s*.265,3.18+off,.37),.039,"Graphite",n=6)
@@ -79,7 +103,7 @@ def concourse():
     for x in (-1.4,1.4):
         box("Recessed concourse luminaire",(x,-1.65,6.15),(2.06,.146,.13),"Graphite",.02)
         box("Diffused task light",(x,-1.65,6.077),(1.92,.103,.018),"WarmLamp",.008)
-    bolts((.244,3.06,.78),(.244,3.06,4.1),6,(1,0,0),.03)
+    bolts((.199,3.06,.78),(.199,3.06,4.1),6,(1,0,0),.03)
 
 def facade():
     # A facade bay, modelled in section; the dock road runs along the -X face.
@@ -89,7 +113,15 @@ def facade():
     for s in range(3):
         y=-1.94+s*1.94
         for z,h in [(2.16,3.68),(6.06,3.76),(9.99,3.68)]:
-            box("Inset terminal glazing",(.009,y,z),(.10,1.87,h),"Glazed",.027)
+            box("Inset terminal glazing",(.014+.026*(s==1),y,z),(.10,1.87,h),"Glazed",.027)
+            for edge in (-1,1):
+                box("Folded reveal",(-.095,y+edge*.895,z),(.206,.07,h-.045),"Patina",.007)
+            box("Sill return",(-.132,y,z-h*.5+.045),(.39,1.84,.10),"CastStone",.015)
+    for floor in (4.06,8.0):
+        box("Slab shadow",(-.11,0,floor-.09),(.16,5.78,.41),"Patina",.015)
+        box("Horizontal sun hood",(-.43,0,floor+.05),(.87,5.98,.123),"Offwhite",.022)
+    for s in range(3):
+        y=-1.94+s*1.94
         for e in (-.94,.94):box("Glazing mullion",(-.073,y+e,6.17),(.16,.045,11.9),"Stainless",.009)
     for z in (.27,4.08,8.02,11.9):box("Pressure bar",(-.086,0,z),(.18,5.88,.084),"Stainless",.008)
     for yy in (-1.96,1.96):
@@ -102,17 +134,30 @@ def facade():
     for y in (-2.71,2.71):bolts((-.24,y,1.1),(-.24,y,10.9),8,(-1,0,0),.027)
 
 def express():
-    for s in (-1,1):
-        for end in (-1,1):
-            x=5.56*end;y=1.31*s
-            beam("Outer axle box cheek",(x-.96,y,.51),(x+.96,y,.51),.16,.22,"Graphite",.037)
-            for dx in (-.53,.53):
-                xx=x+dx
-                for i in range(7):
-                    z=.49+i*.055;ring("Secondary suspension coil",(xx,y,z),(0,0,1),.128,.022,"Graphite",24)
-                tube("Damper dust cover",(xx+.176,y,.28),(xx+.206,y,.91),.056,"Stainless",n=18)
-                box("Spring top pan",(xx,y,.90),(.36,.29,.081),"Patina",.024)
-        horizontal_pipe((-5.60,s*1.51,.99),(5.60,s*1.51,.99),.038,"Patina")
+    # Keep the entrance, pressure lines and spring hangers in the body frame.
+    # The pivot and wheel faces are separate, track-aligned meshes.
+    for s in (-1.,1.):
+        y=s*1.481
+        horizontal_pipe((-4.521,y,.894),(4.521,y,.894),.038,"Patina")
+        for end in (-1.,1.):
+            x=6.2*end
+            box('Sill bearer',(x,s*.734,1.125),(2.086,.115,.095),'Graphite',.019)
+            box('Swivel cheek',(x,s*.275,.986),(.723,.108,.278),'Stainless',.028)
+            tube('Pivot bush',(x,s*.314,.954),(x,s*.459,.954),.117,'Graphite',n=24)
+            tube('Bush retaining ring',(x,s*.448,.954),(x,s*.48,.954),.079,'Stainless',n=16)
+            for dx in (-.78,.78):
+                box('Isolation biscuit',(x+dx,s*.734,1.181),(.24,.227,.048),'Patina',.011)
+                tube('Retaining nut',(x+dx,s*.734,1.07),(x+dx,s*.734,1.093),.039,'Stainless',n=6)
+            a=end*4.079
+            box('Reservoir cradle',(a,s*.864,.537),(.188,1.238,.057),'Stainless',.012)
+            tube('Level valve accumulator',(a-.278,s*.871,.488),(a+.278,s*.871,.488),.137,'Graphite',n=28)
+            for dx in (-.19,.19):
+                tube('Retaining strap',(a+dx-.012,s*.871,.488),(a+dx+.012,s*.871,.488),.15,'Stainless',n=28)
+            tube('Equalizing pipe',(a,s*1.,.49),(a,s*1.514,.49),.032,'Patina',n=16)
+            tube('Sump cover',(a,s*1.483,.49),(a,s*1.535,.49),.055,'Stainless',n=6)
+        x=6.2*s
+        tube('Roll centre bearing',(x,0,.838),(x,0,1.167),.258,'Graphite',n=32)
+        tube('Slew ring',(x,0,.856),(x,0,.921),.288,'Stainless',n=32)
     for x in (-.99,.99):
         box("Entrance jamb wear edge",(x,1.63,2.32),(.065,.068,1.98),"Stainless",.015)
         bolts((x,1.673,1.49),(x,1.673,3.15),8,(0,1,0),.014)
@@ -125,6 +170,14 @@ def drawers():
         for row in range(4):
             z=.56+row*.36
             box("Sealed sample bay",(x,0,z),(.81,.38,.34),"Graphite",.023)
+            if (col,row) in ((1,1),(3,2)):
+                box("Drawn tray",(x,-.282,z-.085),(.66,.24,.034),"Stainless",.006)
+                for j in range(4):
+                    a=x-.237+j*.158
+                    tube("Reference section",(a,-.374,z-.034),(a,-.21,z-.034),.043,
+                         "Offwhite" if j%2 else "Patina",n=12)
+                beam("Tray grip",(x-.14,-.405,z-.079),(x+.14,-.405,z-.079),.024,.018,"Brass",.004)
+                continue
             box("Glazed drawer",(x,-.212,z+.025),(.644,.039,.207),"Glazed",.017)
             box("Specimen tray lip",(x,-.231,z-.081),(.64,.052,.018),"Offwhite",.003)
             beam("Drawer pull",(x-.113,-.271,z-.104),(x+.113,-.271,z-.104),.022,.021,"Brass",.008)
@@ -133,6 +186,15 @@ def drawers():
     box("Inspection hood",(0,-.05,1.92),(4.36,.63,.15),"Offwhite",.038)
     box("Case light",(0,-.29,1.83),(4.06,.04,.014),"WarmLamp",.003)
 def ore_bridge():
+    for x in (-6.84,-3.12,.12,3.12,6.84):
+        beam("Roller tie",(x,-1.17,7.77),(x,1.17,7.77),.105,.17,"Graphite")
+        for s in (-1.,1.):
+            ring("Restraining flange",(x,s*.72,7.98),(1,0,0),.212,.029,"Stainless",22)
+    for z,sx,sy in ((4.47,.35,.36),(5.91,.78,.70)):
+        x=5.14-(z-4.47)*.062
+        for side in (-1,1):
+            beam("Chute support",(x-sx,side*sy,z),(x+sx,side*sy,z),.083,.086,"Stainless")
+            beam("Chute return",(x+side*sx,-sy,z),(x+side*sx,sy,z),.083,.086,"Stainless")
     for x in (-7.2,-.05,7.2):
         for s in (-1,1):
             y=s*1.55
@@ -157,6 +219,12 @@ def ore_bridge():
     loft("Transfer chute",[[(x-.93,y-.81,6.56),(x+.93,y-.81,6.56),(x+.93,y+.81,6.56),(x-.93,y+.81,6.56)] for x,y in [(5.,0.)]]+
          [[(4.88,-.31,4.4),(5.40,-.31,4.4),(5.40,.31,4.4),(4.88,.31,4.4)]],["Patina","Graphite"],lambda a,b:b%2)
 def cryopipes():
+    for y in (-.30,.32):
+        for x in (-4.35,1.1,4.52):
+            tube("Insulated splice",(x-.18,y,1.15),(x+.18,y,1.15),.287,"Offwhite",n=24)
+            for dx in (-.117,.117):
+                ring("Saddle clamp",(x+dx,y,1.15),(1,0,0),.286,.016,"Stainless",24)
+            box("Clamp lock",(x,y,1.43),(.31,.072,.061),"Graphite",.008)
     for i,x in enumerate((-5.62,-2.81,0,2.81,5.62)):
         box("Thermal anchor footing",(x,0,.22),(.5,1.58,.45),"CastStone",.035)
         for side in (-1,1):
@@ -170,6 +238,12 @@ def cryopipes():
             for j in range(9):ring("Bellows convolution",(x+j*.046,y,1.15),(1,0,0),.259+.012*math.sin(j*.36),.020,"Stainless",32)
         curved_pipe([(-5.8,y,1.50),(-5.8,y,1.73),(-5.6,y,1.93),(-5.35,y,1.93)],.045,"Brass")
 def stack():
+    for s in (-1.,1.):
+        for z in (6.11,10.28):
+            x=s*(1.49-(z-.48)*.46/12.22)
+            tube("Flue port",(x,0,z),(x+.21*s,0,z),.197,"Graphite",n=20)
+            ring("Port flange",(x+.19*s,0,z),(1,0,0),.213,.046,"Stainless",24)
+            tube("Thermal plug",(x+.21*s,0,z),(x+.24*s,0,z),.143,"Offwhite",n=20)
     for r,z,mat in [(2.1,0.28,"CastStone"),(1.80,.52,"Stainless")]:
         tube("Stack foundation",(0,0,0),(0,0,z),r,mat,n=40)
     tube("Refractory lined stack",(0,0,.48),(0,0,12.7),1.49,"Patina",1.03,48)
@@ -194,7 +268,7 @@ def stack():
     for j in range(12):
         a=j*math.tau/12;tube("Inspection cover nut",(1.69,.31*math.cos(a),3.94+.31*math.sin(a)),(1.72,.31*math.cos(a),3.94+.31*math.sin(a)),.027,"Stainless",n=6)
 def icewall():
-    rng=random.Random(509);vs=[];fs=[];ids=[];nx=67;nz=22
+    rng=random.Random(509);vs=[];fs=[];ids=[];nx=123;nz=36
     for a in range(nx):
         x=(a/(nx-1)-.5)*30
         base=.46*math.sin(.40*x)+.23*math.cos(x*.91)
@@ -205,35 +279,56 @@ def icewall():
             z=-.8+f*(h+.8)
             y=base+.24*math.sin(z*.63+x*.24)+.12*math.cos(z*2.+x*.22)+f*f*1.4
             y+=.19*math.sin(x*2.16)*(1.-f)+rng.uniform(-.089,.089)
-            vs.append((x,y,z+seam+.07*math.sin(x*1.51+k*.7)))
+            # Compression folds, flutes and short vertical crevasses.
+            split=(.5+.5*math.cos(x*1.83+.35*z+.81*math.cos(x*.7)))**12
+            y+=.32*split*(.2+f)+.058*math.sin(x*5+z*.61)
+            y-=.18*math.exp(-((f-.15)*11)**2)
+            fold=.17*math.sin(x*.53+z*.46)+.10*math.cos(x*.86-z*.32)
+            vs.append((x,y,z+seam+fold+.04*math.sin(x*1.51+k*.47)-f**7*split*.34))
     for a in range(nx-1):
         for k in range(nz-1):
             p=a*nz+k;q=(a+1)*nz+k;fs.extend([(p,q,q+1),(p,q+1,p+1)])
-            band=0 if k<3+(a%11==0) else 2 if k in (5,11,18,20) or k>19 else 1
-            ids.extend([band,band])
+            for t in (.3,.7):
+                x=vs[p][0]+t*.24
+                grade=k+t+1.28*math.cos(x*.48+k*.23)+.76*math.sin(.68*x+.5)
+                band=0 if grade<4.4+rng.random()*.7 else 1
+                if (8<grade<9+.55*math.cos(x*.76) or 20<grade<21.6 or
+                    26.5<grade<27.2 or grade>31.4+rng.random()*1.2):band=2
+                ids.append(band)
     for a in range(nx-1):
         p=a*nz+nz-1;q=(a+1)*nz+nz-1
         n=len(vs);vs.extend([(vs[q][0],vs[q][1]+4.4,vs[q][2]-.36),(vs[p][0],vs[p][1]+4.4,vs[p][2]-.36)])
         fs.append((p,q,n,n+1));ids.append(2)
     shape("Sheared and layered glacier margin",vs,fs,["GneissStone","DeepGlacier","CloudyIce"],ids,38)
 def lava():
-    rng=random.Random(827);v=[];faces=[];ids=[];nx,ny=55,41
+    rng=random.Random(827);v=[];faces=[];ids=[];nx,ny=105,85
     for j in range(ny):
         f=j/(ny-1)
         for i in range(nx):
             x=(i/(nx-1)-.5)*20
             margin=.73*math.sin(x*.46)+.45*math.cos(x*.82)-.96*math.cos(x*.23)
             y=margin+f*10.4
-            crest=.117*math.sin(7.48*y+1.28*math.sin(x*.73)+.38*x)+.041*math.cos(12.6*y+x*.62)
+            phase=6.78*y+1.93*math.sin(x*.73+y*.41)+.38*x+.91*math.cos(1.36*x-.43*y)
+            crest=.158*(.5+.5*math.sin(phase))**2.3-.063+.033*math.cos(phase*1.91+x*.62)
             z=.54*(1-math.exp(-f*13))+.24+crest*(.42+.58*math.sin(f*1.6))+.13*math.sin(x*.58+y*.36)
+            z+=.05*math.sin(2.21*x+y)*math.cos(1.39*y)+rng.uniform(-.012,.012)
             v.append((x,y,z))
     for j in range(ny-1):
         for i in range(nx-1):
             a=j*nx+i
-            faces.extend([(a,a+1,a+1+nx),(a,a+1+nx,a+nx)]);ids.extend([1,1])
-    for i in range(nx-1):
-        n=len(v);a=v[i];b=v[i+1];v.extend([(b[0],b[1]-.12,-.06),(a[0],a[1]-.15,-.08)])
-        faces.append((i,n+1,n,i+1));ids.append(2 if rng.random()<.65 else 0)
+            faces.extend([(a,a+1,a+1+nx),(a,a+1+nx,a+nx)])
+            worn=j<4 and math.sin(.51*i+.14*j)+math.cos(i*.37+j*1.5)>1.25
+            ids.extend([2 if worn else 1]*2)
+    # Roll crust under the leading toe. Share every edge across adjacent spans.
+    prev=0
+    for retreat,height,band in ((-.16,.75,1),(-.19,.36,2),(-.08,0.,0)):
+        n=len(v)
+        for i,(x,y,z) in enumerate(v[:nx]):
+            v.append((x,y+retreat*(.89+.24*math.sin(x*1.91)),(z+.08)*height-.08))
+            if i:
+                faces.append((prev+i-1,n+i-1,n+i,prev+i))
+                ids.append(band)
+        prev=n
     shape("Cooling lobes at the younger flow margin",v,faces,["OldFlow","NewFlow","Vesicles"],ids,39)
 def archive():
     for x in (0.,2.55):
@@ -248,11 +343,26 @@ def archive():
         horizontal_pipe((-.19,s*1.87,1.20),(2.74,s*1.87,1.20),.075,"Brass")
         beam("Floor track",(-.19,s*1.76,-1.91),(2.74,s*1.76,-1.91),.06,.017,"WarmLamp",.008)
     for x in (.42,1.16,1.90):
-        box("Archive service panel",(x,2.125,.12),(.66,.08,1.15),"Offwhite",.045)
+        if x==1.16:
+            box("Return cassette recess",(x,2.127,.12),(.658,.046,1.148),"Stainless",.021)
+            for z in (-.31,.012,.336):
+                box("Transfer slide",(x,2.021,z),(.63,.143,.047),"Offwhite",.009)
+                if z<.3:
+                    box("Cold box",(x,2.018,z+.135),(.49,.132,.202),"Offwhite",.018)
+                    box("Clamp",(x,1.934,z+.154),(.093,.047,.084),"Brass",.01)
+        else:
+            box("Archive service panel",(x,2.125,.12),(.66,.08,1.15),"Offwhite",.045)
         beam("Service handle",(x-.07,2.054,.11),(x+.07,2.054,.11),.016,.022,"Brass",.006)
         for y in (.78,-.78):
             box("Ceiling task light",(x,y,1.495),(.56,.16,.061),"WarmLamp",.015)
 def orbital_hub():
+    for x,s in ((.47,-1),(2.82,1)):
+        y=s*2.93
+        box("Umbilical reel housing",(x,y,-.48),(.92,.41,.91),"Offwhite",.086)
+        for j in range(4):
+            ring("Coiled service lead",(x,y+s*(.249+j*.049),-.44),(0,1,0),.319,.032,"Brass",24)
+        tube("Hub",(x,y,-.44),(x,y+s*.45,-.44),.181,"Stainless",n=24)
+        tube("Dust cap",(x,y+s*.45,-.44),(x,y+s*.476,-.44),.149,"Offwhite",n=16)
     for s in (-1,1):
         y=s*2.95
         for start in (-.80,.70,2.20):
@@ -263,11 +373,16 @@ def orbital_hub():
         for x in (0.,1.85,3.45):
             box("Blanket restraint flange",(x,y,-.82),(.184,.51,.32),"Offwhite",.034)
             bolts((x-.055,y-.12,-.65),(x+.055,y+.12,-.65),3,(0,0,1),.027)
+if refit:
+    express()
+    K.export('ExpressUnderframe',list(K.source.objects))
+    print('Body mounted frame',K.exports['ExpressUnderframe'])
 for name,make in [("ConcourseBay",concourse),("TerminalFacade",facade),("ExpressUnderframe",express),("SpecimenCabinet",drawers),
         ("OreTransfer",ore_bridge),("ThermalMain",cryopipes),("StackService",stack),
         ("GlacierScarp",icewall),("YoungFlowLip",lava),("ArchiveBay",archive),("BerthServices",orbital_hub)]:
-    out(name,make)
-runpy.run_path(str(ROOT.parent/"GeologyForms/BuildLandforms.py"))["quarry"](K)
+    if not refit:out(name,make)
+if not refit:runpy.run_path(str(ROOT.parent/"GeologyForms/BuildLandforms.py"))["quarry"](K)
 (ROOT/"Components.json").write_text(json.dumps(K.exports,indent=2)+"\n")
+bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"SurveySites.blend"),compress=True)
 

@@ -54,7 +54,7 @@ UStaticMeshComponent* CivilArchitecture::StreetProp(AActor& Site,const TCHAR* Na
 
 void CivilArchitecture::BuildPromenade(ASurveyPort& Port,TFunctionRef<double(double,double)> Ground)
 {
-    const TCHAR* Finishes[]={TEXT("/Game/Survey/Architecture/Finishes/M_CivicPaving"),
+    const TCHAR* Finishes[]={TEXT("/Game/Survey/Fieldwork/M_PromenadeSlab"),
         TEXT("/Game/Survey/Port/M_Asphalt"),TEXT("/Game/Survey/Architecture/Finishes/MI_Grate"),
         TEXT("/Game/Survey/Port/M_Paint"),TEXT("/Game/Survey/Architecture/Finishes/MI_Carbon")};
     UMaterialInterface* Material[FinishCount]{};
@@ -90,6 +90,8 @@ void CivilArchitecture::BuildPromenade(ASurveyPort& Port,TFunctionRef<double(dou
         for(int J=0;J<FinishCount;++J)
         {
             auto& S=Section[J];
+            if(J==Pavers)
+                for(auto& UV:S.UV) UV=UV/(.72*1.589999795)+FVector2D(0.,1.);
             Mesh->CreateMeshSection(J,S.V,S.I,S.N,S.UV,{},{},true);Mesh->SetMaterial(J,Material[J]);
         }
     }

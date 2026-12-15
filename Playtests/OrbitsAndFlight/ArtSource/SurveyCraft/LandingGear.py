@@ -32,6 +32,16 @@ def round_pad(kit, lower, ankle):
     disc("Forged circular landing pad",ground+.036,radius,.042,radius,ALLOY)
     disc("Pad crown",ground+.078,.240,.043,radius-.012,PAINT)
     disc("Ankle pedestal",ground+.119,.170,.060,.235,STEEL)
+    disc("Gimbal cup",ground+.175,.122,.032,.167,ALLOY)
+    disc("Swivel boot",ground+.205,.089,.083,.118,RUBBER)
+    for i in range(3):
+        lower.append(kit.ring("Bellows fold",axis+Z*(ground+.214+.020*i),Z,.116-.008*i,.009,RUBBER,32))
+    disc("Ball race",ground+.278,.078,.033,.089,STEEL)
+    # Concentric rubber lands leave radial escape paths at the edge.
+    for r in (.195,.352,.491):
+        lower.append(kit.ring("Pressed sole land",axis+Z*(ground+.0095),Z,r,.0095,RUBBER,48))
+    lower.append(kit.ring("Sole bead",axis+Z*(ground+.032),Z,radius-.005,.004,STEEL,64))
+    lower.append(kit.ring("Swaged shoe edge",axis+Z*(ground+.069),Z,radius-.005,.005,ALLOY,64))
     for n in range(16):
         angle = n*math.tau/16.
         v = Vector((math.cos(angle),math.sin(angle),0.))
@@ -52,10 +62,16 @@ def round_pad(kit, lower, ankle):
 
 def build_leg(kit, pivot, ankle, separate_pad=False):
     upper, lower = [], []
+    # Keep the registered mounting and pad datums. The exterior journal
+    # sits on the lower track, and the pitch bearing on top of the boot.
+    aft=pivot.x<0
+    pivot=Vector((-5.35 if aft else 1.75, math.copysign(1.16 if aft else 1.10,pivot.y),-1.16))
+    ankle=Vector((ankle.x,ankle.y,-1.89))
     delta = ankle-pivot
     length = delta.length
     axis = delta.normalized()
-    transverse=axis.cross(Z).normalized()
+    transverse=Vector((0.,1.,0.))
+    transverse=(transverse-axis*axis.dot(transverse)).normalized()
     radial=transverse.cross(axis).normalized()
     def at(t,lat=0.,back=0.):
         return pivot+delta*t+transverse*lat+radial*back
@@ -68,39 +84,37 @@ def build_leg(kit, pivot, ankle, separate_pad=False):
         for sign in (-1.,1.):
             a=centre+transverse*(sign*halfwidth)
             parts.append(kit.tube("Hardened trunnion nut",a,a+transverse*(sign*.014),radius*.75,STEEL,sides=6))
-    pin(upper,"Upper splay trunnion",pivot,.225,.100)
-    ram(upper,"Flared upper forging",.0,.15,.183,.159,PAINT)
-    ram(upper,"Stationary polished ram",.135,.755,.113,.111,CHROME)
-    collar(upper,"Cylinder base ring",.153,.147,.017,ALLOY)
+    pin(upper,"Upper splay trunnion",pivot,.196,.093)
+    ram(upper,"Flared upper forging",.0,.126,.147,.142,PAINT)
+    ram(upper,"Stationary polished ram",.118,.521,.105,.103,CHROME)
+    collar(upper,"Cylinder base ring",.126,.137,.011,ALLOY)
+    # Grease lines run along the fixed fork, clear of the outer sliding tube.
     for sign in (-1.,1.):
-        bush=at(.12,sign*.151)
-        upper.append(kit.beam("Trunnion clevis",pivot+transverse*(sign*.158),bush,.095,.067,PAINT,.015))
-        p=at(.39,sign*.143,.02);q=at(.19,sign*.145,.14)
-        upper.append(kit.beam("Upper torque link",p,q,.060,.031,ALLOY,.010))
-        pin(upper,"Scissors fulcrum",q,.033,.031)
-        hinge=at(.24,sign*.125,-.11)
-        upper.append(kit.tube("Auxiliary cylinder",hinge,at(.55,sign*.125,-.145),.029,HEAT,end_radius=.030,sides=18))
-        upper.append(kit.tube("Auxiliary piston",at(.54,sign*.125,-.145),at(.70,sign*.128,-.15),.018,CHROME,sides=20))
-    # A pinned drag stay transfers fore-aft loads into the second bulkhead lug.
-    # Its offset from the main oleo leaves the fork and sliding gland visible in profile.
-    inner=Vector((-math.copysign(.12,delta.x),-math.copysign(.12,pivot.y),-.16))
-    stay_root=pivot+inner;stay_end=at(.73,0.,.04)
-    stay_axis=(stay_end-stay_root).normalized()
-    upper.append(kit.tube("Drag-stay trunnion",stay_root-transverse*.14,stay_root+transverse*.14,.083,STEEL,sides=24))
-    upper.append(kit.tube("Drag-stay barrel",stay_root,stay_root.lerp(stay_end,.60),.087,PAINT,end_radius=.074,sides=28))
-    upper.append(kit.tube("Drag-stay piston",stay_root.lerp(stay_end,.57),stay_end,.045,CHROME,sides=24))
-    for f in (.14,.51,.595):
-        upper.append(kit.ring("Drag-stay gland ring",stay_root.lerp(stay_end,f),stay_axis,.083,.013,ALLOY,32))
-    upper.append(kit.tube("Drag-stay knuckle",stay_end-transverse*.124,stay_end+transverse*.124,.064,ALLOY,sides=24))
-    ram(lower,"Gland sleeve",.49,.535,.151,.16,ALLOY)
-    ram(lower,"Main oleo barrel",.535,.865,.160,.145,PAINT)
-    ram(lower,"Axle end taper",.865,.968,.144,.080,ALLOY)
-    for t,r in ((.528,.16),(.57,.161),(.81,.15),(.865,.145)):
+        bush=at(.105,sign*.137)
+        upper.append(kit.beam("Trunnion clevis",pivot+transverse*(sign*.162),bush,.077,.051,PAINT,.013))
+        a=at(.046,sign*.153,-.044)
+        b=at(.119,sign*.134,-.061)
+        upper.append(kit.tube("Return line",a,b,.014,HEAT,sides=12))
+        upper.append(kit.tube("Ferrule",a,a.lerp(b,.32),.019,ALLOY,sides=6))
+        pin(upper,"Clevis anchor",b,.014,.017)
+    for t in (.163,.37,.492):
+        collar(upper,"Polished wear limit",t,.105,.002,STEEL)
+    ram(lower,"Gland sleeve",.534,.569,.145,.153,ALLOY)
+    ram(lower,"Main oleo barrel",.569,.865,.153,.115,PAINT)
+    ram(lower,"Axle end taper",.865,.968,.115,.061,ALLOY)
+    ram(lower,"Barrel wiper",.512,.536,.114,.145,RUBBER)
+    collar(lower,"Dust lip",.515,.118,.004,RUBBER)
+    for t,r in ((.606,.151),(.785,.131)):
+        ram(lower,"Cylinder restraint band",t-.007,t+.007,r+.004,r+.003,STEEL)
+        for s in (-1,1):
+            p=at(t,s*r)
+            lower.append(kit.tube("Split clamp stud",p,p+transverse*(s*.012),.012,ALLOY,sides=6))
+    for t,r in ((.55,.151),(.57,.154),(.81,.130),(.865,.114)):
         collar(lower,"Rolled barrel hoop",t,r,.009,ALLOY)
     for sign in (-1.,1.):
         start=at(.915,sign*.093);end=ankle+transverse*(sign*.097)
         lower.append(kit.beam("Ankle fork cheek",start,end,.099,.052,PAINT,.014))
-        a=at(.67,sign*.142,-.149);b=at(.84,sign*.142,-.15)
+        a=at(.67,sign*.141,-.113);b=at(.84,sign*.133,-.105)
         lower.append(kit.tube("Rebound gaiter core",a,b,.031,RUBBER,sides=20))
         for j in range(11):
             p=a.lerp(b,j/10.)

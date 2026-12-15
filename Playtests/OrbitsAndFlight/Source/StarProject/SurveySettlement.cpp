@@ -1,5 +1,6 @@
 #include "SurveySettlement.h"
 #include "SurveyArt.h"
+#include "FieldworkDepth.h"
 #include "CivilArchitecture.h"
 #include "QuarryBasaltOutcrop.h"
 #include "SurveyPort.h"
@@ -99,8 +100,10 @@ ASurveySettlement::ASurveySettlement()
     BenchLight->SetRelativeLocationAndRotation(FVector(0., 190., 431.), FRotator(-90., 0., 0.));
     BenchLight->SetMobility(EComponentMobility::Movable);
     BenchLight->SetIntensityUnits(ELightUnits::Lumens);
-    BenchLight->SetIntensity(260.f);
-    BenchLight->SetLightColor(FLinearColor(1.f, .91f, .80f));
+    BenchLight->SetIntensity(195.f);
+    BenchLight->SetSourceRadius(25.f);
+    BenchLight->SetSpecularScale(.56f);
+    BenchLight->SetLightColor(FLinearColor(1.f, .62f, .32f));
     BenchLight->SetInnerConeAngle(24.f);
     BenchLight->SetOuterConeAngle(52.f);
     BenchLight->SetAttenuationRadius(750.f);
@@ -157,12 +160,112 @@ void ASurveySettlement::BeginPlay()
     Super::BeginPlay();
     if(!bQuarry)
     {
+        using namespace MeridianSites;
+        auto Material=[](const TCHAR* Key)
+        {
+            return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Survey/Fieldwork/M_"))+Key));
+        };
+        auto Bind=[&](UStaticMeshComponent* Part,const TCHAR* Slot,const TCHAR* Key)
+        {
+            if(!Part)return;
+            const int32 I=Part->GetMaterialIndex(FName(Slot));
+            if(I!=INDEX_NONE)if(auto* Finish=Material(Key))Part->SetMaterial(I,Finish);
+        };
         SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("ExchangeArcade"));
-        CivilArchitecture::Place(*this,TEXT("ExchangeOpticalBench"),FVector(5.6,3.22,.1));
-        for(double X:{3.70,7.44})
-            CivilArchitecture::TaskLight(*this,FVector(X,3.42,2.50),FVector(0.,-.20,-1.),155.f,3.9f,59.f);
-        SurveyArt::PlaceSiteDetail(*this,TEXT("SpecimenCabinet"),FVector(-375.,300.,15.),90.f);
-        SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("SurveyDeskClerk"),FVector(83.,277.,11.),FVector::OneVector,90.f);
+        auto* Optical=CivilArchitecture::Place(*this,TEXT("ExchangeOpticalBench"),FVector(5.6,3.22,.1));
+        Bind(Optical,TEXT("WarmLamp"),TEXT("WarmOpal"));
+        Bind(Optical,TEXT("Stainless"),TEXT("LockerSteel"));
+        Bind(Optical,TEXT("Brass"),TEXT("SatinBrass"));
+        Bind(Optical,TEXT("Frost"),TEXT("GlazeCream"));
+        Bind(Optical,TEXT("Cladding"),TEXT("Petrol"));
+        FieldworkDepth::Companion(Optical,TEXT("OpticalOccluder"));
+        if(Optical)
+        {
+            const int32 Glazed=Optical->GetMaterialIndex(TEXT("Glazed"));
+            if(Glazed!=INDEX_NONE)
+                if(auto* Pane=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Survey/SettlementArt/Finishes/MI_EnclosurePane")))
+                    Optical->SetMaterial(Glazed,Pane);
+        }
+
+        // Retain the surveyed blocking shapes, dial index, sample and pressure
+        // readout. Re-skin only the visible faces in front of those queries.
+        if(auto* Finish=Material(TEXT("LockerSteel")))SiteMeshes[Steel]->SetMaterial(0,Finish);
+        if(auto* Finish=Material(TEXT("SatinBrass")))
+        {
+            SiteMeshes[Bronze]->SetMaterial(0,Finish);
+            SiteMeshes[CoreBand]->SetMaterial(0,Finish);
+        }
+        if(auto* Finish=Material(TEXT("GlazeCream")))SiteMeshes[MeridianSites::Label]->SetMaterial(0,Finish);
+        for(int32 Layer:{int(Steel),int(Bronze),int(Glass),int(Stone),int(Luminaire),int(Pipe),int(Marking)})
+            SurveyArt::ReplaceDressedInstances(*SiteMeshes[Layer],[Layer](const FTransform& T)
+            {
+                const FVector P=T.GetLocation()*.01,S=T.GetScale3D();
+                if(Layer==Steel)return S.Equals(FVector(3.4,.8,.82),.001) || S.Equals(FVector(.10,.10,.32),.001);
+                if(Layer==Bronze)return S.Equals(FVector(3.7,1.03,.13),.001);
+                if(Layer==Glass)return S.Equals(FVector(.83,.15,.46),.001);
+                if(Layer==Stone)return S.Equals(FVector(.61,.38,.15),.001);
+                if(Layer==Luminaire)return FMath::Abs(P.Y-1.90)<.01 || FMath::Abs(P.Y-1.95)<.01 ||
+                    FMath::Abs(P.Y-2.962)<.01;
+                if(Layer==Pipe)return FMath::Abs(P.X-1.39)<.01 || FMath::Abs(P.X+2.35)<.01;
+                return Layer==Marking && FMath::Abs(P.X+2.35)<.01;
+            });
+        for(const TCHAR* Key:{TEXT("AssayCabinet"),TEXT("CounterReader"),TEXT("WeighStation"),
+            TEXT("ReferenceLocker"),TEXT("PressureInstrument"),TEXT("SectionSamples"),TEXT("BalanceLight"),TEXT("AssayLining"),TEXT("AccessionCases")})
+        {
+            if(auto* Part=SurveyArt::Attach(*this,TEXT("Fieldwork"),Key))
+            {
+                Part->SetCullDistance(24400.f);
+                FieldworkDepth::Companion(Part,*(FString(Key)+TEXT("Occluder")));
+            }
+        }
+        // The old cabinet extends into the accession table and through its rear
+        // wall. Fit the visible drawer run to the 1.85 m opening on this side.
+        auto* Query=SurveyArt::PlaceSiteDetail(*this,TEXT("SpecimenCabinet"),FVector(-375.,300.,15.),90.f);
+        auto* Drawers=SurveyArt::Attach(*this,TEXT("WorldKits"),TEXT("SpecimenCabinet"),
+            FVector(-375.,172.5,5.),FVector(.417,1.,1.),90.f);
+        if(Query && Drawers)
+        {
+            Query->SetVisibility(false);
+            Query->SetCastShadow(false);
+            Bind(Drawers,TEXT("WarmLamp"),TEXT("WarmOpal"));
+            Bind(Drawers,TEXT("Graphite"),TEXT("Petrol"));
+            Bind(Drawers,TEXT("Offwhite"),TEXT("GlazeCream"));
+            Bind(Drawers,TEXT("Stainless"),TEXT("LockerSteel"));
+        }
+        // Measured lowest fingertips (788.61, 1988.38, 1143.89) and
+        // (1091.41, 1988.40, 1143.89) mm land on the silicone edge.
+        SurveyArt::Attach(*this,TEXT("SettlementArt"),TEXT("SurveyDeskClerk"),
+            FVector(-64.9,267.4,20.),FVector::OneVector,90.f);
+        SurveyArt::Attach(*this,TEXT("Workshop"),TEXT("BenchVice"),FVector(-405.7,290.5,102.5));
+        SurveyArt::Attach(*this,TEXT("Workshop"),TEXT("Hammer"),FVector(-462.,295.7,102.3),FVector::OneVector,-27.f);
+        SurveyArt::Attach(*this,TEXT("Workshop"),TEXT("Spanner"),FVector(-492.,295.8,102.3),FVector::OneVector,-31.f);
+
+        // Light the receiving tray and the face from the suspended fixture.
+        // Keep the illumination local at the fixed 2810 K exterior balance.
+        const FLinearColor Opal(1.f,.432f,.127f),Warm(1.f,.374f,.096f);
+        if(auto* Key=Cast<USpotLightComponent>(GetDefaultSubobjectByName(TEXT("SampleBenchLight"))))
+        {
+            Key->SetRelativeLocationAndRotation(FVector(0.,142.5,268.5),FVector(-.096,.99,-1.).Rotation());
+            Key->SetLightColor(Opal);
+            Key->SetIntensity(36.f);
+            Key->SetSourceRadius(12.f);
+            Key->SetSpecularScale(.55f);
+            Key->SetInnerConeAngle(16.f);
+            Key->SetOuterConeAngle(46.f);
+            Key->SetAttenuationRadius(268.f);
+        }
+        for(double S:{-1.,1.})
+        {
+            CivilArchitecture::TaskLight(*this,FVector(S*1.195,1.425,2.686),FVector(-S*.18,.275,-1.),
+                49.f,2.975f,47.f,Opal);
+            CivilArchitecture::TaskLight(*this,FVector(S*.972,-2.418,4.167),FVector(0.,.11,-1.),
+                81.f,5.45f,54.f,Warm);
+        }
+        for(double X:{3.74,7.46})
+            CivilArchitecture::TaskLight(*this,FVector(X,3.48,2.447),FVector(.0,-.215,-1.),27.f,2.53f,51.f,Opal);
+        for(double X:{-6.95,-5.60,-4.25})
+            CivilArchitecture::TaskLight(*this,FVector(X,2.942,2.873),FVector(.0,.326,-1.),24.f,2.715f,47.f,Opal);
+        CivilArchitecture::TaskLight(*this,FVector(-3.439,1.725,1.852),FVector(.2,.0,-1.),11.f,1.86f,49.f,Opal);
     }
     if (bQuarry)
     {

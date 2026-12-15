@@ -1,0 +1,30 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "BrushedNickel": "/Game/Survey/SettlementArt/Finishes/MI_BrushedNickel",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "CeramicLagging": "/Game/Survey/SettlementArt/Finishes/MI_CeramicLagging",
+  "CraneOchre": "/Game/Survey/SettlementArt/Finishes/MI_CraneOchre",
+  "DoorBrass": "/Game/Survey/Transit/Finishes/MI_DoorBrass",
+  "EnamelCream": "/Game/Survey/Transit/Finishes/MI_EnamelCream",
+  "GalleryTeal": "/Game/Survey/SettlementArt/Finishes/MI_GalleryTeal",
+  "LampOpal": "/Game/Survey/Transit/Finishes/MI_LampOpal",
+  "MillSteel": "/Game/Survey/SettlementArt/Finishes/MI_MillSteel",
+  "OxidePrimer": "/Game/Survey/SettlementArt/Finishes/MI_OxidePrimer",
+  "ServiceIvory": "/Game/Survey/SettlementArt/Finishes/MI_ServiceIvory",
+  "TransitGlazing": "/Game/Survey/Transit/Finishes/MI_TransitGlazing",
+  "TransitTeal": "/Game/Survey/Transit/Finishes/MI_TransitTeal",
+  "WindowGasket": "/Game/Survey/Transit/Finishes/MI_WindowGasket"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "FirstArcade.fbx": "none",
+  "LoadingCurb.fbx": "none",
+  "PublicCanopy.fbx": "none",
+  "RelayCabinet.fbx": "none",
+  "RoadSlot.fbx": "none",
+  "SpoolMart.fbx": "none",
+  "WashArcade.fbx": "none"
+ },
+ "root": "."
+}

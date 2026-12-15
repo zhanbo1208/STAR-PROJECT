@@ -153,7 +153,7 @@ class Deck:
         # surround a real aperture, on the same axis as the recessed dial.
         profile = [
             (.91,-.047,CASE), (1.10,-.047,CASE), (1.10,-.006,ALLOY),
-            (1.073,-.001,ALLOY), (1.045,.001,BRONZE), (.995,.001,BRONZE),
+            (1.091,-.0005,ALLOY), (1.061,.0028,BRONZE), (1.011,.0028,BRONZE), (.995,.001,ALLOY),
             (.978,.0022,RUBBER), (.943,.0014,RUBBER), (.938,-.006,RUBBER),
             (.91,-.009,CASE),
         ]
@@ -267,12 +267,28 @@ class Deck:
             back=3.52 if side>0 else 3.98
             y=side*.62
             rings=[]
-            for x,zin,half in ((back,.33,.107),(back+.13,.38,.145),(4.22,.47,.17),(4.48,.55,.15),(4.78,.64,.13)):
-                rings.append([(x,y+side*dy,zin+.24+dz) for dy,dz in ((-half,0),(half,.027),(half+.025,-.12),(-half-.010,-.19))])
+            def cap(x):
+                return max(.536,min(.813 if side>0 else .884,.572+(x-3.94)*.380))
+            profile=[(back,.130),(back+.016,.142),(back+.090,.149),(4.22,.159),
+                     (4.48,.154),(4.574,.153),(4.715,.144),(4.78,.132)]
+            for x,half in profile:
+                rings.append([(x,y+side*dy,cap(x)+dz) for dy,dz in ((-half+.014,0),(half-.014,0),
+                    (half,-.011),(half+.007,-.038),(half+.018,-.125),(half-.004,-.157),
+                    (-half+.012,-.196),(-half-.009,-.172),(-half,-.012))])
             self.p.append(self.k.loft("Pilot side console casting",rings,[IVORY],smooth=35))
             for j,x in enumerate((4.10,4.26,4.43,4.61)):
                 z=.62+(x-3.94)*.38
                 if side>0 and j in (2,3):continue
+                # A stepped mounting bed picks up both rows of screws under
+                # each horizontal module, including the low end of the ramp.
+                levels=[]
+                for d in (-.065,-.059,.059,.065):
+                    z0=cap(x+d)-.006
+                    z1=z+.018
+                    levels.append([(x+d,y+e,h) for e,h in ((-.109,z0),(.109,z0),(.109,z1-.005),
+                        (.104,z1),(-.104,z1),(-.109,z1-.005))])
+                self.p.append(self.k.loft("Switch plinth",levels,[CASE,BRONZE],
+                    lambda m,n:1 if n in (2,4) else 0,smooth=35))
                 self.p.append(self.k.box("Screwed equipment module",(x,y,z+.031),(.137,.230,.029),PANEL,.007))
                 module=("PWR","MAIN","LIFT","CAB") if side>0 else ("RADIO","ENV","SURVEY","TEMP")
                 desc=module[j];xx=x-.033
@@ -287,8 +303,21 @@ class Deck:
                     self.p.append(self.k.tube("Safety collared selector",loc,loc+Vector((.012,0,.033)),.006,
                                              AMBER if j==3 else ALLOY,end_radius=.008,sides=12))
                     for ox in (-.051,.051):self.pins.add((x+ox,y+yy,z+.049),(0,0,1),.003)
-            for yy in (-.124,.124):
-                self.p.append(self.k.beam("Console rolled edge",(max(back,3.98),y+yy,.643),(4.75,y+yy,.931),.014,.012,ALLOY,.003))
+            for direction in (-1,1):
+                def hem(x,half):
+                    return Vector((x,y+direction*(half-.019),cap(x)+.002))
+                for a,b in zip(profile,profile[1:]):
+                    self.p.append(self.k.beam("Console rolled edge",hem(*a),hem(*b),.014,.012,ALLOY,.003))
+                for a in (profile[2],profile[3],profile[-2]):
+                    p=hem(*a)
+                    self.p.append(self.k.tube("Console seam keeper",p-Z*.007,p+Z*.009,.009,CASE,sides=8))
+            if side>0:
+                rows=[]
+                for xx in (4.366,4.529,4.58,4.694):
+                    z0=cap(xx)-.006
+                    rows.append([(xx,yy,h) for yy,h in ((.493,z0),(.609,z0),(.609,.841),(.600,.850),
+                                (.447,.850),(.440,.835),(.447,z0+.023))])
+                self.p.append(self.k.loft("Quadrant shoe",rows,[CASE,ALLOY],lambda n,j:1 if j==4 else 0,smooth=41))
         # Switch banks on the near-vertical knee returns are separate from the horizontal consoles.
         for side in (1.,-1.):
             yy=.57*side
@@ -303,7 +332,7 @@ class Deck:
             self.p.append(self.k.box("Heel pan",(4.67,yy,.335),(.85,.323,.065),PANEL,.020))
             for j in range(12):
                 x=4.41+j*.048
-                self.p.append(self.k.beam("Heel pan traction rib",(x,yy-.141,.372),(x,yy+.141,.372),.009,.008,ALLOY,.002))
+                self.p.append(self.k.beam("Heel pan traction rib",(x,yy-.141,.371),(x,yy+.141,.371),.009,.008,ALLOY,.002))
             self.p.append(self.k.box("Pilot seat track",(4.03,side*.205,.263),(.82,.045,.102),ALLOY,.012))
             self.p.append(self.k.beam("Seat scissor strut",(3.72,side*.20,.27),(4.10,side*.20,.56),.043,.033,CASE,.006))
     def controls(self):
@@ -332,8 +361,8 @@ class Deck:
                   (.257,-.029,.038,.032),(.281,-.034,.037,.030),(.294,-.039,.034,.029)]
         grip=[self.k.loft("Continuous gimballed control column",[ring_at(*row) for row in sections],
                           [ALLOY,BRONZE,RUBBER],lambda i,j:0 if i<3 else 1 if i<5 else 2,smooth=54)]
-        for j in range(17):
-            f=j/16
+        for j in range(12):
+            f=j/11
             z=.141+f*.117
             dx=-.012-f*.017
             r=.031+f*.004
@@ -347,17 +376,35 @@ class Deck:
         for off,mat in ((-.025,RED),(.022,ALLOY)):
             h=stick+Vector((-.050,off,.338))
             grip.append(self.k.tube("Recessed thumb switch bezel",h-Z*.009,h+Z*.002,.016,BRONZE,sides=24))
-            grip.append(self.k.tube("Thumb cap",h,h+Z*.008,.014,mat,sides=24))
+            grip.append(self.k.ring("Switch well return",h+Z*.002,Z,.0158,.002,BAKELITE,32))
+            grip.append(self.k.tube("Thumb cap",h,h+Z*.007,.014,mat,end_radius=.0125,sides=32))
+            grip.append(self.k.tube("Thumb cap bevel",h+Z*.007,h+Z*.0085,.0125,mat,end_radius=.010,sides=32))
         moving["CrewStick"]=(stick,grip)
         for name,y in (("CrewThrottle",.478),("CrewLiftLever",.570)):
             pivot=Vector((4.55,y,.823))
             self.p.append(self.k.box("Throttle quadrant gate",(4.53,y,.869),(.33,.078,.043),PANEL,.012))
             self.p.append(self.k.box("Throttle guide slot",(4.53,y,.893),(.248,.029,.012),RUBBER,.005))
             a=pivot+Vector((-.002,0,.078));b=pivot+Vector((.008,0,.225))
-            lever=[self.k.beam("Stamped power lever",a,b,.020,.019,ALLOY,.004),
-                   self.k.tube("Power handle grip",b+Vector((0,-.035,0)),b+Vector((0,.035,0)),.039,BRONZE,sides=32)]
-            for k in range(11):
-                h=b+Vector((0,-.032+k*.0064,0));lever.append(self.k.ring("Throttle grip knurl",h,(0,1,0),.039,.0015,CASE,24))
+            lever=[self.k.beam("Stamped power lever",a,b,.020,.019,ALLOY,.004)]
+            lift=name=="CrewLiftLever"
+            Y=Vector((0.,1.,0.))
+            profile=[(-.035,.029),(-.032,.037),(-.027,.039),(-.022,.039),(-.017,.036),
+                     (0.,.034),(.017,.036),(.022,.039),(.027,.039),(.032,.037),(.035,.029)]
+            rings=[[b+Y*dy+X*(r*math.cos(theta))+Z*(r*math.sin(theta)*(.81 if lift else 1.))
+                    for theta in (j*math.tau/32 for j in range(32))] for dy,r in profile]
+            lever.append(self.k.loft("Flanged grip",rings,[BRONZE,CASE,ALLOY],
+                         lambda i,j:2 if i in (0,9) else (0 if lift else 1),smooth=50))
+            for sign in (-1,1):
+                disc=b+Y*(sign*.035)
+                lever.append(self.k.tube("Recessed grip end",disc,disc+Y*(sign*.002),.020,CASE,sides=32))
+                lever.append(self.k.tube("Captive grip screw",disc+Y*(sign*.002),disc+Y*(sign*.004),.0075,ALLOY,sides=6))
+            if lift:
+                for t in (-.012,0.,.012):
+                    lever.append(self.k.beam("Lift grip key",b+X*t-Y*.023+Z*.027,b+X*t+Y*.023+Z*.027,.005,.004,CASE,.001))
+            else:
+                for k in range(-3,4):
+                    h=b+Y*(k*.006)
+                    lever.append(self.k.ring("Grip bead",h,Y,.0346+.0005*abs(k),.0016,CASE,32))
             moving[name]=(pivot,lever)
         for side in (-1.,1.):
             name="CrewPedalL" if side>0 else "CrewPedalR"
@@ -366,7 +413,13 @@ class Deck:
             foot.append(self.k.beam("Rudder pedal back",a,b,.137,.034,TREAD,.010))
             for j in range(8):
                 h=a.lerp(b,(j+.6)/8)-X*.019
-                foot.append(self.k.tube("Raised pedal tread",h+Vector((0,-.063,0)),h+Vector((0,.063,0)),.005,ALLOY,sides=8))
+                foot.append(self.k.tube("Raised pedal tread",h+Vector((0,-.057,0)),h+Vector((0,.057,0)),.0045,ALLOY,sides=12))
+            for dy in (-.058,.058):
+                offset=Vector((-.017,dy,0))
+                foot.append(self.k.beam("Shoe guide",a+offset,b+offset,.010,.016,TREAD,.003))
+                for t in (.085,.92):
+                    p=a.lerp(b,t)+offset
+                    foot.append(self.k.tube("Tread rivet",p-X*.007,p-X*.012,.004,ALLOY,sides=12))
             self.p.append(self.k.tube("Pedal pivot shaft",pivot+Vector((0,-.085,0)),pivot+Vector((0,.085,0)),.023,ALLOY,sides=24))
             moving[name]=(pivot,foot)
         return moving

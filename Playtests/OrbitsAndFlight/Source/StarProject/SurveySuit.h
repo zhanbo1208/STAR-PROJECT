@@ -9,6 +9,7 @@ struct FCrewPose
 {
     double Dt=0., Seat=0., Reach=0., LookYaw=0., LookPitch=0.;
     double JumpGather=-1., LaunchSpeed=0.;
+    bool RestOnSeatArms=false;
     TOptional<FVector> DesiredVelocity;
     TOptional<FTransform> CabinDatum;
     bool Grounded=true, OnStairs=false, FirstPerson=false, MovingFrame=false, MetalDeck=false, SuitControl=false;
@@ -48,6 +49,11 @@ public:
     double WalkingEyeOffset() const {return WalkingEyeZ;}
     FVector WalkingEyeForward() const {return WalkingEyeShift;}
 private:
+    virtual void BeginPlay() override;
+    virtual void OnVisibilityChanged() override;
+    virtual void OnHiddenInGameChanged() override;
+    UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Projection;
+    void ProjectFullPose();
     friend class FCrewContacts;
     friend class FSurveyFilm;
 #if !UE_BUILD_SHIPPING
@@ -59,6 +65,8 @@ private:
     friend class FCrewCapturedJump;
     UPROPERTY(Transient) TArray<TObjectPtr<class UAnimSequence>> MotionAssets;
     FCrewMotionPlayer Motion;
+    int32 DetailFloor=0;
+    void UpdateDetailFloor(const FTransform& SuitFrame);
     FVector RecordedAnchor[2]{}, RecordedOrigin=FVector::ZeroVector;
     TOptional<double> LastSupportedHipZ;
     double FootHold[2]{}, LastStepTime[2]{}, WalkingEyeZ=0.,RecordedPelvisDrop=0.;
@@ -89,6 +97,8 @@ private:
     bool Stance[2]{false,false}, Initialised=false, WasGrounded=true, WasWalking=false;
     double Phase=0., Moving=0., SpeedLast=0., Lean=0., LastVertical=0.;
     double LandingTime=1., LandingDepth=0., SettleTime=0.;
+    double BreathPhase=0., ChestPitch=0., ChestRoll=0., PreviousStrideSpeed=0.;
+    void AnimateLoad(const FCrewPose& In,bool Reset);
     int32 SettlingFoot=INDEX_NONE;
     int32 LastMode=INDEX_NONE;
     double ModeTime=1.;

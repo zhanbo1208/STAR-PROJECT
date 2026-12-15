@@ -39,6 +39,12 @@ public:
     bool CityBound() const { return bCityBound; }
 private:
     void PositionCar();
+    void FitObservationCar();
+    void PositionRunningGear(double Index);
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> RunningGear;
+    TArray<FVector> RailDatums;
+    TArray<double> RailDistances;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> SaloonLeaves;
     void BuildDistricts();
     UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> DistrictGeometry;
 

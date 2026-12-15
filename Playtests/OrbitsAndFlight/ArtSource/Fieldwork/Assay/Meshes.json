@@ -1,0 +1,32 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "Aperture": "/Game/Survey/Fieldwork/M_Aperture",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "ClottedOre": "/Game/Survey/Fieldwork/M_ClottedOre",
+  "CoreWax": "/Game/Survey/Fieldwork/M_CoreWax",
+  "GalleryWall": "/Game/Survey/Fieldwork/M_GalleryWall",
+  "GlazeCream": "/Game/Survey/Fieldwork/M_GlazeCream",
+  "Graphite": "/Game/Survey/Fieldwork/M_Graphite",
+  "LockerSteel": "/Game/Survey/Fieldwork/M_LockerSteel",
+  "MillSteel": "/Game/Survey/SettlementArt/Finishes/MI_MillSteel",
+  "Petrol": "/Game/Survey/Fieldwork/M_Petrol",
+  "Phosphor": "/Game/Survey/Fieldwork/M_Phosphor",
+  "SatinBrass": "/Game/Survey/Fieldwork/M_SatinBrass",
+  "Silicate": "/Game/Survey/Fieldwork/M_Silicate",
+  "WarmOpal": "/Game/Survey/Fieldwork/M_WarmOpal"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "AccessionCases.fbx": "none",
+  "AssayCabinet.fbx": "none",
+  "AssayLining.fbx": "none",
+  "BalanceLight.fbx": "none",
+  "CounterReader.fbx": "none",
+  "PressureInstrument.fbx": "none",
+  "ReferenceLocker.fbx": "none",
+  "SectionSamples.fbx": "none",
+  "WeighStation.fbx": "none"
+ },
+ "root": "."
+}

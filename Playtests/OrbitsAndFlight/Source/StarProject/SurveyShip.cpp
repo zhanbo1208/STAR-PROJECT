@@ -1,4 +1,5 @@
 #include "SurveyShip.h"
+#include "FieldworkDepth.h"
 #include "SurveyScene.h"
 #include "SurveyRegolith.h"
 #include "CrewPilotGrip.h"
@@ -60,6 +61,17 @@ ASurveyShip::ASurveyShip()
     Cockpit->SetStaticMesh(CabinMesh.Object);
     Cockpit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Cockpit->SetCanEverAffectNavigation(false);
+
+    // A close cockpit covers many virtual pages. Emit the exact opaque cabin
+    // triangles once for depth instead of one projection per finish. Glazing
+    // and the HUD stay transparent. The controls and door keep their own casts.
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> CabinDepth(TEXT("/Game/Survey/Fieldwork/CabinOccluder"));
+    auto* CabinCast=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinCast"));
+    CabinCast->SetupAttachment(Cockpit);
+    CabinCast->SetMobility(EComponentMobility::Movable);
+    CabinCast->SetStaticMesh(CabinDepth.Object);
+    FieldworkDepth::Configure(*CabinCast);
+    if(CabinDepth.Succeeded())Cockpit->SetCastShadow(false);
     Deck=CreateDefaultSubobject<USurveyDeck>(TEXT("FlightDeckInstruments"));
     const TCHAR* Parts[]={TEXT("CrewStick"),TEXT("CrewThrottle"),TEXT("CrewLiftLever"),TEXT("CrewPedalL"),TEXT("CrewPedalR")};
     const FVector Pivots[]={{448.,0.,83.},{455.,-47.8,82.3},{455.,-57.,82.3},{492.,-25.7,40.5},{492.,25.7,40.5}};
@@ -71,6 +83,17 @@ ASurveyShip::ASurveyShip()
         Control->SetRelativeLocation(Pivots[I]);
         Control->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Control->SetCanEverAffectNavigation(false);
+        if(I<3)
+        {
+            const FString Base(Parts[I]);
+            const FString Path=FString(TEXT("/Game/Survey/Fieldwork/"))+Base+TEXT("Occluder");
+            auto* Depth=CreateDefaultSubobject<UStaticMeshComponent>(FName(*(Base+TEXT("Cast"))));
+            Depth->SetupAttachment(Control);
+            Depth->SetMobility(EComponentMobility::Movable);
+            Depth->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+            FieldworkDepth::Configure(*Depth);
+            if(Depth->GetStaticMesh())Control->SetCastShadow(false);
+        }
         PilotControls.Add(Control);
     }
     FlightBody=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlightDynamics"));
@@ -116,10 +139,11 @@ ASurveyShip::ASurveyShip()
     CabinLight->SetupAttachment(Cockpit);
     CabinLight->SetRelativeLocation(FVector(428.,15.,155.));
     CabinLight->SetIntensityUnits(ELightUnits::Lumens);
-    CabinLight->SetIntensity(32.f);
-    CabinLight->SetSourceRadius(9.f);
-    CabinLight->SetLightColor(FLinearColor(1.f,.90f,.77f));
-    CabinLight->SetAttenuationRadius(125.f);
+    CabinLight->SetIntensity(28.f);
+    CabinLight->SetSourceRadius(14.f);
+    CabinLight->SetSpecularScale(.58f);
+    CabinLight->SetLightColor(FLinearColor(1.f,.499f,.190f));
+    CabinLight->SetAttenuationRadius(188.f);
     CabinLight->SetCastShadows(false);
     for(int32 I=0;I<2;++I)
     {
@@ -127,13 +151,31 @@ ASurveyShip::ASurveyShip()
         Dome->SetupAttachment(Cockpit);
         Dome->SetRelativeLocationAndRotation(FVector(I?185.:-4.,0.,163.),FRotator(-90.,0.,0.));
         Dome->SetIntensityUnits(ELightUnits::Lumens);
-        Dome->SetIntensity(210.f);
-        Dome->SetLightColor(FLinearColor(1.f,.88f,.71f));
+        Dome->SetIntensity(I?152.f:132.f);
+        Dome->SetLightColor(FLinearColor(1.f,.455f,.153f));
         Dome->SetInnerConeAngle(54.f);
         Dome->SetOuterConeAngle(79.f);
-        Dome->SetSourceRadius(7.f);
+        Dome->SetSourceRadius(15.f);
+        Dome->SetSpecularScale(.65f);
         Dome->SetAttenuationRadius(295.f);
         Dome->SetCastShadows(true);
+
+        // Recessed under the outboard instrument returns. The short cone
+        // covers the switch bank, leaving the glazing and the pilot clear.
+        auto* Task=CreateDefaultSubobject<USpotLightComponent>(I?TEXT("StarboardConsoleFlood"):TEXT("PortConsoleFlood"));
+        Task->SetupAttachment(Cockpit);
+        const double S=I?1.:-1.;
+        Task->SetRelativeLocationAndRotation(FVector(468.5,68.6*S,I?109.8:105.4),
+            FVector(-40.,-7.1*S,-37.).Rotation());
+        Task->SetIntensityUnits(ELightUnits::Lumens);
+        Task->SetIntensity(1.8f);
+        Task->SetLightColor(FLinearColor(1.f,.466f,.17f));
+        Task->SetInnerConeAngle(15.f);
+        Task->SetOuterConeAngle(32.f);
+        Task->SetSourceRadius(3.8f);
+        Task->SetSpecularScale(.58f);
+        Task->SetAttenuationRadius(96.f);
+        Task->SetCastShadows(false);
     }
     Hardware.Install(*this);
     InstallCrewHardware();
@@ -609,6 +651,29 @@ void ASurveyShip::Fly(ESurveyBody Body,FVector& Position,FQuat& Orientation,FVec
     const FVector Local=SurveySystem::LocalCm(Body,Position,GetWorld()),Up=Local.GetSafeNormal();
     LocalUp=Up;
     const FVector Gravity=SurveyEphemeris::GravityInBody(Body,{Local*.01,VelocityMS},USurveyScene::Time(GetWorld()));
+    if(!Supported && VelocityMS.Size()>.75)bLeftLandingPrints=false;
+    if(Supported && bShoesActive && !bLeftLandingPrints && LastSupportShape.Get()==TerrainContact &&
+        (Body!=ESurveyBody::Meridian || !SurveyTerrain::IsGradedMeridianGround(Local)))
+    {
+        // Project each load-bearing pad independently. A shoe that is still in the
+        // air on a slope must leave no trace. This does not change the solver contacts.
+        bool Touched=false;
+        for(int Quadrant=0;Quadrant<4;++Quadrant)
+        {
+            FBox Foot(ForceInit);
+            for(const FVector& Point:ShoeContactVertices)
+                if(int(Point.X>0.)*2+int(Point.Y>0.)==Quadrant)Foot+=Point;
+            if(!Foot.IsValid)continue;
+            FVector Toe=Foot.GetCenter();Toe.Z=Foot.Min.Z;
+            const FVector At=Position+Orientation.RotateVector(Toe);
+            const FVector Radial=SurveySystem::LocalCm(Body,At,GetWorld());
+            const double Height=Radial.Size()-SurveyTerrain::GroundRadius(Radial.GetSafeNormal(),Body);
+            if(FMath::Abs(Height)>8.)continue;
+            Grains->LeavePrint(Body,At-Up*Height,Orientation.GetForwardVector(),LastSupportPlaneNormal,Air.Wind.Size(),true);
+            Touched=true;
+        }
+        bLeftLandingPrints=Touched;
+    }
     auto Command=Controls;
     Command.VehicleKg=SurveyLaunch::Mass(PropellantKg);
     Command.Stick*=Airframe.ControlAuthority();

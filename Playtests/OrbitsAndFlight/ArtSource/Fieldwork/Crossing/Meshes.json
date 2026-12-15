@@ -1,0 +1,30 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "AxlePolish": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_AxlePolish",
+  "CabinLinoleum": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_CabinLinoleum",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "CraneOchre": "/Game/Survey/SettlementArt/Finishes/MI_CraneOchre",
+  "DoorBrass": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_DoorBrass",
+  "EnamelCream": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_EnamelCream",
+  "LowMarker": "/Game/Survey/Fieldwork/M_LowMarker",
+  "OxidePrimer": "/Game/Survey/SettlementArt/Finishes/MI_OxidePrimer",
+  "SaddleWeave": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_SaddleWeave",
+  "ServiceDiffuser": "/Game/Survey/Fieldwork/M_ServiceDiffuser",
+  "TractionIron": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_TractionIron",
+  "TransitGlazing": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_TransitGlazing",
+  "TransitTeal": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_TransitTeal",
+  "WindowGasket": "/Game/Survey/Workshop/Profiles/MeridianExpress/MI_MeridianExpress_WindowGasket"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "ConcourseSteps.fbx": "none",
+  "ExpressBaggage.fbx": "none",
+  "PlatformEdge.fbx": "none",
+  "SaloonLeaf.fbx": "none",
+  "SaloonTrack.fbx": "none",
+  "StepLanding.fbx": "none",
+  "VestibuleCeiling.fbx": "none"
+ },
+ "root": "."
+}

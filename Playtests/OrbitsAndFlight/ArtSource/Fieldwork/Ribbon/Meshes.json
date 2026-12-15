@@ -1,0 +1,16 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "BasaltBlock": "/Game/Survey/Geology/Scans/MI_BasaltBlock",
+  "BeddedLedge": "/Game/Survey/Geology/Scans/MI_BeddedLedge",
+  "BrokenSlab": "/Game/Survey/Geology/Scans/MI_BrokenSlab",
+  "Talus": "/Game/Survey/Geology/Scans/MI_Talus"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "BraidedFan.fbx": "none",
+  "DarkParting.fbx": "none",
+  "OldDivide.fbx": "none"
+ },
+ "root": "."
+}

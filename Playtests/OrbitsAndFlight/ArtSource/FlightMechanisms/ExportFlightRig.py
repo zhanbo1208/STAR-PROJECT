@@ -83,16 +83,10 @@ if not exhaust_only:
 deliver("StairHead",upper,top)
 deliver("StairFoot",lower,mid)
 
-pieces=[kit.box("Bay door skin",(0,.23,0),(1.53,.46,.040),"M_Hull_Trim",.024),
-        kit.box("Door stiffening pan",(0,.23,.028),(1.38,.39,.028),steel,.016)]
-for x in (-.60,-.2,.2,.60):
-    pieces.append(kit.box("Bay door rib",(x,.23,.048),(.032,.32,.027),alloy,.009))
-for x in (-.54,.54):
-    pieces.append(kit.tube("Door hinge",(x-.07,.014,.014),(x+.07,.014,.014),.027,alloy,sides=16))
-deliver("GearWellDoor",pieces)
-stair_lid=[kit.box("Stair cassette lid",(0,-.365,0),(.91,.73,.048),"M_Hull_Paint",.019),
-           kit.box("Recessed step latch",(0,-.64,-.033),(.18,.043,.024),steel,.009)]
-deliver("StairBayDoor",stair_lid)
+if not exhaust_only:
+    import Stowage
+    for name,parts in Stowage.doors(kit).items():
+        deliver(name,parts)
 
 # The shader uses longitudinal UVs and the per-corner red channel to distinguish the hot core.
 verts,faces,uvs,cores=[],[],[],[]

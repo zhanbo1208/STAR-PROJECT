@@ -1,0 +1,3218 @@
+{
+ "blender": "5.2.3 LTS Release Candidate",
+ "derivation": {
+  "AccessionCasesOccluder.fbx": {
+   "source": "Fieldwork/Assay/AccessionCases.fbx",
+   "source_sha256": "19428192c730289f5e6e94d7b856a333e3bae01bbd11fb9866130be2a1bb31ce",
+   "source_triangles": 32120,
+   "transmissive": []
+  },
+  "AftPortLegOccluder.fbx": {
+   "source": "FlightMechanisms/AftPortLeg.fbx",
+   "source_sha256": "6b2fe3deb287b4cf7bae0272904351feccba7a91ef9b46a10026f72a472e8cbd",
+   "source_triangles": 4220,
+   "transmissive": []
+  },
+  "AftPortShoeOccluder.fbx": {
+   "source": "FlightMechanisms/AftPortShoe.fbx",
+   "source_sha256": "624e3557b2eca0d8ad679b89c928f2ac4161ae126053cbe6ae0b2191010a42fb",
+   "source_triangles": 12540,
+   "transmissive": []
+  },
+  "AftStarboardLegOccluder.fbx": {
+   "source": "FlightMechanisms/AftStarboardLeg.fbx",
+   "source_sha256": "394cf7d1bb773f87ae36c14d1b5b9ffe1b8752d07c5e590a67a3048088058605",
+   "source_triangles": 4220,
+   "transmissive": []
+  },
+  "AftStarboardShoeOccluder.fbx": {
+   "source": "FlightMechanisms/AftStarboardShoe.fbx",
+   "source_sha256": "82e0dd41f60995e6c4a5070a85b6babcf7f6d9c12e2d4cc53bf7f10ba23eab65",
+   "source_triangles": 12540,
+   "transmissive": []
+  },
+  "ArchiveBayOccluder.fbx": {
+   "source": "WorldKits/ArchiveBay.fbx",
+   "source_sha256": "38f71a4de9a27a5105cfcadef4aa5a0892f53e9f2e6642f3d86b8274d71b90e3",
+   "source_triangles": 7644,
+   "transmissive": []
+  },
+  "AssayCabinetOccluder.fbx": {
+   "source": "Fieldwork/Assay/AssayCabinet.fbx",
+   "source_sha256": "eb80c66aea512eef278a6af977f1939f66af4e1dcda0c0cc484660a6481708c2",
+   "source_triangles": 16544,
+   "transmissive": []
+  },
+  "AssayLiningOccluder.fbx": {
+   "source": "Fieldwork/Assay/AssayLining.fbx",
+   "source_sha256": "c6fa1655be20839a90f50b15494950cdf40a641fcaf3e5a1411dba2ef204fd7c",
+   "source_triangles": 34424,
+   "transmissive": []
+  },
+  "AvenueOccluder.fbx": {
+   "source": "Architecture/MeridianAvenueBay.fbx",
+   "source_sha256": "4c394393027b18a7bff4d475b8e95b6c8fb2cc4c369d427a1e7f1a110dd00d81",
+   "source_triangles": 15948,
+   "transmissive": []
+  },
+  "BalanceLightOccluder.fbx": {
+   "source": "Fieldwork/Assay/BalanceLight.fbx",
+   "source_sha256": "adf43d0709afa5358257dc1e44cdb77c3eea9987b0c3ee6660770d7d30ce2c01",
+   "source_triangles": 5700,
+   "transmissive": []
+  },
+  "BerthOccluder.fbx": {
+   "source": "FieldService/Station/StationBerth.fbx",
+   "source_sha256": "4e15d386786694a263db8a30db46ac90042ad5d60aa30c296b9f23fd2322e3cb",
+   "source_triangles": 56612,
+   "transmissive": []
+  },
+  "BodyFrameOccluder.fbx": {
+   "source": "FieldService/ExpressCoachwork.fbx",
+   "source_sha256": "46b03f09281c3aaa9d1b6b28ea162931a594e80a89b6a5603fca6f5f967fc12c",
+   "source_triangles": 55372,
+   "transmissive": []
+  },
+  "BolsterOccluder.fbx": {
+   "source": "Fieldwork/RunningGear/ExpressBolster.fbx",
+   "source_sha256": "a0d14dd061936b9caeebc32d4bda2bf445d02d3271855c42814b65b7d80f9dc4",
+   "source_triangles": 13336,
+   "transmissive": []
+  },
+  "CabinOccluder.fbx": {
+   "source": "CrewCabin/CrewInterior.fbx",
+   "source_sha256": "ccf7c1decbfc8ef2791ae2ae56c48f54083a75d9e18b540f6096e60de33d6329",
+   "source_triangles": 190047,
+   "transmissive": [
+    "M_DeckHud",
+    "M_Glazing_OpticalClear"
+   ]
+  },
+  "CoachOccluder.fbx": {
+   "source": "FieldService/MeridianExpress.fbx",
+   "source_sha256": "8d79eafd14b58692ef1aeba05b3d8cac9099ce52b0a4ea9c6552cf098ccab876",
+   "source_triangles": 66668,
+   "transmissive": [
+    "TransitGlazing"
+   ]
+  },
+  "CollarOccluder.fbx": {
+   "source": "FieldService/PressureCollar.fbx",
+   "source_sha256": "17d1ee735d497d1922db02ba402bf95314446f9685d95b7dff7bb9c75628f287",
+   "source_triangles": 18148,
+   "transmissive": []
+  },
+  "CounterReaderOccluder.fbx": {
+   "source": "Fieldwork/Assay/CounterReader.fbx",
+   "source_sha256": "b87217db4d4c7d6efa3ce5bb27b56aae2d31f429e0003de83d25df3362306f88",
+   "source_triangles": 6380,
+   "transmissive": []
+  },
+  "CrewLiftLeverOccluder.fbx": {
+   "source": "CrewCabin/CrewLiftLever.fbx",
+   "source_sha256": "1016e2a35bdd9939614c0a0c3f727ff7ac76dbec6f77951a8bf30153904b2370",
+   "source_triangles": 1420,
+   "transmissive": []
+  },
+  "CrewLowerRailOccluder.fbx": {
+   "source": "CrewCabin/CrewLowerRail.fbx",
+   "source_sha256": "f2d2b4783b61f7b3c9361b65abbd0e016c6120ac9a06717b4995f46ed4491f70",
+   "source_triangles": 340,
+   "transmissive": []
+  },
+  "CrewStairFootOccluder.fbx": {
+   "source": "CrewCabin/CrewStairFoot.fbx",
+   "source_sha256": "bde1a3c361ffe1619fb00c07c849320c04530f65a17c980d1bbc63539b864259",
+   "source_triangles": 8452,
+   "transmissive": []
+  },
+  "CrewStickOccluder.fbx": {
+   "source": "CrewCabin/CrewStick.fbx",
+   "source_sha256": "8f4e9a9b5e53f9d3a053fb53709be538161411ccffff74e3ce2b1dd03c66e70b",
+   "source_triangles": 5688,
+   "transmissive": []
+  },
+  "CrewThrottleOccluder.fbx": {
+   "source": "CrewCabin/CrewThrottle.fbx",
+   "source_sha256": "b01fdffafea1f48aa0636b2c10d24f67d43ccb0c5ac16d69db9032407d9f52d2",
+   "source_triangles": 4680,
+   "transmissive": []
+  },
+  "CrewUpperRailOccluder.fbx": {
+   "source": "CrewCabin/CrewUpperRail.fbx",
+   "source_sha256": "fc1282b110655608fb2ae520e33575c7bd01c9dfc2e92281beea69499d61bbcb",
+   "source_triangles": 1224,
+   "transmissive": []
+  },
+  "DoorTrackOccluder.fbx": {
+   "source": "Fieldwork/Crossing/SaloonTrack.fbx",
+   "source_sha256": "2f34c766de45ad889f311e2d34a028d4f9fbca8f89515afaed42f2ea59ae83ee",
+   "source_triangles": 3848,
+   "transmissive": []
+  },
+  "EdgeOccluder.fbx": {
+   "source": "Fieldwork/Crossing/PlatformEdge.fbx",
+   "source_sha256": "870ea4094bf879ca55bfb5d2ce27d2886463d9772cf92546b5b05973587eeb08",
+   "source_triangles": 21844,
+   "transmissive": []
+  },
+  "FreightStandOccluder.fbx": {
+   "source": "Fieldwork/Apron/FreightStand.fbx",
+   "source_sha256": "177b453fa51643f75ed5d456df463ea5e0516fc183d46558284cace190671839",
+   "source_triangles": 13020,
+   "transmissive": []
+  },
+  "FuselageOccluder.fbx": {
+   "source": "CrewCabin/CrewFuselage.fbx",
+   "source_sha256": "14a0580f12bccf29b1738ba75f945ec10776997d56918b2bc295f3c09af0b68e",
+   "source_triangles": 390982,
+   "transmissive": [
+    "M_Glazing_ExteriorSmoked"
+   ]
+  },
+  "GearWellDoorOccluder.fbx": {
+   "source": "FlightMechanisms/GearWellDoor.fbx",
+   "source_sha256": "f2d606f97c1e999b06dacef9a1a460e3bf701fc50a5e09fb90aac73e43c7d2e5",
+   "source_triangles": 864,
+   "transmissive": []
+  },
+  "GuideOccluder.fbx": {
+   "source": "Architecture/RailGuideway.fbx",
+   "source_sha256": "ede3e0c215561f2741b98ef03874de3e8c8feb05685caee90790ff178ef9f5c0",
+   "source_triangles": 6724,
+   "stock_id": "20cb8511614263d931b199b978c180a89b9597b7f577585e0e6a96606a45f7a1",
+   "transmissive": []
+  },
+  "HatchOccluder.fbx": {
+   "source": "CrewCabin/CrewHatch.fbx",
+   "source_sha256": "09f033f757cf2dcc3b68acf49e17bb59ff8441b35ac4770d98b9348252aaf03e",
+   "source_triangles": 22696,
+   "transmissive": []
+  },
+  "LandingApronOccluder.fbx": {
+   "source": "Fieldwork/Apron/LandingApron.fbx",
+   "source_sha256": "153e16da770151d33493c418ac1ad7640be27de668c39b1e2203dd6e3f4abf40",
+   "source_triangles": 1316,
+   "transmissive": []
+  },
+  "LeafOccluder.fbx": {
+   "source": "Fieldwork/Crossing/SaloonLeaf.fbx",
+   "source_sha256": "dc705eaafa9a5a98bd5bd805ec73cba906df2f37bcfd9d489593fed7ee2c396e",
+   "source_triangles": 5800,
+   "transmissive": [
+    "TransitGlazing"
+   ]
+  },
+  "LightCoveOccluder.fbx": {
+   "source": "Fieldwork/Crossing/VestibuleCeiling.fbx",
+   "source_sha256": "fc67d8d0ba5175b409612103a0dc335f7b34a4ef2ae3a1c1e356a09a9d83d4d2",
+   "source_triangles": 23156,
+   "transmissive": []
+  },
+  "LockOccluder.fbx": {
+   "source": "FieldService/Station/StationLockGallery.fbx",
+   "source_sha256": "ccaaf75ce606d7895a068b1cc3b81f9df3ee5e01013e183447a54955ac6884de",
+   "source_triangles": 35152,
+   "transmissive": [
+    "PolarisedPane"
+   ]
+  },
+  "NosePortLegOccluder.fbx": {
+   "source": "FlightMechanisms/NosePortLeg.fbx",
+   "source_sha256": "93823dd55d407e28279aeeb7a558db94d77f62d363561634352fcb497a1f4e05",
+   "source_triangles": 4220,
+   "transmissive": []
+  },
+  "NosePortShoeOccluder.fbx": {
+   "source": "FlightMechanisms/NosePortShoe.fbx",
+   "source_sha256": "c1f58868d0620707bccf48c86cf4e961367f01e71ac0b7986478ecef230cd646",
+   "source_triangles": 12540,
+   "transmissive": []
+  },
+  "NoseStarboardLegOccluder.fbx": {
+   "source": "FlightMechanisms/NoseStarboardLeg.fbx",
+   "source_sha256": "1c7d7c51c2c6fa1e4a7008b9529db85c2bc3e519892fb380d088ce749c37b284",
+   "source_triangles": 4220,
+   "transmissive": []
+  },
+  "NoseStarboardShoeOccluder.fbx": {
+   "source": "FlightMechanisms/NoseStarboardShoe.fbx",
+   "source_sha256": "e884b2ab92f43b932f2f16a7001eeb3cac53de4573bb37801c673688728b1ac7",
+   "source_triangles": 12540,
+   "transmissive": []
+  },
+  "OpticalOccluder.fbx": {
+   "source": "Architecture/ExchangeOpticalBench.fbx",
+   "source_sha256": "0f115e8dae7238b2fd8bb0e90589a3397839b6420adb8bbd78cbaf8a8a037c1f",
+   "source_triangles": 32800,
+   "transmissive": [
+    "Glazed"
+   ]
+  },
+  "PressureInstrumentOccluder.fbx": {
+   "source": "Fieldwork/Assay/PressureInstrument.fbx",
+   "source_sha256": "faac0037dba999bed7d6fa9a2720af8667c9d561b61e87a1ee5be82505531d59",
+   "source_triangles": 8156,
+   "transmissive": []
+  },
+  "RackOccluder.fbx": {
+   "source": "Architecture/CarriageFittings.fbx",
+   "source_sha256": "fa0ce4c17d3511e86e488091a865dd8e5f4aec40fba934999158e7bf1d2b2a0a",
+   "source_triangles": 35872,
+   "transmissive": []
+  },
+  "ReferenceLockerOccluder.fbx": {
+   "source": "Fieldwork/Assay/ReferenceLocker.fbx",
+   "source_sha256": "e845a2071e67263e342911e2367c9b98e4c0ea8e4f711a4e1802831c866be67e",
+   "source_triangles": 7856,
+   "transmissive": []
+  },
+  "SectionSamplesOccluder.fbx": {
+   "source": "Fieldwork/Assay/SectionSamples.fbx",
+   "source_sha256": "548c1690be1f4e66f58286d430e21ccec22b1c4e18d13bcf9b9484001318d31e",
+   "source_triangles": 10756,
+   "transmissive": []
+  },
+  "ShelterOccluder.fbx": {
+   "source": "WorldKits/ConcourseBay.fbx",
+   "source_sha256": "0cfeb07b9a25e3c0d2d801bec4f2d7ee392aeef494a8fd71c3e2e0ff11a74c94",
+   "source_triangles": 7768,
+   "transmissive": []
+  },
+  "SillOccluder.fbx": {
+   "source": "Fieldwork/Crossing/StepLanding.fbx",
+   "source_sha256": "1169d8af3c0975998e54a508c54f94763ca6494ee43372b6d0cb72775e014b10",
+   "source_triangles": 6768,
+   "transmissive": []
+  },
+  "SoleOccluder.fbx": {
+   "source": "FlightMechanisms/AftPortPad.fbx",
+   "source_sha256": "0a6dbee6bfec9f41d17ca0c2830afcad4788f6ff3bc655d57907de2b5d059504",
+   "source_triangles": 10628,
+   "transmissive": []
+  },
+  "StairBayDoorOccluder.fbx": {
+   "source": "FlightMechanisms/StairBayDoor.fbx",
+   "source_sha256": "434297211f589665e85de5812f113c01b5d815b9e9e8a98494ce4aa36599e3ce",
+   "source_triangles": 1216,
+   "transmissive": []
+  },
+  "StepOccluder.fbx": {
+   "source": "Fieldwork/Crossing/ConcourseSteps.fbx",
+   "source_sha256": "5025dcdc6d31b59eb71947df24b8e0284f40dea640ac9fcfc02e01098ec184df",
+   "source_triangles": 30812,
+   "transmissive": []
+  },
+  "SurveyStandOccluder.fbx": {
+   "source": "Fieldwork/Apron/SurveyStand.fbx",
+   "source_sha256": "ff3a19913883184a774fca05a4eb5b6e2700ace19324f12b24ac60b52afb89af",
+   "source_triangles": 13020,
+   "transmissive": []
+  },
+  "TowerOccluder.fbx": {
+   "source": "Architecture/MeridianPortTower.fbx",
+   "source_sha256": "d8fa9397043d1275a829da7ef8509808a7f7b5d2dad4a58877a5724b6471fc06",
+   "source_triangles": 47600,
+   "transmissive": [
+    "EnclosurePane"
+   ]
+  },
+  "TruckOccluder.fbx": {
+   "source": "WorldKits/ExpressUnderframe.fbx",
+   "source_sha256": "97d9b8b54a1134993fcf0bb8ba19fcc5c77b1c48466611292f4ac6313c591f67",
+   "source_triangles": 13740,
+   "transmissive": []
+  },
+  "UpperStepOccluder.fbx": {
+   "source": "CrewCabin/CrewStairHead.fbx",
+   "source_sha256": "68e54874a9a4196a03998852130b56b2ce9c2ef980fce7c0d30e47a268877ba3",
+   "source_triangles": 13000,
+   "transmissive": []
+  },
+  "WeighStationOccluder.fbx": {
+   "source": "Fieldwork/Assay/WeighStation.fbx",
+   "source_sha256": "2c1bec82683f7151c11ea4dcd92a56fdd461cc85a3f273afd2d12a612603ff7a",
+   "source_triangles": 16772,
+   "transmissive": []
+  },
+  "WheelOccluder.fbx": {
+   "source": "Fieldwork/RunningGear/ExpressAxle.fbx",
+   "source_sha256": "0f27a4ffe2de99bd5af5354e6e9cc08fea2c792ec1ec692b92c94193fe02c8f1",
+   "source_triangles": 17196,
+   "transmissive": []
+  }
+ },
+ "files": {
+  "AccessionCasesOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    -3.3894994258880615,
+    -2.6321659088134766,
+    2.9560000896453857
+   ],
+   "min_m": [
+    -7.816499710083008,
+    -3.8275012969970703,
+    0.09999999403953552
+   ],
+   "sha256": "67a32f3bbf627126525310defbf61bf8583074c21d7675c6de6eaefdeea39fbc",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      -3.3894994258880615,
+      -2.6321659088134766,
+      2.9560000896453857
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -7.816499710083008,
+      -3.8275012969970703,
+      0.09999999403953552
+     ],
+     "name": "AccessionCasesOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01021,
+     "triangles": 32120,
+     "triangles_by_material": {
+      "MillSteel": 32120
+     },
+     "triangles_with_uv_area": 32120,
+     "unbevelled_88_to_92_degree_edges": 492,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00696
+     },
+     "vertices": 16416,
+     "welded_manifold_edges": 48180
+    }
+   ]
+  },
+  "AftPortLegOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    -0.5938282608985901,
+    0.4190482497215271,
+    -0.5766568779945374
+   ],
+   "min_m": [
+    -1.2229866981506348,
+    -0.1398296356201172,
+    -1.1806960105895996
+   ],
+   "sha256": "d81936aef9622e60b06e078797ae3ccc5255cc129796616073b8ce465c6ca284",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      -0.5938282608985901,
+      0.4190482497215271,
+      -0.5766568779945374
+     ],
+     "median_uv_tiles_per_metre": 1.93892,
+     "min_m": [
+      -1.2229866981506348,
+      -0.1398296356201172,
+      -1.1806960105895996
+     ],
+     "name": "AftPortLegOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07836,
+     "triangles": 4220,
+     "triangles_by_material": {
+      "MillSteel": 4220
+     },
+     "triangles_with_uv_area": 4220,
+     "unbevelled_88_to_92_degree_edges": 496,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.93892
+     },
+     "vertices": 2144,
+     "welded_manifold_edges": 6330
+    }
+   ]
+  },
+  "AftPortShoeOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    -1.0477062463760376,
+    0.7291089296340942,
+    -0.9947357773780823
+   ],
+   "min_m": [
+    -1.635956883430481,
+    0.19197148084640503,
+    -1.5636587142944336
+   ],
+   "sha256": "a68b445f1d0b3a650a0d7efa5d91a241d39e155cc717873616de5eed5ed76b1a",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      -1.0477062463760376,
+      0.7291089296340942,
+      -0.9947357773780823
+     ],
+     "median_uv_tiles_per_metre": 1.91616,
+     "min_m": [
+      -1.635956883430481,
+      0.19197148084640503,
+      -1.5636587142944336
+     ],
+     "name": "AftPortShoeOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.015,
+     "triangles": 12540,
+     "triangles_by_material": {
+      "MillSteel": 12540
+     },
+     "triangles_with_uv_area": 12540,
+     "unbevelled_88_to_92_degree_edges": 280,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.91616
+     },
+     "vertices": 6312,
+     "welded_manifold_edges": 18662
+    }
+   ]
+  },
+  "AftStarboardLegOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    -0.5938281416893005,
+    0.13982939720153809,
+    -0.5766568779945374
+   ],
+   "min_m": [
+    -1.2229866981506348,
+    -0.41904860734939575,
+    -1.1806960105895996
+   ],
+   "sha256": "bf61ba9772248ec7df165659ecf17e72884bd78c5b16a511d7780101e1efad45",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      -0.5938281416893005,
+      0.13982939720153809,
+      -0.5766568779945374
+     ],
+     "median_uv_tiles_per_metre": 1.93892,
+     "min_m": [
+      -1.2229866981506348,
+      -0.41904860734939575,
+      -1.1806960105895996
+     ],
+     "name": "AftStarboardLegOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07836,
+     "triangles": 4220,
+     "triangles_by_material": {
+      "MillSteel": 4220
+     },
+     "triangles_with_uv_area": 4220,
+     "unbevelled_88_to_92_degree_edges": 496,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.93892
+     },
+     "vertices": 2144,
+     "welded_manifold_edges": 6330
+    }
+   ]
+  },
+  "AftStarboardShoeOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    -1.0477060079574585,
+    -0.19197183847427368,
+    -0.9947357773780823
+   ],
+   "min_m": [
+    -1.6359566450119019,
+    -0.7291094064712524,
+    -1.5636587142944336
+   ],
+   "sha256": "644675c39f303a55652372930100aca520bd8a43faf547bd21b028dd20d8dc9d",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      -1.0477060079574585,
+      -0.19197183847427368,
+      -0.9947357773780823
+     ],
+     "median_uv_tiles_per_metre": 1.91616,
+     "min_m": [
+      -1.6359566450119019,
+      -0.7291094064712524,
+      -1.5636587142944336
+     ],
+     "name": "AftStarboardShoeOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.015,
+     "triangles": 12540,
+     "triangles_by_material": {
+      "MillSteel": 12540
+     },
+     "triangles_with_uv_area": 12540,
+     "unbevelled_88_to_92_degree_edges": 280,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.91616
+     },
+     "vertices": 6312,
+     "welded_manifold_edges": 18666
+    }
+   ]
+  },
+  "ArchiveBayOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    2.7400002479553223,
+    2.1785004138946533,
+    1.5255000591278076
+   ],
+   "min_m": [
+    -0.19000035524368286,
+    -2.178499937057495,
+    -1.9184999465942383
+   ],
+   "sha256": "fe140cf2b9fc38dff795b9be71445bd960daa60ae5e570205073f8854a6665b9",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      2.7400002479553223,
+      2.1785004138946533,
+      1.5255000591278076
+     ],
+     "median_uv_tiles_per_metre": 2.00246,
+     "min_m": [
+      -0.19000035524368286,
+      -2.178499937057495,
+      -1.9184999465942383
+     ],
+     "name": "ArchiveBayOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.05442,
+     "triangles": 7644,
+     "triangles_by_material": {
+      "MillSteel": 7644
+     },
+     "triangles_with_uv_area": 7644,
+     "unbevelled_88_to_92_degree_edges": 624,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00246
+     },
+     "vertices": 3992,
+     "welded_manifold_edges": 11466
+    }
+   ]
+  },
+  "AssayCabinetOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.8500003814697266,
+    -1.424999713897705,
+    1.059999942779541
+   ],
+   "min_m": [
+    -1.8499997854232788,
+    -2.455000162124634,
+    0.09999999403953552
+   ],
+   "sha256": "853caf4c048afb2c0d0a2c39e9bb87860f47d5403b85f18ef23b16e814d291b3",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.8500003814697266,
+      -1.424999713897705,
+      1.059999942779541
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -1.8499997854232788,
+      -2.455000162124634,
+      0.09999999403953552
+     ],
+     "name": "AssayCabinetOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01612,
+     "triangles": 16544,
+     "triangles_by_material": {
+      "MillSteel": 16544
+     },
+     "triangles_with_uv_area": 16544,
+     "unbevelled_88_to_92_degree_edges": 400,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00693
+     },
+     "vertices": 8456,
+     "welded_manifold_edges": 24816
+    }
+   ]
+  },
+  "AssayLiningOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    9.844501495361328,
+    4.048000812530518,
+    4.485000133514404
+   ],
+   "min_m": [
+    -9.844499588012695,
+    -4.227001190185547,
+    0.10850003361701965
+   ],
+   "sha256": "82e187f0a1e13dd15fafbcf75d171e67541ff45b8678e164686d477e587e57fd",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      9.844501495361328,
+      4.048000812530518,
+      4.485000133514404
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -9.844499588012695,
+      -4.227001190185547,
+      0.10850003361701965
+     ],
+     "name": "AssayLiningOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00217,
+     "triangles": 34424,
+     "triangles_by_material": {
+      "MillSteel": 34424
+     },
+     "triangles_with_uv_area": 34424,
+     "unbevelled_88_to_92_degree_edges": 112,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00693
+     },
+     "vertices": 17584,
+     "welded_manifold_edges": 51636
+    }
+   ]
+  },
+  "AvenueOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    16.0000057220459,
+    42.000003814697266,
+    6.7654643058776855
+   ],
+   "min_m": [
+    -16.0000057220459,
+    -42.000003814697266,
+    -0.23000000417232513
+   ],
+   "sha256": "62dac6160ffe79f9ba3368e85f663b453af4ed34acf26fadcc007fddf8c8ddb6",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      16.0000057220459,
+      42.000003814697266,
+      6.7654643058776855
+     ],
+     "median_uv_tiles_per_metre": 0.71894,
+     "min_m": [
+      -16.0000057220459,
+      -42.000003814697266,
+      -0.23000000417232513
+     ],
+     "name": "AvenueOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 15948,
+     "triangles_by_material": {
+      "MillSteel": 15948
+     },
+     "triangles_with_uv_area": 15948,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "PhysicalMetres"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 0.71894
+     },
+     "vertices": 8186,
+     "welded_manifold_edges": 23894
+    }
+   ]
+  },
+  "BalanceLightOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    2.010000228881836,
+    -1.2529997825622559,
+    4.480999946594238
+   ],
+   "min_m": [
+    -2.0099997520446777,
+    -1.5780001878738403,
+    2.703000068664551
+   ],
+   "sha256": "36925da9d366632cc36cb0e1b1b21d780c161dbb81167460f89134fada2e2a14",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      2.010000228881836,
+      -1.2529997825622559,
+      4.480999946594238
+     ],
+     "median_uv_tiles_per_metre": 2.01475,
+     "min_m": [
+      -2.0099997520446777,
+      -1.5780001878738403,
+      2.703000068664551
+     ],
+     "name": "BalanceLightOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03322,
+     "triangles": 5700,
+     "triangles_by_material": {
+      "MillSteel": 5700
+     },
+     "triangles_with_uv_area": 5700,
+     "unbevelled_88_to_92_degree_edges": 284,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.01475
+     },
+     "vertices": 2916,
+     "welded_manifold_edges": 8550
+    }
+   ]
+  },
+  "BerthOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    26.0,
+    39.02383804321289,
+    16.06999969482422
+   ],
+   "min_m": [
+    -14.560002326965332,
+    -39.02383041381836,
+    -4.875895023345947
+   ],
+   "sha256": "1b9926fed4abd444b0d90c90e2a701f783dad617480f32c307d0fc1b33fe9030",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      26.0,
+      39.02383804321289,
+      16.06999969482422
+     ],
+     "median_uv_tiles_per_metre": 2.00233,
+     "min_m": [
+      -14.560002326965332,
+      -39.02383041381836,
+      -4.875895023345947
+     ],
+     "name": "BerthOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01507,
+     "triangles": 56612,
+     "triangles_by_material": {
+      "MillSteel": 56612
+     },
+     "triangles_with_uv_area": 56612,
+     "unbevelled_88_to_92_degree_edges": 1280,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00233
+     },
+     "vertices": 29272,
+     "welded_manifold_edges": 84918
+    }
+   ]
+  },
+  "BodyFrameOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    10.63599967956543,
+    1.8865007162094116,
+    4.2195000648498535
+   ],
+   "min_m": [
+    -10.63599967956543,
+    -1.8865007162094116,
+    0.7145000100135803
+   ],
+   "sha256": "85e3b5240d3c1150617d0fe062fbc41ab615f7097bf1e5f7c4db233b4673ed9d",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      10.63599967956543,
+      1.8865007162094116,
+      4.2195000648498535
+     ],
+     "median_uv_tiles_per_metre": 2.00692,
+     "min_m": [
+      -10.63599967956543,
+      -1.8865007162094116,
+      0.7145000100135803
+     ],
+     "name": "BodyFrameOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 55372,
+     "triangles_by_material": {
+      "MillSteel": 55372
+     },
+     "triangles_with_uv_area": 55372,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00692
+     },
+     "vertices": 28160,
+     "welded_manifold_edges": 83058
+    }
+   ]
+  },
+  "BolsterOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.28000009059906,
+    1.5359035730361938,
+    0.8659999966621399
+   ],
+   "min_m": [
+    -1.28000009059906,
+    -1.5359996557235718,
+    0.31349998712539673
+   ],
+   "sha256": "8ee0392589f6125c2947cc1615fdbf4a0077368f61c897c3977b35f51af39507",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.28000009059906,
+      1.5359035730361938,
+      0.8659999966621399
+     ],
+     "median_uv_tiles_per_metre": 1.97455,
+     "min_m": [
+      -1.28000009059906,
+      -1.5359996557235718,
+      0.31349998712539673
+     ],
+     "name": "BolsterOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.012,
+     "triangles": 13336,
+     "triangles_by_material": {
+      "MillSteel": 13336
+     },
+     "triangles_with_uv_area": 13336,
+     "unbevelled_88_to_92_degree_edges": 240,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.97455
+     },
+     "vertices": 6768,
+     "welded_manifold_edges": 20004
+    }
+   ]
+  },
+  "CabinOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    5.318477630615234,
+    1.1899998188018799,
+    1.8000000715255737
+   ],
+   "min_m": [
+    -0.9300001859664917,
+    -1.2249995470046997,
+    -0.35500001907348633
+   ],
+   "sha256": "f9e6cec7dd46a632da78d5f536541447900cb7077d45ecfdf1e0146bd77d82ac",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      5.318477630615234,
+      1.1899998188018799,
+      1.8000000715255737
+     ],
+     "median_uv_tiles_per_metre": 2.00169,
+     "min_m": [
+      -0.9300001859664917,
+      -1.2249995470046997,
+      -0.35500001907348633
+     ],
+     "name": "CabinOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07079,
+     "triangles": 190040,
+     "triangles_by_material": {
+      "MillSteel": 190040
+     },
+     "triangles_with_uv_area": 190040,
+     "unbevelled_88_to_92_degree_edges": 20123,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00169
+     },
+     "vertices": 99581,
+     "welded_manifold_edges": 284248
+    }
+   ]
+  },
+  "CoachOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    10.5,
+    1.8500010967254639,
+    4.665999889373779
+   ],
+   "min_m": [
+    -10.5,
+    -1.8500010967254639,
+    0.5099999904632568
+   ],
+   "sha256": "3331bb735c7e274208bf3d9dc3069be113f547289e6f1e139aa0c4ba69d70ab8",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      10.5,
+      1.8500010967254639,
+      4.665999889373779
+     ],
+     "median_uv_tiles_per_metre": 2.00246,
+     "min_m": [
+      -10.5,
+      -1.8500010967254639,
+      0.5099999904632568
+     ],
+     "name": "CoachOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02845,
+     "triangles": 63976,
+     "triangles_by_material": {
+      "MillSteel": 63976
+     },
+     "triangles_with_uv_area": 63976,
+     "unbevelled_88_to_92_degree_edges": 2710,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00246
+     },
+     "vertices": 33376,
+     "welded_manifold_edges": 95244
+    }
+   ]
+  },
+  "CollarOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.5090000629425049,
+    -1.1639999151229858,
+    1.8140000104904175
+   ],
+   "min_m": [
+    0.2430001050233841,
+    -1.2319999933242798,
+    -0.3765200078487396
+   ],
+   "sha256": "1319cecc7c94c557cbe8da9b549d0dd33e35ff57e72fcaefa9c2901291fd9450",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.5090000629425049,
+      -1.1639999151229858,
+      1.8140000104904175
+     ],
+     "median_uv_tiles_per_metre": 1.98069,
+     "min_m": [
+      0.2430001050233841,
+      -1.2319999933242798,
+      -0.3765200078487396
+     ],
+     "name": "CollarOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.1584,
+     "triangles": 18148,
+     "triangles_by_material": {
+      "MillSteel": 18148
+     },
+     "triangles_with_uv_area": 18148,
+     "unbevelled_88_to_92_degree_edges": 4312,
+     "uv_layers": [
+      "Machining"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.98069
+     },
+     "vertices": 9104,
+     "welded_manifold_edges": 27222
+    }
+   ]
+  },
+  "CounterReaderOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.065000295639038,
+    -1.8969998359680176,
+    1.5149999856948853
+   ],
+   "min_m": [
+    0.23500028252601624,
+    -2.34318208694458,
+    1.0460000038146973
+   ],
+   "sha256": "b9847778b028834fd477db5add795f7eb3d4e33c491687bef119ec344d52b1eb",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.065000295639038,
+      -1.8969998359680176,
+      1.5149999856948853
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      0.23500028252601624,
+      -2.34318208694458,
+      1.0460000038146973
+     ],
+     "name": "CounterReaderOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01421,
+     "triangles": 6380,
+     "triangles_by_material": {
+      "MillSteel": 6380
+     },
+     "triangles_with_uv_area": 6380,
+     "unbevelled_88_to_92_degree_edges": 136,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00693
+     },
+     "vertices": 3258,
+     "welded_manifold_edges": 9570
+    }
+   ]
+  },
+  "CrewLiftLeverOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.04699993506073952,
+    0.03900003805756569,
+    0.25658994913101196
+   ],
+   "min_m": [
+    -0.03100014105439186,
+    -0.03900003433227539,
+    0.07762670516967773
+   ],
+   "sha256": "ec1fa2f34585c6d5030adbcd5fb46e6c521968cfd03694b4eaca180d55fc541a",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.04699993506073952,
+      0.03900003805756569,
+      0.25658994913101196
+     ],
+     "median_uv_tiles_per_metre": 2.0023,
+     "min_m": [
+      -0.03100014105439186,
+      -0.03900003433227539,
+      0.07762670516967773
+     ],
+     "name": "CrewLiftLeverOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07136,
+     "triangles": 1420,
+     "triangles_by_material": {
+      "MillSteel": 1420
+     },
+     "triangles_with_uv_area": 1420,
+     "unbevelled_88_to_92_degree_edges": 152,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.0023
+     },
+     "vertices": 728,
+     "welded_manifold_edges": 2130
+    }
+   ]
+  },
+  "CrewLowerRailOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.02600017562508583,
+    -0.3004753589630127,
+    0.6805412769317627
+   ],
+   "min_m": [
+    -0.025999944657087326,
+    -1.2368650436401367,
+    -0.6418118476867676
+   ],
+   "sha256": "348e2c847fc0d9ce34a70a79567a675925e431079e34efd8ae817f909a502957",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.02600017562508583,
+      -0.3004753589630127,
+      0.6805412769317627
+     ],
+     "median_uv_tiles_per_metre": 2.07047,
+     "min_m": [
+      -0.025999944657087326,
+      -1.2368650436401367,
+      -0.6418118476867676
+     ],
+     "name": "CrewLowerRailOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.35294,
+     "triangles": 340,
+     "triangles_by_material": {
+      "MillSteel": 340
+     },
+     "triangles_with_uv_area": 340,
+     "unbevelled_88_to_92_degree_edges": 180,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.07047
+     },
+     "vertices": 180,
+     "welded_manifold_edges": 510
+    }
+   ]
+  },
+  "CrewStairFootOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.609000027179718,
+    -0.1416732370853424,
+    -0.12636303901672363
+   ],
+   "min_m": [
+    -0.6050000190734863,
+    -1.4474998712539673,
+    -1.125
+   ],
+   "sha256": "42fed65e3846cfacae56f474c0c255bf2055ffb3a115fcf5ca93d5a60e634240",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.609000027179718,
+      -0.1416732370853424,
+      -0.12636303901672363
+     ],
+     "median_uv_tiles_per_metre": 2.00242,
+     "min_m": [
+      -0.6050000190734863,
+      -1.4474998712539673,
+      -1.125
+     ],
+     "name": "CrewStairFootOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.06116,
+     "triangles": 8452,
+     "triangles_by_material": {
+      "MillSteel": 8452
+     },
+     "triangles_with_uv_area": 8452,
+     "unbevelled_88_to_92_degree_edges": 768,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00242
+     },
+     "vertices": 4504,
+     "welded_manifold_edges": 12558
+    }
+   ]
+  },
+  "CrewStickOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.03000020980834961,
+    0.044999994337558746,
+    0.34650009870529175
+   ],
+   "min_m": [
+    -0.09299993515014648,
+    -0.046000007539987564,
+    -0.023000001907348633
+   ],
+   "sha256": "737962f538fd6b32f8f401b13b4f8ed075b4303eb87218e8d6a53f75a6647ef9",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.03000020980834961,
+      0.044999994337558746,
+      0.34650009870529175
+     ],
+     "median_uv_tiles_per_metre": 1.96764,
+     "min_m": [
+      -0.09299993515014648,
+      -0.046000007539987564,
+      -0.023000001907348633
+     ],
+     "name": "CrewStickOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01559,
+     "triangles": 5688,
+     "triangles_by_material": {
+      "MillSteel": 5688
+     },
+     "triangles_with_uv_area": 5688,
+     "unbevelled_88_to_92_degree_edges": 131,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.96764
+     },
+     "vertices": 2884,
+     "welded_manifold_edges": 8404
+    }
+   ]
+  },
+  "CrewThrottleOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.04699993506073952,
+    0.03900003805756569,
+    0.2639999985694885
+   ],
+   "min_m": [
+    -0.03100014105439186,
+    -0.039000004529953,
+    0.07762670516967773
+   ],
+   "sha256": "e9dae1cc627211c41a0b68ae7e6c23c872b6095905876f6564a6c1dd7b23d0f2",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.04699993506073952,
+      0.03900003805756569,
+      0.2639999985694885
+     ],
+     "median_uv_tiles_per_metre": 2.00161,
+     "min_m": [
+      -0.03100014105439186,
+      -0.039000004529953,
+      0.07762670516967773
+     ],
+     "name": "CrewThrottleOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02165,
+     "triangles": 4680,
+     "triangles_by_material": {
+      "MillSteel": 4680
+     },
+     "triangles_with_uv_area": 4680,
+     "unbevelled_88_to_92_degree_edges": 152,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00161
+     },
+     "vertices": 2352,
+     "welded_manifold_edges": 7020
+    }
+   ]
+  },
+  "CrewUpperRailOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.032000135630369186,
+    0.09534811973571777,
+    0.9300916194915771
+   ],
+   "min_m": [
+    -0.03199988231062889,
+    -0.8733358383178711,
+    -0.03354924917221069
+   ],
+   "sha256": "d8f8e366070762339ac0f8d23e7c7e81e17379b054df5bcd154d9d7b55284fe0",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.032000135630369186,
+      0.09534811973571777,
+      0.9300916194915771
+     ],
+     "median_uv_tiles_per_metre": 1.97511,
+     "min_m": [
+      -0.03199988231062889,
+      -0.8733358383178711,
+      -0.03354924917221069
+     ],
+     "name": "CrewUpperRailOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.13508,
+     "triangles": 1224,
+     "triangles_by_material": {
+      "MillSteel": 1224
+     },
+     "triangles_with_uv_area": 1224,
+     "unbevelled_88_to_92_degree_edges": 248,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.97511
+     },
+     "vertices": 626,
+     "welded_manifold_edges": 1836
+    }
+   ]
+  },
+  "DoorTrackOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    2.250500202178955,
+    -1.6464998722076416,
+    3.8454999923706055
+   ],
+   "min_m": [
+    -2.250499725341797,
+    -1.9825000762939453,
+    1.3850001096725464
+   ],
+   "sha256": "a2b6171b201ef65fa54e475f65545e3741cbe3e87a1abba47831ac664ff0b58b",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      2.250500202178955,
+      -1.6464998722076416,
+      3.8454999923706055
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -2.250499725341797,
+      -1.9825000762939453,
+      1.3850001096725464
+     ],
+     "name": "DoorTrackOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00832,
+     "triangles": 3848,
+     "triangles_by_material": {
+      "MillSteel": 3848
+     },
+     "triangles_with_uv_area": 3848,
+     "unbevelled_88_to_92_degree_edges": 48,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00693
+     },
+     "vertices": 1968,
+     "welded_manifold_edges": 5772
+    }
+   ]
+  },
+  "EdgeOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    2.9990005493164062,
+    -2.607499599456787,
+    0.2939999997615814
+   ],
+   "min_m": [
+    -2.99899959564209,
+    -11.274999618530273,
+    0.23999999463558197
+   ],
+   "sha256": "d5117722ddb94bae69780ec6319d4429edaf864859f5f2deb061c8b4fd6e1b5c",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      2.9990005493164062,
+      -2.607499599456787,
+      0.2939999997615814
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -2.99899959564209,
+      -11.274999618530273,
+      0.23999999463558197
+     ],
+     "name": "EdgeOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0011,
+     "triangles": 21844,
+     "triangles_by_material": {
+      "MillSteel": 21844
+     },
+     "triangles_with_uv_area": 21844,
+     "unbevelled_88_to_92_degree_edges": 36,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00696
+     },
+     "vertices": 11160,
+     "welded_manifold_edges": 32766
+    }
+   ]
+  },
+  "FreightStandOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    59.50000762939453,
+    38.50000762939453,
+    0.01900000125169754
+   ],
+   "min_m": [
+    -59.50000762939453,
+    -38.50000762939453,
+    -0.800000011920929
+   ],
+   "sha256": "979ad785971624e5786f71ad109e34e30907f94babb63ff4735e99d4284aa933",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      59.50000762939453,
+      38.50000762939453,
+      0.01900000125169754
+     ],
+     "median_uv_tiles_per_metre": 2.00681,
+     "min_m": [
+      -59.50000762939453,
+      -38.50000762939453,
+      -0.800000011920929
+     ],
+     "name": "FreightStandOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00102,
+     "triangles": 13020,
+     "triangles_by_material": {
+      "MillSteel": 13020
+     },
+     "triangles_with_uv_area": 13020,
+     "unbevelled_88_to_92_degree_edges": 20,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00681
+     },
+     "vertices": 6648,
+     "welded_manifold_edges": 19530
+    }
+   ]
+  },
+  "FuselageOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    8.229299545288086,
+    11.920000076293945,
+    3.496000051498413
+   ],
+   "min_m": [
+    -7.408999919891357,
+    -11.920000076293945,
+    -1.600000023841858
+   ],
+   "sha256": "ef3ea93f1315be0db480fa255085bbff919e3de7bf4f204370674a4fc46a444f",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      8.229299545288086,
+      11.920000076293945,
+      3.496000051498413
+     ],
+     "median_uv_tiles_per_metre": 1.98252,
+     "min_m": [
+      -7.408999919891357,
+      -11.920000076293945,
+      -1.600000023841858
+     ],
+     "name": "FuselageOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.04156,
+     "triangles": 390532,
+     "triangles_by_material": {
+      "MillSteel": 390532
+     },
+     "triangles_with_uv_area": 390532,
+     "unbevelled_88_to_92_degree_edges": 23645,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.98252
+     },
+     "vertices": 219280,
+     "welded_manifold_edges": 568976
+    }
+   ]
+  },
+  "GearWellDoorOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.1964999437332153,
+    0.13650017976760864,
+    0.007499999832361937
+   ],
+   "min_m": [
+    -1.1964999437332153,
+    -0.13650017976760864,
+    -0.00800000037997961
+   ],
+   "sha256": "247c236fa575bc915c00c04639e5e1ef0712071d5dbde4e81a8a4e7d4a6e26f3",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.1964999437332153,
+      0.13650017976760864,
+      0.007499999832361937
+     ],
+     "median_uv_tiles_per_metre": 2.00246,
+     "min_m": [
+      -1.1964999437332153,
+      -0.13650017976760864,
+      -0.00800000037997961
+     ],
+     "name": "GearWellDoorOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 864,
+     "triangles_by_material": {
+      "MillSteel": 864
+     },
+     "triangles_with_uv_area": 864,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00246
+     },
+     "vertices": 448,
+     "welded_manifold_edges": 1296
+    }
+   ]
+  },
+  "GuideOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    12.5,
+    2.8800013065338135,
+    0.10400000214576721
+   ],
+   "min_m": [
+    -12.5,
+    -2.8800013065338135,
+    -2.25
+   ],
+   "sha256": "1689c7c121bfba6aa86ab7f0f4dd662e2b8e76d4985408d4cf09f52492b03903",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      12.5,
+      2.8800013065338135,
+      0.10400000214576721
+     ],
+     "median_uv_tiles_per_metre": 0.57153,
+     "min_m": [
+      -12.5,
+      -2.8800013065338135,
+      -2.25
+     ],
+     "name": "GuideOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 6724,
+     "triangles_by_material": {
+      "MillSteel": 6724
+     },
+     "triangles_with_uv_area": 6700,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "PhysicalMetres"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 0.57153
+     },
+     "vertices": 3472,
+     "welded_manifold_edges": 10030
+    }
+   ]
+  },
+  "HatchOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.9800000190734863,
+    0.14775696396827698,
+    1.9900000095367432
+   ],
+   "min_m": [
+    -0.012000024318695068,
+    -0.07099998742341995,
+    0.0009999871253967285
+   ],
+   "sha256": "799ebbd7e0bdad4fb3c4db31beaea37f511d47526296599ca8234cde55a587df",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.9800000190734863,
+      0.14775696396827698,
+      1.9900000095367432
+     ],
+     "median_uv_tiles_per_metre": 1.97746,
+     "min_m": [
+      -0.012000024318695068,
+      -0.07099998742341995,
+      0.0009999871253967285
+     ],
+     "name": "HatchOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02083,
+     "triangles": 22696,
+     "triangles_by_material": {
+      "MillSteel": 22696
+     },
+     "triangles_with_uv_area": 22696,
+     "unbevelled_88_to_92_degree_edges": 709,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.97746
+     },
+     "vertices": 11488,
+     "welded_manifold_edges": 34044
+    }
+   ]
+  },
+  "LandingApronOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    43.00001525878906,
+    96.00000762939453,
+    0.0
+   ],
+   "min_m": [
+    -43.00001525878906,
+    -96.00000762939453,
+    -1.2100000381469727
+   ],
+   "sha256": "caa272b06906e156fe6e9a1ef0f16d00c9a1b8b82a687ea8ca95d05dee296829",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      43.00001525878906,
+      96.00000762939453,
+      0.0
+     ],
+     "median_uv_tiles_per_metre": 0.98286,
+     "min_m": [
+      -43.00001525878906,
+      -96.00000762939453,
+      -1.2100000381469727
+     ],
+     "name": "LandingApronOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 1316,
+     "triangles_by_material": {
+      "MillSteel": 1316
+     },
+     "triangles_with_uv_area": 1316,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 0.98286
+     },
+     "vertices": 672,
+     "welded_manifold_edges": 1974
+    }
+   ]
+  },
+  "LeafOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.5224999785423279,
+    0.07550006359815598,
+    3.736821174621582
+   ],
+   "min_m": [
+    -0.5224999785423279,
+    -0.04300006479024887,
+    1.4355000257492065
+   ],
+   "sha256": "710f0ccf1697c40985002ab9c148b358087d76bc56b2b3bdd3cb30c4fffd87b7",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.5224999785423279,
+      0.07550006359815598,
+      3.736821174621582
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -0.5224999785423279,
+      -0.04300006479024887,
+      1.4355000257492065
+     ],
+     "name": "LeafOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.05064,
+     "triangles": 5692,
+     "triangles_by_material": {
+      "MillSteel": 5692
+     },
+     "triangles_with_uv_area": 5692,
+     "unbevelled_88_to_92_degree_edges": 404,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00696
+     },
+     "vertices": 3024,
+     "welded_manifold_edges": 7978
+    }
+   ]
+  },
+  "LightCoveOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    7.671500205993652,
+    1.4495011568069458,
+    3.8244998455047607
+   ],
+   "min_m": [
+    -7.671500205993652,
+    -1.5115002393722534,
+    2.1670000553131104
+   ],
+   "sha256": "04ed82573905cc01ab17f8058e83dc1593eddd4d7abfd169309b3507b340067b",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      7.671500205993652,
+      1.4495011568069458,
+      3.8244998455047607
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -7.671500205993652,
+      -1.5115002393722534,
+      2.1670000553131104
+     ],
+     "name": "LightCoveOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01198,
+     "triangles": 23156,
+     "triangles_by_material": {
+      "MillSteel": 23156
+     },
+     "triangles_with_uv_area": 23156,
+     "unbevelled_88_to_92_degree_edges": 416,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00693
+     },
+     "vertices": 11840,
+     "welded_manifold_edges": 34734
+    }
+   ]
+  },
+  "LockOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    23.340002059936523,
+    2.4500036239624023,
+    1.7699999809265137
+   ],
+   "min_m": [
+    4.185999870300293,
+    -12.31999683380127,
+    -2.2100000381469727
+   ],
+   "sha256": "6194357c6f59eb8e19f4ba163c76c3f11ae02dcfde011c3da11d3f9ac8a0d04d",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      23.340002059936523,
+      2.4500036239624023,
+      1.7699999809265137
+     ],
+     "median_uv_tiles_per_metre": 2.0024,
+     "min_m": [
+      4.185999870300293,
+      -12.31999683380127,
+      -2.2100000381469727
+     ],
+     "name": "LockOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00312,
+     "triangles": 34180,
+     "triangles_by_material": {
+      "MillSteel": 34180
+     },
+     "triangles_with_uv_area": 34180,
+     "unbevelled_88_to_92_degree_edges": 160,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.0024
+     },
+     "vertices": 17720,
+     "welded_manifold_edges": 51270
+    }
+   ]
+  },
+  "NosePortLegOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.2016035318374634,
+    0.5297674536705017,
+    -0.5818430781364441
+   ],
+   "min_m": [
+    0.5791749358177185,
+    -0.0005773412412963808,
+    -1.1796481609344482
+   ],
+   "sha256": "960cdd31beaf5d568a289cd42dccebd77a65052d6b2d2551a7650fc2b79b3354",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.2016035318374634,
+      0.5297674536705017,
+      -0.5818430781364441
+     ],
+     "median_uv_tiles_per_metre": 1.94195,
+     "min_m": [
+      0.5791749358177185,
+      -0.0005773412412963808,
+      -1.1796481609344482
+     ],
+     "name": "NosePortLegOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07836,
+     "triangles": 4220,
+     "triangles_by_material": {
+      "MillSteel": 4220
+     },
+     "triangles_with_uv_area": 4220,
+     "unbevelled_88_to_92_degree_edges": 496,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.94195
+     },
+     "vertices": 2144,
+     "welded_manifold_edges": 6330
+    }
+   ]
+  },
+  "NosePortShoeOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.6116257905960083,
+    0.8098272085189819,
+    -0.9962576031684875
+   ],
+   "min_m": [
+    1.0295904874801636,
+    0.29640787839889526,
+    -1.5594618320465088
+   ],
+   "sha256": "40192eaab892b54e4336594d2095f86905293bda8b4cce5d02b58714784080d4",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.6116257905960083,
+      0.8098272085189819,
+      -0.9962576031684875
+     ],
+     "median_uv_tiles_per_metre": 1.93568,
+     "min_m": [
+      1.0295904874801636,
+      0.29640787839889526,
+      -1.5594618320465088
+     ],
+     "name": "NosePortShoeOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.015,
+     "triangles": 12540,
+     "triangles_by_material": {
+      "MillSteel": 12540
+     },
+     "triangles_with_uv_area": 12540,
+     "unbevelled_88_to_92_degree_edges": 280,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.93568
+     },
+     "vertices": 6312,
+     "welded_manifold_edges": 18672
+    }
+   ]
+  },
+  "NoseStarboardLegOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.2016037702560425,
+    0.000577558355871588,
+    -0.5818430781364441
+   ],
+   "min_m": [
+    0.5791750550270081,
+    -0.5297670960426331,
+    -1.1796479225158691
+   ],
+   "sha256": "85e9b559bbeb264ff80f9af6b1a547e942f0bf87abdb3d87c058a330524509f4",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.2016037702560425,
+      0.000577558355871588,
+      -0.5818430781364441
+     ],
+     "median_uv_tiles_per_metre": 1.94193,
+     "min_m": [
+      0.5791750550270081,
+      -0.5297670960426331,
+      -1.1796479225158691
+     ],
+     "name": "NoseStarboardLegOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.07836,
+     "triangles": 4220,
+     "triangles_by_material": {
+      "MillSteel": 4220
+     },
+     "triangles_with_uv_area": 4220,
+     "unbevelled_88_to_92_degree_edges": 496,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.94193
+     },
+     "vertices": 2144,
+     "welded_manifold_edges": 6330
+    }
+   ]
+  },
+  "NoseStarboardShoeOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.6116257905960083,
+    -0.2964075207710266,
+    -0.9962576031684875
+   ],
+   "min_m": [
+    1.0295907258987427,
+    -0.8098267316818237,
+    -1.5594618320465088
+   ],
+   "sha256": "f9d7529b983018f116cdb262d4426f6884e45316870e2a6d4cda1b4ac4bf4126",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.6116257905960083,
+      -0.2964075207710266,
+      -0.9962576031684875
+     ],
+     "median_uv_tiles_per_metre": 1.93568,
+     "min_m": [
+      1.0295907258987427,
+      -0.8098267316818237,
+      -1.5594618320465088
+     ],
+     "name": "NoseStarboardShoeOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.015,
+     "triangles": 12540,
+     "triangles_by_material": {
+      "MillSteel": 12540
+     },
+     "triangles_with_uv_area": 12540,
+     "unbevelled_88_to_92_degree_edges": 280,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.93568
+     },
+     "vertices": 6312,
+     "welded_manifold_edges": 18662
+    }
+   ]
+  },
+  "OpticalOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    2.700000286102295,
+    0.40000009536743164,
+    2.9019999504089355
+   ],
+   "min_m": [
+    -2.700000047683716,
+    -0.9070004224777222,
+    0.0
+   ],
+   "sha256": "e8b30e69745280523b3ea3db29cdda90311ef0dd987a1314beaf8c62de6830eb",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      2.700000286102295,
+      0.40000009536743164,
+      2.9019999504089355
+     ],
+     "median_uv_tiles_per_metre": 0.7465,
+     "min_m": [
+      -2.700000047683716,
+      -0.9070004224777222,
+      0.0
+     ],
+     "name": "OpticalOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00018,
+     "triangles": 30448,
+     "triangles_by_material": {
+      "MillSteel": 30448
+     },
+     "triangles_with_uv_area": 30417,
+     "unbevelled_88_to_92_degree_edges": 8,
+     "uv_layers": [
+      "PhysicalMetres"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 0.7465
+     },
+     "vertices": 15544,
+     "welded_manifold_edges": 45560
+    }
+   ]
+  },
+  "PressureInstrumentOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.6000001430511475,
+    -1.652999758720398,
+    1.5799999237060547
+   ],
+   "min_m": [
+    1.1800003051757812,
+    -2.368284225463867,
+    1.0499999523162842
+   ],
+   "sha256": "ea78d2c55df8967c21dc248610a7fe5989389f768195c60bb80fad2ab5947ac3",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.6000001430511475,
+      -1.652999758720398,
+      1.5799999237060547
+     ],
+     "median_uv_tiles_per_metre": 2.00218,
+     "min_m": [
+      1.1800003051757812,
+      -2.368284225463867,
+      1.0499999523162842
+     ],
+     "name": "PressureInstrumentOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02714,
+     "triangles": 8156,
+     "triangles_by_material": {
+      "MillSteel": 8156
+     },
+     "triangles_with_uv_area": 8156,
+     "unbevelled_88_to_92_degree_edges": 332,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00218
+     },
+     "vertices": 4124,
+     "welded_manifold_edges": 12234
+    }
+   ]
+  },
+  "RackOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    7.570000171661377,
+    1.275001049041748,
+    3.7899999618530273
+   ],
+   "min_m": [
+    -7.570000171661377,
+    -1.275001049041748,
+    3.059999942779541
+   ],
+   "sha256": "772ad361bb310cab70a2e2fa4ac53c1c4cf5ceea17aa1ccf261e83e0449ccf1a",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      7.570000171661377,
+      1.275001049041748,
+      3.7899999618530273
+     ],
+     "median_uv_tiles_per_metre": 0.98591,
+     "min_m": [
+      -7.570000171661377,
+      -1.275001049041748,
+      3.059999942779541
+     ],
+     "name": "RackOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 35872,
+     "triangles_by_material": {
+      "MillSteel": 35872
+     },
+     "triangles_with_uv_area": 35872,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "PhysicalMetres"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 0.98591
+     },
+     "vertices": 18320,
+     "welded_manifold_edges": 53808
+    }
+   ]
+  },
+  "ReferenceLockerOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    -1.8389995098114014,
+    -2.5255002975463867,
+    1.8849862813949585
+   ],
+   "min_m": [
+    -2.860999345779419,
+    -4.147000312805176,
+    0.10000000149011612
+   ],
+   "sha256": "4f0f5691fb42d0ec3fe575a44239449607060596ed8f52d98c8d11cbfee2394c",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      -1.8389995098114014,
+      -2.5255002975463867,
+      1.8849862813949585
+     ],
+     "median_uv_tiles_per_metre": 2.0023,
+     "min_m": [
+      -2.860999345779419,
+      -4.147000312805176,
+      0.10000000149011612
+     ],
+     "name": "ReferenceLockerOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03123,
+     "triangles": 7856,
+     "triangles_by_material": {
+      "MillSteel": 7856
+     },
+     "triangles_with_uv_area": 7856,
+     "unbevelled_88_to_92_degree_edges": 368,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.0023
+     },
+     "vertices": 4020,
+     "welded_manifold_edges": 11784
+    }
+   ]
+  },
+  "SectionSamplesOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    4.388151168823242,
+    -3.5118486881256104,
+    2.3529999256134033
+   ],
+   "min_m": [
+    3.081850051879883,
+    -3.6481499671936035,
+    1.7450000047683716
+   ],
+   "sha256": "9255ba742b1f59db6c24f9320dc85a4b7d677862c1d897f85b3c2b38969fe99d",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      4.388151168823242,
+      -3.5118486881256104,
+      2.3529999256134033
+     ],
+     "median_uv_tiles_per_metre": 2.00021,
+     "min_m": [
+      3.081850051879883,
+      -3.6481499671936035,
+      1.7450000047683716
+     ],
+     "name": "SectionSamplesOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0162,
+     "triangles": 10756,
+     "triangles_by_material": {
+      "MillSteel": 10756
+     },
+     "triangles_with_uv_area": 10756,
+     "unbevelled_88_to_92_degree_edges": 252,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00021
+     },
+     "vertices": 5452,
+     "welded_manifold_edges": 15558
+    }
+   ]
+  },
+  "ShelterOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    3.000000476837158,
+    3.820000648498535,
+    7.073480129241943
+   ],
+   "min_m": [
+    -3.000000476837158,
+    -3.885000467300415,
+    0.0
+   ],
+   "sha256": "da138e9453179ff3339cd60477f1c5a6c933ae3c42ca95083bf5f0a31bad2178",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      3.000000476837158,
+      3.820000648498535,
+      7.073480129241943
+     ],
+     "median_uv_tiles_per_metre": 2.00245,
+     "min_m": [
+      -3.000000476837158,
+      -3.885000467300415,
+      0.0
+     ],
+     "name": "ShelterOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03158,
+     "triangles": 7768,
+     "triangles_by_material": {
+      "MillSteel": 7768
+     },
+     "triangles_with_uv_area": 7768,
+     "unbevelled_88_to_92_degree_edges": 367,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00245
+     },
+     "vertices": 4036,
+     "welded_manifold_edges": 11620
+    }
+   ]
+  },
+  "SillOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    2.7320003509521484,
+    -3.244999647140503,
+    0.29749998450279236
+   ],
+   "min_m": [
+    -2.731999397277832,
+    -10.8100004196167,
+    0.24800001084804535
+   ],
+   "sha256": "e26a4d99dc82e1f48fa022bbd596ec62aab557a4ed02c150e926158b5baf2624",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      2.7320003509521484,
+      -3.244999647140503,
+      0.29749998450279236
+     ],
+     "median_uv_tiles_per_metre": 2.00696,
+     "min_m": [
+      -2.731999397277832,
+      -10.8100004196167,
+      0.24800001084804535
+     ],
+     "name": "SillOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0,
+     "triangles": 6768,
+     "triangles_by_material": {
+      "MillSteel": 6768
+     },
+     "triangles_with_uv_area": 6768,
+     "unbevelled_88_to_92_degree_edges": 0,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00696
+     },
+     "vertices": 3456,
+     "welded_manifold_edges": 10152
+    }
+   ]
+  },
+  "SoleOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.5950002670288086,
+    0.5949999094009399,
+    0.10099995136260986
+   ],
+   "min_m": [
+    -0.5950002670288086,
+    -0.5950000286102295,
+    -0.21000003814697266
+   ],
+   "sha256": "fd2e4f3e05b980ae357452f8536fcf28c282890ee902bfcfb1f0515d29cb0867",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.5950002670288086,
+      0.5949999094009399,
+      0.10099995136260986
+     ],
+     "median_uv_tiles_per_metre": 2.00177,
+     "min_m": [
+      -0.5950002670288086,
+      -0.5950000286102295,
+      -0.21000003814697266
+     ],
+     "name": "SoleOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.02308,
+     "triangles": 10628,
+     "triangles_by_material": {
+      "MillSteel": 10628
+     },
+     "triangles_with_uv_area": 10628,
+     "unbevelled_88_to_92_degree_edges": 368,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00177
+     },
+     "vertices": 5424,
+     "welded_manifold_edges": 15942
+    }
+   ]
+  },
+  "StairBayDoorOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.4810000658035278,
+    0.00568116782233119,
+    0.020999999716877937
+   ],
+   "min_m": [
+    -1.4810000658035278,
+    -0.5520002245903015,
+    -0.020999999716877937
+   ],
+   "sha256": "c5026d760cc7f21afa1e8d1879bfc3f5cf6a2f2a827f16699eef3065759884dd",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.4810000658035278,
+      0.00568116782233119,
+      0.020999999716877937
+     ],
+     "median_uv_tiles_per_metre": 2.00246,
+     "min_m": [
+      -1.4810000658035278,
+      -0.5520002245903015,
+      -0.020999999716877937
+     ],
+     "name": "StairBayDoorOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03947,
+     "triangles": 1216,
+     "triangles_by_material": {
+      "MillSteel": 1216
+     },
+     "triangles_with_uv_area": 1216,
+     "unbevelled_88_to_92_degree_edges": 72,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00246
+     },
+     "vertices": 632,
+     "welded_manifold_edges": 1824
+    }
+   ]
+  },
+  "StepOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.2310007810592651,
+    -1.5514538288116455,
+    2.931288957595825
+   ],
+   "min_m": [
+    -1.2309995889663696,
+    -5.55150032043457,
+    0.24186426401138306
+   ],
+   "sha256": "c98f3fc71cfa0ff3235986e91abc23e8af9ba40e9360dea346b4d41604a67a9a",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.2310007810592651,
+      -1.5514538288116455,
+      2.931288957595825
+     ],
+     "median_uv_tiles_per_metre": 2.00693,
+     "min_m": [
+      -1.2309995889663696,
+      -5.55150032043457,
+      0.24186426401138306
+     ],
+     "name": "StepOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0116,
+     "triangles": 30812,
+     "triangles_by_material": {
+      "MillSteel": 30812
+     },
+     "triangles_with_uv_area": 30812,
+     "unbevelled_88_to_92_degree_edges": 536,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00693
+     },
+     "vertices": 15776,
+     "welded_manifold_edges": 46218
+    }
+   ]
+  },
+  "SurveyStandOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    27.000003814697266,
+    25.000003814697266,
+    0.01900000125169754
+   ],
+   "min_m": [
+    -27.000003814697266,
+    -25.000003814697266,
+    -0.800000011920929
+   ],
+   "sha256": "126d312f4d1e8f30d3e9074b850c47b4c6753a7c887aeee024b2f0168300bb4c",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      27.000003814697266,
+      25.000003814697266,
+      0.01900000125169754
+     ],
+     "median_uv_tiles_per_metre": 2.0068,
+     "min_m": [
+      -27.000003814697266,
+      -25.000003814697266,
+      -0.800000011920929
+     ],
+     "name": "SurveyStandOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00102,
+     "triangles": 13020,
+     "triangles_by_material": {
+      "MillSteel": 13020
+     },
+     "triangles_with_uv_area": 13020,
+     "unbevelled_88_to_92_degree_edges": 20,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.0068
+     },
+     "vertices": 6648,
+     "welded_manifold_edges": 19530
+    }
+   ]
+  },
+  "TowerOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    16.520000457763672,
+    16.520000457763672,
+    89.5199966430664
+   ],
+   "min_m": [
+    -16.520000457763672,
+    -16.520000457763672,
+    0.0
+   ],
+   "sha256": "1f8a19046c19165bc8f42ef8e8640332b4969be63bcc213c07e47c9d30529e01",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      16.520000457763672,
+      16.520000457763672,
+      89.5199966430664
+     ],
+     "median_uv_tiles_per_metre": 1.07345,
+     "min_m": [
+      -16.520000457763672,
+      -16.520000457763672,
+      0.0
+     ],
+     "name": "TowerOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.00197,
+     "triangles": 46836,
+     "triangles_by_material": {
+      "MillSteel": 46836
+     },
+     "triangles_with_uv_area": 46316,
+     "unbevelled_88_to_92_degree_edges": 136,
+     "uv_layers": [
+      "PhysicalMetres"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.07345
+     },
+     "vertices": 23944,
+     "welded_manifold_edges": 69118
+    }
+   ]
+  },
+  "TruckOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    7.243000030517578,
+    1.5510003566741943,
+    3.309999942779541
+   ],
+   "min_m": [
+    -7.243000030517578,
+    -1.78000009059906,
+    0.33799999952316284
+   ],
+   "sha256": "680b61a58536f8c25225343baada1cf9ff5fbe74578f56a80aa3427d468ed1a3",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      7.243000030517578,
+      1.5510003566741943,
+      3.309999942779541
+     ],
+     "median_uv_tiles_per_metre": 2.00176,
+     "min_m": [
+      -7.243000030517578,
+      -1.78000009059906,
+      0.33799999952316284
+     ],
+     "name": "TruckOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.09161,
+     "triangles": 13740,
+     "triangles_by_material": {
+      "MillSteel": 13740
+     },
+     "triangles_with_uv_area": 13740,
+     "unbevelled_88_to_92_degree_edges": 1888,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00176
+     },
+     "vertices": 7080,
+     "welded_manifold_edges": 20610
+    }
+   ]
+  },
+  "UpperStepOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    1.165000081062317,
+    0.028999989852309227,
+    0.006000041961669922
+   ],
+   "min_m": [
+    -0.603999674320221,
+    -1.940500020980835,
+    -1.0040000677108765
+   ],
+   "sha256": "53b5f952b7c53c7db768af5b2766a7a81cc88c214f786091851953e8b47cc9f4",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      1.165000081062317,
+      0.028999989852309227,
+      0.006000041961669922
+     ],
+     "median_uv_tiles_per_metre": 2.00241,
+     "min_m": [
+      -0.603999674320221,
+      -1.940500020980835,
+      -1.0040000677108765
+     ],
+     "name": "UpperStepOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.03922,
+     "triangles": 13000,
+     "triangles_by_material": {
+      "MillSteel": 13000
+     },
+     "triangles_with_uv_area": 13000,
+     "unbevelled_88_to_92_degree_edges": 752,
+     "uv_layers": [
+      "UVDetail"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00241
+     },
+     "vertices": 7120,
+     "welded_manifold_edges": 19172
+    }
+   ]
+  },
+  "WeighStationOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.20450033247470856,
+    -1.6970001459121704,
+    1.2120000123977661
+   ],
+   "min_m": [
+    -1.6824997663497925,
+    -2.355499505996704,
+    1.0499999523162842
+   ],
+   "sha256": "1f62f9254ac73444f8d84c39c19da7124d7da73ef0af22429c70b3963308644f",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.20450033247470856,
+      -1.6970001459121704,
+      1.2120000123977661
+     ],
+     "median_uv_tiles_per_metre": 2.00699,
+     "min_m": [
+      -1.6824997663497925,
+      -2.355499505996704,
+      1.0499999523162842
+     ],
+     "name": "WeighStationOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.0089,
+     "triangles": 16772,
+     "triangles_by_material": {
+      "MillSteel": 16772
+     },
+     "triangles_with_uv_area": 16772,
+     "unbevelled_88_to_92_degree_edges": 224,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 2.00699
+     },
+     "vertices": 8502,
+     "welded_manifold_edges": 25158
+    }
+   ]
+  },
+  "WheelOccluder.fbx": {
+   "collision": [],
+   "max_m": [
+    0.4270001947879791,
+    1.5729999542236328,
+    0.4269999861717224
+   ],
+   "min_m": [
+    -0.4270001947879791,
+    -1.5729999542236328,
+    -0.4269999861717224
+   ],
+   "sha256": "31cebe4c1a5d0b2c9a46e5c3daa0204b17f06040681f88ae9ad33ebb16bbf69e",
+   "surfaces": [
+    {
+     "material_slots": [
+      "MillSteel"
+     ],
+     "max_m": [
+      0.4270001947879791,
+      1.5729999542236328,
+      0.4269999861717224
+     ],
+     "median_uv_tiles_per_metre": 1.9992,
+     "min_m": [
+      -0.4270001947879791,
+      -1.5729999542236328,
+      -0.4269999861717224
+     ],
+     "name": "WheelOccluder",
+     "origin_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "right_angle_fraction": 0.01923,
+     "triangles": 17196,
+     "triangles_by_material": {
+      "MillSteel": 17196
+     },
+     "triangles_with_uv_area": 17196,
+     "unbevelled_88_to_92_degree_edges": 496,
+     "uv_layers": [
+      "Surface"
+     ],
+     "uv_tiles_per_metre_by_material": {
+      "MillSteel": 1.9992
+     },
+     "vertices": 8680,
+     "welded_manifold_edges": 25794
+    }
+   ]
+  }
+ },
+ "soles": {
+  "hashes": {
+   "AftPortPad.fbx": "0a6dbee6bfec9f41d17ca0c2830afcad4788f6ff3bc655d57907de2b5d059504",
+   "AftStarboardPad.fbx": "c291a38ce52ef864db17b2cca2002d908672bf01092f655d7dc85042e8a6f259",
+   "NosePortPad.fbx": "aa818f88928a1c16d45777b33ad6f3d8ad3a120ce5960d43958df0e08d9b9330",
+   "NoseStarboardPad.fbx": "7c62fedc1277b0e391736a277cc3792be21cf85b7bc920eb22971ec932eb5fb8"
+  },
+  "max_per_coordinate_m": 4.76837158203125e-07
+ }
+}

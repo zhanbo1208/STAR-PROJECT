@@ -62,6 +62,7 @@ class Shell:
         self.fast=fast
         self.stations=design["hull"]
         self.plating=[]
+        self.laps=[]
         self.shoulder_liners={}
         p=design["foreGlass"]
         self.upper=sorted([p[i] for i in (0,1,2,3,4,5)])
@@ -219,6 +220,49 @@ class Shell:
                     p=points[loop.vertex_index]
                     uv[i].vector=(p.x/.81,p.y/.81)
 
+        # Sweep each narrow lap along the *rolled* edge sampled above. A
+        # straight strap on a 2-D profile would disappear into the crown.
+        points,faces=[],[]
+        for part in self.plating:
+            block=part.data
+            offset=len(points)
+            points.extend(v.co.copy() for v in block.vertices)
+            block.calc_loop_triangles()
+            faces.extend(tuple(i+offset for i in p.vertices) for p in block.loop_triangles)
+        skin=BVHTree.FromPolygons(points,faces,all_triangles=True)
+        for side,seam in self.laps:
+            path=[]
+            for a,b in zip(seam,seam[1:]):
+                path.extend(a.lerp(b,i/count)+curve(a,b,i/count) for i in range(count))
+            path.append(seam[-1])
+            rows=[]
+            for j,p in enumerate(path):
+                v=(path[min(j+1,len(path)-1)]-path[max(j-1,0)]).normalized()
+                n=Vector((0.,side*v.z,-side*v.y)).normalized()
+                def foot(x):
+                    q=p+Vector((x,0.,0.))
+                    hit=skin.ray_cast(q+.058*n,-n,.116)[0]
+                    return hit if hit is not None else q
+                l,r=foot(-.007),foot(.007)
+                rows.append([l-.010*n,r-.010*n,r+.001*n,
+                             r-Vector((.002,0,0))+.0035*n,p+.004*n,
+                             l+Vector((.002,0,0))+.0035*n,l+.001*n])
+            self.parts.append(self.k.loft("Pressed transverse lap",rows,[DARK,METAL],
+                lambda i,j:1 if 2<=j<=5 else 0,smooth=43))
+            for j in range(0,len(path)-1,count):
+                a,b=path[j],path[j+count]
+                steps=max(1,round((b-a).length/.20))
+                for i in range(steps):
+                    s=(i+.5)*count/steps
+                    index=j+int(s)
+                    q=path[index].lerp(path[index+1],s-int(s))+Vector((.018,0.,0.))
+                    v=(path[index+1]-path[index]).normalized()
+                    n=Vector((0.,side*v.z,-side*v.y)).normalized()
+                    hit,normal,_,_=skin.ray_cast(q+.065*n,-n,.130)
+                    if hit is None:continue
+                    if normal.dot(n)<0:normal.negate()
+                    self.fast.add(hit+normal*.00065,normal,.007)
+
     def bar(self,name,a,b,width,depth,mat):
         if (Vector(b)-Vector(a)).length>.004:
             self.parts.append(self.k.beam(name,a,b,width,depth,mat,min(width,depth)*.18))
@@ -331,6 +375,11 @@ class Shell:
                       (beam-.027,mix(1.87,hi,.32)),(.9*beam,mix(1.87,hi,.67)),
                       (.70*beam,mix(1.87,hi,.89)),(.40*beam,mix(1.87,hi,.97)),(.012*w,hi)]
             return lower+[Vector((x,side*y,z)) for y,z in roll]
+        # At the nose the glass sill rides just above the closed mould.
+        # Match the first keel fold on both profiles. Otherwise the end
+        # former pinches down to a 0.03 degree wedge in the return lining.
+        if glazed and abs(x-FRONT_SILL)<.0001:
+            zs[1]=lo+.029*(hi-lo)
         ps=[self.surface(x,z,side) for z in zs]
         if glazed:
             for j in range(6,len(ps)):
@@ -341,7 +390,10 @@ class Shell:
 
     def make(self):
         lo,hi=self.glass_x
-        xs=sorted({r[0] for r in self.stations+SHOULDER}|{p[0] for p in self.upper+self.lower}|
+        # The 3.2000 m hull station and the 3.1997 m glazing station refer
+        # to the same bulkhead. Keep the calibrated glass boundary exactly.
+        body={r[0] for r in self.stations+SHOULDER if min(abs(r[0]-a) for a in self.glass_x)>.0005}
+        xs=sorted(body|{p[0] for p in self.upper+self.lower}|
                   {-.11,.24,DOOR_AFT,DOOR_FORE,2.05,2.29,FRONT_BROW,FRONT_SILL})
         for side in (-1.,1.):
             for a,b in zip(xs,xs[1:]):
@@ -374,17 +426,24 @@ class Shell:
                         self.frames("Canopy bow",la,ua,side)
                         if a<3.99:self.frames("Aft canopy header",ua,ra,side)
                 if a not in BLEND_STATIONS and not glazed and (a<-.46 or a>2.29):
-                    for j in range(2,9):
-                        v=Vector((0,.004*side,0))
-                        self.bar("Pressed transverse lap",pa[j]+v,pa[j+1]+v,.012,.008,METAL)
-                        count=max(1,round((pa[j+1]-pa[j]).length/.20))
-                        for k in range(count):
-                            self.fast.add(pa[j].lerp(pa[j+1],(k+.5)/count)+v+Vector((.017,0,0)),(0,side,0),.007)
+                    self.laps.append((side,pa[2:10]))
             # The tapered cockpit ends meet the closed shell through a fitted former rather than a gap.
             for x in self.glass_x:
                 reg=self.flank(x,side,False);sh=self.flank(x,side,True)
-                for j in range(len(reg)-1):
-                    self.panel("Greenhouse end former",[reg[j],reg[j+1],sh[j+1],sh[j]],PAINT,(1 if x==hi else -1,0,0))
+                # Join two profiles with different heights in increasing Z.
+                # Near the keel both lie on the same straight edges. Reject
+                # only the duplicate collinear facets, before making liners.
+                i=j=0
+                while i+1<len(reg) or j+1<len(sh):
+                    a,b=reg[i],sh[j]
+                    if j+1==len(sh) or (i+1<len(reg) and reg[i+1].z<sh[j+1].z):
+                        i+=1
+                        tip=reg[i]
+                    else:
+                        j+=1
+                        tip=sh[j]
+                    if (tip-a).cross(b-a).length>2.e-6:
+                        self.panel("Greenhouse end former",[a,tip,b],PAINT,(1 if x==hi else -1,0,0))
                 l,u=self.glass(x,side)
                 self.panel("Centre roof former",[reg[-1],l,u,Vector((x,0,u.z+.106)),Vector((x,0,reg[-1].z))],PAINT,(1 if x==hi else -1,0,0))
             self.cupola(side)
@@ -411,8 +470,8 @@ class Shell:
         # stop bridges that depth, including the radiused corners of the pressed leaf.
         # The thin wiping lip clears the inner door skin by one millimetre.
         profiles=[
-            (.350,1.402,-.421,1.717,-1.152,.056),
-            (.350,1.402,-.421,1.717,-1.184,.056),
+            (.350,1.402,-.376,1.717,-1.152,.056),
+            (.350,1.402,-.376,1.717,-1.184,.056),
             (.435,1.340,-.297,1.681,-1.185,.085),
             (.436,1.336,-.295,1.677,-1.249,.084),
             (.439,1.333,-.292,1.674,-1.252,.084),
@@ -583,6 +642,34 @@ class Shell:
                 f=(i+k+1,j+k+1,j+k,i+k)
                 quads.append(f if side<0 else tuple(reversed(f)))
         self.parts.append(self.k.mesh("Flush access hatch edge",points,quads,[DARK],smooth=38))
+        # A slotted quarter turn on the service edge. The two halves of
+        # the red torque stripe line up only when the cam is seated.
+        m=centre+Vector((-.204,.012))
+        p=seat(*m)
+        tx=(seat(m.x+.003,m.y)-seat(m.x-.003,m.y)).normalized()
+        tz=(seat(m.x,m.y+.003)-seat(m.x,m.y-.003)).normalized()
+        normal=tz.cross(tx).normalized()
+        tz=tx.cross(normal)
+        pose=Matrix((tx,normal,tz)).transposed().to_quaternion()
+        e=normal*side
+        self.parts.append(self.k.tube("Quarter turn escutcheon",p-e*.008,p+e*.011,.046,DARK,sides=32))
+        self.parts.append(self.k.tube("Floating latch",p+e*.010,p+e*.016,.032,METAL,sides=20))
+        def stamp(name,c,d,mat,r):
+            piece=self.k.box(name,c,d,mat,r)
+            piece.rotation_mode="QUATERNION"
+            piece.rotation_quaternion=pose
+            self.parts.append(piece)
+        stamp("Slotted drive",p+e*.016,(.040,.003,.008),DARK,.001)
+        for dy,height,lift in ((.020,.019,.017),(.040,.011,.012)):
+            stamp("Torque stripe",p+e*lift+tz*dy,(.010,.002,height),"M_Hull_Accent",.0006)
+        def mark(a,b):
+            va,vb=[seat(*(m+Vector(v)))+e*.003 for v in (a,b)]
+            self.parts.append(self.k.beam("Lift edge mark",va,vb,.012,.008,"M_Hull_Accent",.002))
+        for v in (-.038,.038):
+            mark((.127,v),(.074,0.))
+        # One dot on the exchangeable cover, away from the hinge.
+        c=seat(*(centre+Vector((.224,-.103))))
+        self.parts.append(self.k.tube("Retained inspection dab",c-e*.004,c+e*.004,.014,"M_Hull_Accent",sides=18))
 
     def aft_service(self):
         # The paired powerplants share a riveted rear equipment bay with individually accessible trays.
@@ -602,16 +689,8 @@ class Shell:
             for j in range(5):
                 self.bar("Rear bay ventilation blade",(-6.857,yy-.11,-.17-j*.031),(-6.857,yy+.11,-.17-j*.031),.021,.012,METAL)
         for side in (-1.,1.):
-            for x in (-5.61,-4.87,-4.13,-3.39):
-                for j in range(8):
-                    xa=x+j*.066
-                    def roof(xx,f):
-                        w,lo,hi=sample(self.stations,xx)
-                        return self.surface(xx,lo+(hi-lo)*f,side)+Vector((0,0,.012))
-                    a,b=roof(xa,.974),roof(xa+.065,.995)
-                    self.bar("Dorsal heat exchanger blade",a,b,.054,.022,DARK)
-                    self.bar("Rolled heat exchanger lip",a+Vector((0,0,.013)),b+Vector((0,0,.013)),.012,.009,METAL)
-            for x,zc,wx,hz in [(-4.76,.63,.65,.43),(-3.22,.085,.55,.36),(2.44,.03,.70,.51),(6.39,.40,.34,.15)]:
+            # Exchanger blades are seated on the evaluated pressure skin by LoadPath.
+            for x,zc,wx,hz in [(-4.76,.63,.65,.43),(-3.22,.085,.55,.36),(2.44,.03,.70,.51)]:
                 chain=[(x+u*wx,zc+v*hz) for u,v in [(-.48,-.42),(.38,-.5),(.5,-.32),(.48,.42),(-.38,.50),(-.50,.32)]]
                 if BLEND_STATIONS[0]<=x<=BLEND_STATIONS[1]:
                     self.shoulder_hatch(chain,side)

@@ -18,5 +18,8 @@ namespace CivilArchitecture
     bool IsServiceEnvelope(FVector CentreM);
     UStaticMeshComponent* StreetProp(AActor& Site,const TCHAR* Name,FVector PositionM,double Yaw,bool Solid=true);
     void BuildPromenade(ASurveyPort& Port,TFunctionRef<double(double,double)> Ground);
-    void TaskLight(AActor& Owner,FVector Metres,FVector Aim,float Lumens,float ReachM,float HalfAngle);
+    void BuildConnections(ASurveyPort& Port,TFunctionRef<double(double,double)> Ground,
+        TFunctionRef<void(FName,FVector,FVector,FQuat)> Place);
+    void TaskLight(AActor& Owner,FVector Metres,FVector Aim,float Lumens,float ReachM,float HalfAngle,
+        FLinearColor Colour=FLinearColor(1.f,.91f,.79f));
 }

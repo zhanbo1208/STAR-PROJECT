@@ -1,0 +1,24 @@
+{
+ "destination": "/Game/Survey/Fieldwork",
+ "materials": {
+  "ApronGrit": "/Game/Survey/SettlementArt/Finishes/MI_ApronGrit",
+  "BottleGlass": "/Game/Survey/Port/M_Glass",
+  "BrushedNickel": "/Game/Survey/SettlementArt/Finishes/MI_BrushedNickel",
+  "CastAggregate": "/Game/Survey/SettlementArt/Finishes/MI_CastAggregate",
+  "CeramicLagging": "/Game/Survey/SettlementArt/Finishes/MI_CeramicLagging",
+  "CraneOchre": "/Game/Survey/SettlementArt/Finishes/MI_CraneOchre",
+  "GalleryTeal": "/Game/Survey/SettlementArt/Finishes/MI_GalleryTeal",
+  "MillSteel": "/Game/Survey/SettlementArt/Finishes/MI_MillSteel",
+  "OxidePrimer": "/Game/Survey/SettlementArt/Finishes/MI_OxidePrimer",
+  "ServiceIvory": "/Game/Survey/SettlementArt/Finishes/MI_ServiceIvory",
+  "WindowGasket": "/Game/Survey/Transit/Finishes/MI_WindowGasket"
+ },
+ "measurements": "Measurements.json",
+ "meshes": {
+  "BasinManifold.fbx": "none",
+  "LoopThroat.fbx": "none",
+  "PressureLoop.fbx": "none",
+  "SideLanding.fbx": "none"
+ },
+ "root": "."
+}

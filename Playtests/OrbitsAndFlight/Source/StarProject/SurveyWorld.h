@@ -79,6 +79,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> NightGlow;
     UPROPERTY() TObjectPtr<USkyLightComponent> SkyFill;
     FVector SkySample=FVector::ZeroVector, SampleSun=FVector::ZeroVector;
+    FVector PreviousSurfaceEye=FVector::ZeroVector;
     double NextSkySample=0., PreviousDay=0.;
     float LastSkyGlare=-1.f;
     FVector LastSkyUp=FVector::ZAxisVector;
