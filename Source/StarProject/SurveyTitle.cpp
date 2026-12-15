@@ -5,6 +5,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 
@@ -45,6 +46,10 @@ void SSurveyTitle::Construct(const FArguments& Args)
     Controller = Args._Controller;
     Start = Args._OnStart;
     bContinue = Args._CanContinue;
+    FString Version;
+    if (GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni)
+        && !Version.IsEmpty())
+        VersionLabel = TEXT("v") + Version;
     ForceVolatile(true);
     if (auto* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Survey/Title/M_TitleSky.M_TitleSky")))
     {
@@ -416,6 +421,8 @@ int32 SSurveyTitle::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, c
 
     const bool System = Shot->Blend() >= .5;
     const float X = L.Width - L.Left*.74f, Y = L.Height - 68.f;
+    if (!VersionLabel.IsEmpty())
+        Art.Text(VersionLabel, L.Left, Y, 12, Paper.CopyWithNewOpacity(.78f), 0, 115);
     const float Progress = FMath::Fmod(Shot->Seconds + Shot->Dissolve*.5, Shot->Shot)/Shot->Shot;
     Art.Text(System?TEXT("FARSTAR  /  STELLAR SYSTEM"):TEXT("MERIDIAN  /  ORBITAL STATION"),
         X, Y-16, 11.5f, Paper, 1, 175, true);

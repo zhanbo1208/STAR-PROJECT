@@ -30,6 +30,7 @@ private:
     TStrongObjectPtr<UMaterialInstanceDynamic> Sky;
     FSlateBrush SkyBrush;
     FSimpleDelegate Start;
+    FString VersionLabel;
     bool bContinue = false;
     bool bSettings = false;
     int Focus = 0, Pressed = INDEX_NONE;
