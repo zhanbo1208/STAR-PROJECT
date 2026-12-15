@@ -203,7 +203,7 @@ void FSurveyFieldMap::Surface(const ASurveyPawn& Pilot)
     }
     if (IsValid(Pilot.Ship) && FVector::DistSquared(World, Pilot.ShipPosition()) < FMath::Square(Range * 110.))
         Pin(Local(Pilot.ShipPosition()), ESymbol::Vessel);
-    if (IsValid(Pilot.ParkedShip) && Pilot.ParkedHangar != INDEX_NONE &&
+    if (IsValid(Pilot.ParkedShip) && !Pilot.ParkedShip->IsHidden() &&
         FVector::DistSquared(World, Pilot.ParkedShip->GetActorLocation()) < FMath::Square(Range * 110.))
         Pin(Local(Pilot.ParkedShip->GetActorLocation()), ESymbol::Vessel);
 }

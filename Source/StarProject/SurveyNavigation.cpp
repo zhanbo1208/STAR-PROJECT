@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyLaunch.h"
 #include "MeridianBerth.h"
 #include "StationCity.h"
 #include "SurveyFreight.h"
@@ -373,6 +374,11 @@ bool ASurveyPawn::WriteCheckpoint()
     S->Flying=bFlying;
     S->SurveyLaunch=IsSurveyLaunch();
     S->ParkedHangar=ParkedHangar;
+    if(IsValid(ParkedShip) && !ParkedShip->IsHidden())
+    {
+        S->OtherVesselPose=ParkedShip->GetActorTransform();
+        S->OtherVesselOpen=bParkedHatchOpen;
+    }
     S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding || LiftBank!=INDEX_NONE ||
         (bFlying ? DeckStatus==EDeckStatus::Landed : !S->ExteriorSuit && SurfaceClearance()<=176.);
     S->PortHatchOpen=!IsSurveyLaunch() && bHatchOpen;
@@ -563,7 +569,16 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     JumpSpeed=Best->InteriorVerticalSpeed;
     if(bInCabin || WestCoach!=INDEX_NONE)PersonVelocity=Best->SuitDrift;
     RefreshSkidContact(Best->VesselLanded);
-    ParkOtherVessel(Best->ParkedHangar);
+    const FTransform& Other=Best->OtherVesselPose;
+    if(ParkedShip && Other.IsValid() && Other.GetScale3D().Equals(FVector::OneVector) &&
+       !Other.GetLocation().IsZero() && FVector::DistSquared(Other.GetLocation(),ShipPosition())>FMath::Square(1600.))
+    {
+        ParkedShip->SetActorTransform(Other);
+        ParkedHangar=Best->ParkedHangar;
+        bParkedHatchOpen=Best->OtherVesselOpen;
+        ApplyHatchPose(Cast<ASurveyLaunch>(ParkedShip.Get()),bParkedHatchOpen?FullTravel:0.f,false);
+    }
+    else ParkOtherVessel(Best->ParkedHangar);
     bHatchOpen=Best->PortHatchOpen || Best->StarboardHatchOpen;
     AccessPose=Best->HatchTravel<0.f ? (bHatchOpen?FullTravel:0.f) : FMath::Clamp(Best->HatchTravel,0.f,FullTravel);
     bWingsExtended=Best->WingsExtended; WingDeployment=FMath::Clamp(Best->WingDeployment,0.f,1.f);

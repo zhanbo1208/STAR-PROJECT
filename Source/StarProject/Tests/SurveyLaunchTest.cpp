@@ -25,15 +25,15 @@ bool FParkedLaunchTest::RunTest(const FString&)
     auto* PC=World?World->GetFirstPlayerController():nullptr;
     auto* P=PC?Cast<ASurveyPawn>(PC->GetPawn()):nullptr;
     if(!TestTrue(TEXT("Both ships present at Meridian"),P && P->Port && P->Ship && P->ParkedShip))return false;
+    if(P->IsSurveyLaunch())P->AssembleVessel(false);
     P->ResetDeveloperPosition();
-    if(P->IsSurveyLaunch())P->ChangeVessel();
     auto* Original=P->Ship.Get();
     auto* Launch=Cast<ASurveyLaunch>(P->ParkedShip.Get());
     if(!TestNotNull(TEXT("Independent Survey Launch"),Launch))return false;
     const FTransform Hull=Launch->GetActorTransform();
     const FVector First=P->Port->PadPosition(0),Second=P->Port->PadPosition(1);
     TestTrue(TEXT("Original remains on stand 01"),P->CurrentHangar()==0 && P->IsShipLanded());
-    TestTrue(TEXT("Launch on stand 02, clear of original"),P->ParkedHangarNumber()==2 &&
+    TestTrue(TEXT("Launch on stand 02, clear of original"),P->ParkedHangar==1 &&
         FVector::Dist(Hull.GetLocation(),Second)<235. && FVector::Dist(Original->GetActorLocation(),Hull.GetLocation())>11000.);
     const FVector Up=Hull.GetUnitAxis(EAxis::Z);
     for(int I=0;I<4;++I)
@@ -73,23 +73,30 @@ bool FParkedLaunchTest::RunTest(const FString&)
         Photograph(TEXT("West-02.png"),Hull.TransformPosition({1900.,1950.,620.}),Hull.TransformPosition({-90.,0.,-30.}));
         After(.3f,[=]{if(HUD)HUD->bShowHUD=ShowHUD;PC->SetViewTarget(P);View->Destroy();});
     }
+    const FVector OriginalRest=Original->GetActorLocation()+Original->GetActorForwardVector()*700.;
     const FVector Door=Hull.TransformPosition({SurveyVessel::Launch.DoorX,490.,-45.});
     After(.1f,[=,this]{
+        Original->SetActorLocation(OriginalRest);
         P->TeleportDeveloper(Door,-Hull.GetUnitAxis(EAxis::Y));
-        TestTrue(TEXT("On foot by the starboard hatch"),P->AtParkedDoor() && P->CanChangeVessel());
+        TestTrue(TEXT("On foot by the starboard hatch"),P->AtParkedDoor() && !P->NavigationPanel);
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F,IE_Pressed,1.));
     });
     After(.15f,[=,this]{
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F,IE_Released,0.));
         TestTrue(TEXT("F opens the same parked ship without relocating the pilot"),
             P->Ship==Launch && P->bHatchOpen && P->IsShipLanded() && FVector::Dist(P->GetActorLocation(),Door)<10.);
-        TestTrue(TEXT("Original remains independent"),P->ParkedShip==Original && P->ParkedHangarNumber()==1);
-        if(P->bCheckpointEnabled)TestTrue(TEXT("Save both hangars"),P->WriteCheckpoint());
-        TestTrue(TEXT("Switch back to original without duplicating launch"),P->ChangeVessel() &&
-            P->Ship==Original && P->ParkedShip==Launch && P->CurrentHangar()==0);
-        if(P->bCheckpointEnabled)TestTrue(TEXT("Restore selected ship and standby bay"),P->ContinueCheckpoint() &&
-            P->Ship==Launch && P->ParkedShip==Original && P->ParkedHangarNumber()==1 && P->CurrentHangar()==1);
-        if(P->IsSurveyLaunch())P->ChangeVessel();
+        TestTrue(TEXT("Previous ship stays at its actual off-centre landing"),P->ParkedShip==Original &&
+            P->ParkedHangar==0 && Original->GetActorLocation().Equals(OriginalRest,1.));
+        if(P->bCheckpointEnabled)TestTrue(TEXT("Save both ships"),P->WriteCheckpoint());
+        const FTransform FirstHull=Original->GetActorTransform();
+        P->TeleportDeveloper(FirstHull.TransformPosition({220.,-390.,-45.}),FirstHull.GetUnitAxis(EAxis::Y));
+        P->FocusNearbyVessel();
+        TestTrue(TEXT("Approach port hatch on foot without selecting a ship"),P->Ship==Original &&
+            P->ParkedShip==Launch && P->CurrentHangar()==0 && P->bParkedHatchOpen);
+        if(P->bCheckpointEnabled)TestTrue(TEXT("Restore both landing locations"),P->ContinueCheckpoint() &&
+            P->Ship==Launch && P->ParkedShip==Original && Original->GetActorLocation().Equals(OriginalRest,1.)
+            && P->CurrentHangar()==1 && P->bHatchOpen);
+        if(P->IsSurveyLaunch())P->AssembleVessel(false);
         P->ResetDeveloperPosition();
     });
     return true;
@@ -104,9 +111,12 @@ bool FSurveyLaunchTest::RunTest(const FString&)
     auto* PC=World?World->GetFirstPlayerController():nullptr;
     auto* Pilot=PC?Cast<ASurveyPawn>(PC->GetPawn()):nullptr;
     if(!TestNotNull(TEXT("Survey pilot"),Pilot)) return false;
+    if(Pilot->IsSurveyLaunch())Pilot->AssembleVessel(false);
     Pilot->ResetDeveloperPosition();
-    if(Pilot->IsSurveyLaunch())Pilot->ChangeVessel();
-    if(!TestTrue(TEXT("Hangar permits ship selection"),Pilot->CanChangeVessel()))return false;
+    auto* Launch=Cast<ASurveyLaunch>(Pilot->ParkedShip.Get());
+    if(!TestNotNull(TEXT("Survey Launch at second stand"),Launch))return false;
+    const FTransform Landing=Launch->GetActorTransform();
+    Pilot->TeleportDeveloper(Landing.TransformPosition({87.5,1320.,-45.}),-Landing.GetUnitAxis(EAxis::Y));
 
     const bool Evidence=FParse::Param(FCommandLine::Get(),TEXT("LaunchEvidence"));
     auto* View=Evidence?World->SpawnActor<ACameraActor>():nullptr;
@@ -120,7 +130,7 @@ bool FSurveyLaunchTest::RunTest(const FString&)
         After(.06f,[=]{ Input(Key,true); });
         After(.08f,[=]{ Input(Key,false); });
     };
-    auto Local=[Pilot]{return Pilot->Ship->GetActorTransform().InverseTransformPosition(Pilot->GetActorLocation());};
+    auto Local=[Pilot,Launch]{return Launch->GetActorTransform().InverseTransformPosition(Pilot->GetActorLocation());};
     auto Walk=[=,this](FKey Key,const TCHAR* Label,TFunction<bool()> Done,double Limit=6.){
         After(.05f,[=]{Input(Key,true);});
         FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
@@ -141,15 +151,13 @@ bool FSurveyLaunchTest::RunTest(const FString&)
             View->SetActorLocationAndRotation(Hull.TransformPosition(Camera),Hull.GetRotation()*(Aim-Camera).Rotation().Quaternion());
             PC->SetViewTarget(View);
         });
-        After(.6f,[=]{FScreenshotRequest::RequestScreenshot(FString(Name),FString(Name)==TEXT("LaunchMenu"),false);});
+        After(.6f,[=]{FScreenshotRequest::RequestScreenshot(FString(Name),false,false);});
         After(.15f,[=]{PC->SetViewTarget(Pilot);});
     };
 
-    Pilot->OpenNavigation();
-    Capture(TEXT("LaunchMenu"));
+    Walk(EKeys::W,TEXT("Walk to starboard stair"),[=]{return Local().Y<510.;});
     After(.1f,[this,Pilot]{
-        TestTrue(TEXT("Select Survey Launch from the navigation panel"),Pilot->ChangeVessel());
-        Pilot->CloseNavigation();
+        TestTrue(TEXT("Hatch acquired on foot with no navigation menu"),Pilot->IsSurveyLaunch() && !Pilot->NavigationPanel);
         if(!TestNotNull(TEXT("Launch actor"),Pilot->Launch.Get()))return;
         auto* Airframe=FindObjectFast<UStaticMeshComponent>(Pilot->Ship,TEXT("Airframe"));
         if(!TestNotNull(TEXT("PR airframe"),Airframe) || !TestNotNull(TEXT("Cooked shell"),Airframe->GetStaticMesh().Get()))return;
@@ -174,7 +182,6 @@ bool FSurveyLaunchTest::RunTest(const FString&)
     });
     Capture(TEXT("LaunchExterior"),{1580.,1980.,650.},{-70.,0.,-25.});
     Capture(TEXT("LaunchApproach"));
-    Walk(EKeys::W,TEXT("Walk to starboard stair"),[=]{return Local().Y<510.;});
     Tap(EKeys::F);
     After(2.5f,[this,Pilot]{
         TestTrue(TEXT("Hatch and steps deployed"),Pilot->AccessPose>=Pilot->FullTravel-.01f);
@@ -188,7 +195,8 @@ bool FSurveyLaunchTest::RunTest(const FString&)
     Capture(TEXT("LaunchStair"),{651.,1010.,54.},{85.,145.,-39.});
     Walk(EKeys::W,TEXT("Board through open hatch"),[=]{return Pilot->InCabin() && Local().Y<33.;});
     After(.15f,[this,Pilot]{
-        TestFalse(TEXT("Cannot change ships while aboard"),Pilot->CanChangeVessel());
+        Pilot->FocusNearbyVessel();
+        TestTrue(TEXT("Stay on the launch while aboard"),Pilot->IsSurveyLaunch());
         if(Pilot->bCheckpointEnabled)TestTrue(TEXT("Save walking inside the launch"),Pilot->WriteCheckpoint());
     });
     Capture(TEXT("LaunchInterior"),{29.,0.,127.},{400.,0.,102.});
@@ -217,14 +225,17 @@ bool FSurveyLaunchTest::RunTest(const FString&)
     Walk(EKeys::A,TEXT("Re-enter launch from station"),[=]{return Pilot->InCabin() && Local().Y<66.;},4.);
     After(.2f,[this,Pilot]{
         Pilot->ResetDeveloperPosition();
-        TestTrue(TEXT("Return to original vessel"),Pilot->ChangeVessel() && !Pilot->IsSurveyLaunch());
+        const FTransform Other=Pilot->ParkedShip->GetActorTransform();
+        Pilot->TeleportDeveloper(Other.TransformPosition({220.,-390.,-45.}),Other.GetUnitAxis(EAxis::Y));
+        Pilot->FocusNearbyVessel();
+        TestFalse(TEXT("Return to original vessel at its own door"),Pilot->IsSurveyLaunch());
         if(Pilot->bCheckpointEnabled)
         {
             TestTrue(TEXT("Reload the launch checkpoint"),Pilot->ContinueCheckpoint());
             TestTrue(TEXT("Stored ship, cabin and hatch restored"),Pilot->IsSurveyLaunch() && Pilot->InCabin() && Pilot->bHatchOpen);
         }
         Pilot->ResetDeveloperPosition();
-        if(Pilot->IsSurveyLaunch())Pilot->ChangeVessel();
+        if(Pilot->IsSurveyLaunch())Pilot->AssembleVessel(false);
         Pilot->ResetDeveloperPosition();
     });
     After(.1f,[=]{if(View)View->Destroy();});

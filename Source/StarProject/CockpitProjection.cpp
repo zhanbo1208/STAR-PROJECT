@@ -126,7 +126,7 @@ public:
         FSlateWindowElementList& Out,int32 Layer,const FWidgetStyle&,bool) const override
     {
         const auto* P=Pilot.Get();
-        if(!P || !P->IsFlying() || P->NavigationPanel.IsValid()) return Layer;
+        if(!P || !P->IsFlying() || P->IsExternalView() || P->NavigationPanel.IsValid()) return Layer;
         auto Line=[&](FVector2D A,FVector2D B,FLinearColor Ink,float Thickness=2.f)
         {
             FSlateDrawElement::MakeLines(Out,Layer+1,G.ToPaintGeometry(),{FVector2f(A),FVector2f(B)},
@@ -330,7 +330,7 @@ public:
             Arc(Centre,182,135,-45,45,State);Arc(Centre,182,135,135,225,State);
             if(Ready && Clear && Aligned)
             {
-                Text(540,324,TEXT("Hold LMB"),13,Ice);
+                Text(540,324,P->IsFreeLook()?TEXT("Hold Enter"):TEXT("Hold LMB"),13,Ice);
                 Line({540,350},{627,350},Trace,2);
                 if(P->HoldLaunch>0.) Line({540,350},{540+87*FMath::Min(1.,P->HoldLaunch),350},Green,3);
             }

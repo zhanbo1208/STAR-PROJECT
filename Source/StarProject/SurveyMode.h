@@ -107,9 +107,8 @@ public:
     double NoticeUntil=0.;
     bool IsSurveyLaunch() const { return Launch!=nullptr; }
     const SurveyVessel::FCabin& Cabin() const { return IsSurveyLaunch()?SurveyVessel::Launch:SurveyVessel::Original; }
-    bool CanChangeVessel() const;
-    bool ChangeVessel();
-    int32 ParkedHangarNumber() const { return ParkedHangar+1; }
+    bool IsExternalView() const { return bFlying && bExternalView; }
+    bool IsFreeLook() const { return bFlying && bFreeLook; }
     bool InCabin() const { return bInCabin; }
     bool IsShipLanded() const { return DeckStatus==EDeckStatus::Landed; }
     bool IsFlying() const { return bFlying; }
@@ -130,6 +129,8 @@ private:
     friend class ASurveyLaunch;
     friend class FSurveyLaunchTest;
     friend class FParkedLaunchTest;
+    friend class FFlightViewsTest;
+    friend class FWalkContactTest;
     friend class FDispatchRouteLegs;
     friend class FPersonalGravityTest;
     friend class FHabitatStabilityTest;
@@ -205,9 +206,12 @@ private:
     void AssembleVessel(bool UseLaunch);
     int32 CurrentHangar() const;
     bool AtParkedDoor() const;
+    void FocusNearbyVessel();
+    void ApplyHatchPose(class ASurveyLaunch* Craft,float Travel,bool Docked);
     void ParkOtherVessel(int32 Index);
     UPROPERTY() TObjectPtr<AActor> ParkedShip;
     int32 ParkedHangar=INDEX_NONE;
+    bool bParkedHatchOpen=false;
     UPROPERTY() TObjectPtr<class ASurveyLaunch> Launch;
     UPROPERTY() TObjectPtr<AActor> Ship;
     UPROPERTY() TObjectPtr<ASurveyRover> Rover;
@@ -275,6 +279,10 @@ private:
     FSurveyGravity GravityAt(FVector Eye,const FTransform& Hull) const;
     void MovePerson(const FVector& Input,bool Jump,double Dt,const FTransform& PreviousHull);
     FVector2D MouseCue=FVector2D::ZeroVector;
+    bool bExternalView=false, bFreeLook=false;
+    double LookYaw=0.,LookPitch=0.;
+    void ReadFlightView(APlayerController& PC,float& Dx,float& Dy);
+    void UpdateFlightView();
     double CalibrationTime=0., HoldLaunch=0.;
     bool bLaunchArmed=false;
     static constexpr double QuantumFloorKm=10.;

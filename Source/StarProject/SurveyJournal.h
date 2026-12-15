@@ -47,6 +47,9 @@ public:
     UPROPERTY() bool Flying=false;
     UPROPERTY() bool SurveyLaunch=false;
     UPROPERTY() int32 ParkedHangar=INDEX_NONE;
+    // A zero translation means the checkpoint predates independent parking.
+    UPROPERTY() FTransform OtherVesselPose=FTransform::Identity;
+    UPROPERTY() bool OtherVesselOpen=false;
     UPROPERTY() bool InCabin=false;
     UPROPERTY() bool ExteriorSuit=false;
     UPROPERTY() FVector HullVelocity=FVector::ZeroVector;
