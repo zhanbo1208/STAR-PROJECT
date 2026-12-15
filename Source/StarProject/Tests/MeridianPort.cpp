@@ -28,8 +28,30 @@ bool FMeridianPort::RunTest(const FString&)
         const FVector N=Local(X,Y,0.).GetSafeNormal();
         return (N.X*SurveyTerrain::GroundRadius(N)-SurveyTerrain::MeanRadius)/100.;
     };
+    // Read the actual cooked paint instances from above. A flipped 02 resembles 05
+    // even when the pad transform and the navigation pin are correct.
+    const auto* Paint=FindObjectFast<UHierarchicalInstancedStaticMeshComponent>(Port,TEXT("Paint"));
+    if(!TestNotNull(TEXT("Airport paint layer"),Paint))return false;
+    TArray<FVector2D> Strokes;
+    for(int I=0;I<Paint->GetInstanceCount();++I)
+    {
+        FTransform T;
+        if(Paint->GetInstanceTransform(I,T))Strokes.Add(FVector2D(T.GetLocation())*.01);
+    }
+    const FVector2D Bars[]={{0,-10.3},{5.3,-5.16},{5.3,5.16},{0,10.3},{-5.3,5.16},{-5.3,-5.16},{0,0}};
+    constexpr int Glyphs[]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
     for(int I=0;I<Port->HangarCount;++I){
         FVector P=Port->GetActorTransform().InverseTransformPosition(Port->PadPosition(I))/100.;
+        for(int D=0;D<2;++D)
+        {
+            const FVector2D Centre=FVector2D(P)+FVector2D(D?-16.:-32.,-16.);
+            int Observed=0;
+            for(int B=0;B<UE_ARRAY_COUNT(Bars);++B)
+                if(Strokes.ContainsByPredicate([&](FVector2D S){return S.Equals(Centre+Bars[B],.05);}))
+                    Observed|=1<<B;
+            TestEqual(*FString::Printf(TEXT("Hangar %02d painted digit %d"),I+1,D+1),
+                Observed,Glyphs[D?(I+1)%10:(I+1)/10]);
+        }
         FHitResult H;
         if(!TestTrue(TEXT("Open sky to hangar floor"),Trace(P.X,P.Y,P.Z+300.,P.Z-1.,H) &&
            FVector::Dist(H.ImpactPoint,Port->PadPosition(I))<2.)) return false;
@@ -193,21 +215,26 @@ bool FMeridianPort::RunTest(const FString&)
     After(.6,[=,this]{Key(EKeys::SpaceBar,false);TestTrue(TEXT("Lift off from the port"),Pawn->IsFlying() && Pawn->SurfaceClearance()>500.);Pawn->SetActorLocation(Port->PadPosition(0)+FVector::XAxisVector*220.);});
     After(.2,[=]{Key(EKeys::F,true);});
     After(.2,[=]{Key(EKeys::F,false);Pawn->TeleportDeveloper(Original);});
-    // Run the production train clock faster; inputs, movement, arrival and unloading use the normal path.
+    // Benchmark frames can advance the entire accelerated trip during a wall-clock
+    // delay. Inspect the moving car after it has covered 3 km, then wait for each stop.
+    const float PreviousRate=Port->CustomTimeDilation;
     After(.2f,[=]{Port->CustomTimeDilation=40.f;Pawn->SetActorLocation(Port->StationExit(false));Key(EKeys::T,true);});
-    After(.20f,[=,this]{Key(EKeys::T,false);TestTrue(TEXT("Board express at airport"),Pawn->IsOnExpress());});
-    After(.9f,[=,this]{
+    auto Boarded=[=]{return Pawn->IsOnExpress() && Port->IsMoving();};
+    auto Arrived=[=]{return !Port->IsMoving() && !Pawn->IsOnExpress();};
+    FSurveyFlightFixture::When(World,Boarded,[=,this]{Key(EKeys::T,false);TestTrue(TEXT("Board express at airport"),Boarded());});
+    FSurveyFlightFixture::When(World,[=]{return FVector::Dist(Port->PassengerEye(),Port->StationExit(false))>300000.;},[=,this]{
+        TestTrue(TEXT("Sample taken while express is moving"),Port->IsMoving());
         TestTrue(TEXT("Passenger travels along guideway"),Pawn->IsOnExpress() && FVector::Dist(Pawn->GetActorLocation(),Port->StationExit(false))>100000.);
         TestTrue(TEXT("Passenger follows carriage"),FVector::Dist(Pawn->GetActorLocation(),Port->PassengerEye())<10.);
     });
-    After(2.2f,[=,this]{
+    FSurveyFlightFixture::When(World,Arrived,[=,this]{
         TestTrue(TEXT("Disembark at Civic Commons"),!Pawn->IsOnExpress() && FVector::Dist(Pawn->GetActorLocation(),Port->StationExit(true))<80.);
         Key(EKeys::T,true);
     });
-    After(.2f,[=,this]{Key(EKeys::T,false);TestTrue(TEXT("Board return service"),Pawn->IsOnExpress());});
-    After(3.2f,[=,this]{
+    FSurveyFlightFixture::When(World,Boarded,[=,this]{Key(EKeys::T,false);TestTrue(TEXT("Board return service"),Boarded());});
+    FSurveyFlightFixture::When(World,Arrived,[=,this]{
         TestTrue(TEXT("Return safely to airport platform"),!Pawn->IsOnExpress() && FVector::Dist(Pawn->GetActorLocation(),Port->StationExit(false))<80.);
-        Port->CustomTimeDilation=1.f; Pawn->TeleportDeveloper(Original);
+        Port->CustomTimeDilation=PreviousRate; Pawn->TeleportDeveloper(Original);
     });
     auto* Camera=World->SpawnActor<ACameraActor>();
     auto Frame=[=](FVector Eye,FVector Aim){

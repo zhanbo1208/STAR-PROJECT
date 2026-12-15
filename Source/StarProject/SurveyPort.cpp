@@ -288,7 +288,9 @@ void ASurveyPort::BuildDistricts()
                             const bool Horizontal=Bit==0 || Bit==3 || Bit==6;
                             const double DX=Horizontal?0.:Bit<3?5.3:-5.3;
                             const double DY=Horizontal?(Bit==0?10.3:Bit==3?-10.3:0.):(Bit==1 || Bit==5?5.16:-5.16);
-                            Block(Paint,CX+DX,N-16.+DY,Z+.035,Horizontal?12.1:1.6,Horizontal?1.6:10.15,.05);
+                            // Viewed from above with the numbers running along +X, the
+                            // top of each digit is toward -Y in the port frame.
+                            Block(Paint,CX+DX,N-16.-DY,Z+.035,Horizontal?12.1:1.6,Horizontal?1.6:10.15,.05);
                         }
                     }
                     for(int Step=0;Step<6;++Step){
